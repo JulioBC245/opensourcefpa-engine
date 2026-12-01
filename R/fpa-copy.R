@@ -7533,8 +7533,8 @@ fpa_copy <- list(
     en = "The amount you do not want to go below. 0 is a zero balance."
   ),
   runway_floor_suggestion = c(
-    fr = "Suggestion : un mois de coûts d’exploitation en %s (salaires et charges externes).",
-    en = "Suggestion: one month of operating costs in %s (payroll and external charges)."
+    fr = "Suggestion : 1 mois de coûts d’exploitation (salaires + charges externes) = %s",
+    en = "Suggestion: 1 month of operating costs (payroll + external costs) = %s"
   ),
   runway_floor_stored = c(
     fr = "Plancher enregistré, le même que dans Scénarios.",
@@ -7545,6 +7545,8 @@ fpa_copy <- list(
     en = "The floor is missing: no payroll and external charges on the last closed month."
   ),
   runway_axis_months = c(fr = "mois", en = "months"),
+  banner_slot_month = c(fr = "mois %s · %s %s", en = "month %s · %s %s"),
+  banner_runway_slot_already = c(fr = "déjà atteint", en = "already"),
   banner_runway_slot_never = c(fr = "non atteint", en = "not reached"),
   banner_note_already = c(
     fr = "À noter : la trésorerie est déjà sous le seuil.",
@@ -7559,7 +7561,6 @@ fpa_copy <- list(
     en = "Note: this month sits past the chart axis."
   ),
   hire_strip_title = c(fr = "Embauche : mois d’équilibre", en = "Hiring: break-even month"),
-  banner_slot_month = c(fr = "mois %s · %s %s", en = "month %s · %s %s"),
   hire_main = c(fr = "Équilibre : %s", en = "Break-even: %s"),
   hire_sub = c(fr = "Coût employeur : %s par an, %s par mois.", en = "Employer cost: %s a year, %s a month."),
   banner_hire_slot_never = c(fr = "non atteint", en = "not reached"),
@@ -7608,7 +7609,7 @@ fpa_copy <- list(
   runway_hint_sales = c(fr = "Sert à calculer les créances clients et l’effet du délai.", en = "Used to work out receivables and the effect of payment days."),
   runway_day_one = c(fr = "%s jour", en = "%s day"),
   runway_day_many = c(fr = "%s jours", en = "%s days"),
-  runway_main = c(fr = "Sous le seuil au mois %s", en = "Below the floor in month %s"),
+  runway_main = c(fr = "Passage sous le seuil : %s", en = "Falls below the floor: %s"),
   runway_sub = c(fr = "Fin du mois %s : %s, seuil %s.", en = "End of month %s: %s, floor %s."),
   runway_assume = c(fr = "À flux constant.", en = "Constant flow."),
   runway_never = c(fr = "Pas de passage sous le seuil à ce rythme", en = "Does not fall below the floor at this rate"),

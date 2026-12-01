@@ -15957,7 +15957,9 @@ server <- function(input, output, session) {
   runway_res <- shiny::reactive({
     vals <- c(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
     if (!all(is.finite(vals))) return(NULL)
-    fpa_treso_compute(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
+    res <- fpa_treso_compute(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
+    res$as_of <- fpa_banner_today_ym()
+    res
   })
   runway_money <- function(x, signed = FALSE) fpa_treso_format_money(x, fpa_lang_current(), signed = signed)
   shiny::observe({
@@ -16068,7 +16070,7 @@ server <- function(input, output, session) {
         if ("floor" %in% (runway$touched %||% character()) || identical(from, "stored")) {
           bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_stored"))
         } else if (identical(from, "suggestion")) {
-          bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_suggestion", src$period %||% ""))
+          bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_suggestion", fpa_treso_format_money(runway$floor, fpa_lang_current())))
         } else if (key %in% (src$missing %||% character())) {
           bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_miss_floor"))
         }
