@@ -165,28 +165,61 @@ fpa_treso_parse <- function(key, raw) {
   v
 }
 
+#' Whole euros, half away from zero. Display only. Calculations stay in cents.
+fpa_treso_euro_round <- function(n) {
+  n <- suppressWarnings(as.numeric(n))
+  out <- rep(NA_real_, length(n))
+  ok <- is.finite(n)
+  out[ok] <- sign(n[ok]) * floor(abs(n[ok]) + 0.5 + 1e-9)
+  out
+}
+
+fpa_treso_group_digits <- function(abs_int, sep) {
+  digits <- sprintf("%.0f", abs(abs_int))
+  n <- nchar(digits)
+  if (n <= 3L) return(digits)
+  first <- n %% 3L
+  if (first == 0L) first <- 3L
+  parts <- substr(digits, 1L, first)
+  i <- first + 1L
+  while (i <= n) {
+    parts <- paste0(parts, sep, substr(digits, i, i + 2L))
+    i <- i + 3L
+  }
+  parts
+}
+
 fpa_treso_format_money <- function(n, lang = "fr", signed = FALSE) {
   n <- suppressWarnings(as.numeric(n))
   if (!length(n) || !is.finite(n[[1]])) return("")
-  n <- n[[1]]
-  neg <- n < 0
-  pos <- n > 0
-  n <- abs(n)
-  whole <- abs(n - round(n)) < 0.005
-  if (whole) {
-    txt <- format(round(n), big.mark = if (identical(lang, "en")) "," else "\u202f", scientific = FALSE, trim = TRUE)
-  } else {
-    txt <- format(
-      round(n, 2), nsmall = 2,
-      big.mark = if (identical(lang, "en")) "," else "\u202f",
-      decimal.mark = if (identical(lang, "en")) "." else ",",
-      scientific = FALSE, trim = TRUE
-    )
-  }
+  r <- fpa_treso_euro_round(n[[1]])
+  sep <- if (identical(lang, "en")) "," else "\u202f"
+  txt <- fpa_treso_group_digits(abs(r), sep)
   body <- if (identical(lang, "en")) paste0("€", txt) else paste0(txt, " €")
-  if (neg) return(paste0("\u2212", body))
-  if (signed && pos) return(paste0("+", body))
+  if (r < 0) return(paste0("\u2212", body))
+  if (signed && r > 0) return(paste0("+", body))
   body
+}
+
+#' Axis ticks may use a k abbreviation, and they still carry the euro sign.
+fpa_treso_axis_label <- function(v) {
+  r <- fpa_treso_euro_round(v)
+  if (!is.finite(r)) return("")
+  if (r == 0) return("0 €")
+  if (abs(r) >= 1000 && abs(r) %% 1000 < 0.5) {
+    k <- as.integer(round(abs(r) / 1000))
+    body <- paste0(fpa_treso_group_digits(k, "\u202f"), " k€")
+    if (r < 0) paste0("\u2212", body) else body
+  } else {
+    fpa_treso_format_money(v)
+  }
+}
+
+fpa_treso_axis_ticks <- function(y_min, y_max) {
+  raw <- pretty(c(y_min, y_max), n = 4)
+  raw <- raw[raw >= y_min - 1e-6 & raw <= y_max + 1e-6]
+  if (!length(raw)) raw <- c(y_min, y_max)
+  list(vals = raw, text = vapply(raw, fpa_treso_axis_label, character(1)))
 }
 
 fpa_treso_opening_cash <- function(opening) {
@@ -452,19 +485,25 @@ fpa_treso_plotly <- function(res) {
   g <- fpa_treso_chart_geom(res)
   span <- fpa_treso_plot_span(res)
   after <- fpa_treso_curve(res$start, res$floor, span$y_max, span$x_max)
+  ticks <- fpa_treso_axis_ticks(span$y_min, span$y_max)
+  money_text <- function(v) vapply(v, fpa_treso_format_money, character(1))
   p <- plotly::plot_ly()
   if (res$release != 0) {
     before <- fpa_treso_curve(res$bank, res$floor, span$y_max, span$x_max)
     p <- plotly::add_trace(
       p, data = before, x = ~month, y = ~burn, type = "scatter", mode = "lines",
       name = fpa_screen("runway_legend_before"),
-      line = list(color = "#8a8175", dash = "dash", width = 2), hoverinfo = "skip"
+      text = money_text(before$burn),
+      line = list(color = "#8a8175", dash = "dash", width = 2),
+      hovertemplate = "%{text}<extra></extra>"
     )
   }
   p <- plotly::add_trace(
     p, data = after, x = ~month, y = ~burn, type = "scatter", mode = "lines",
     name = fpa_screen("runway_legend_after"),
-    line = list(color = "#1f4e5f", width = 2.5), hoverinfo = "skip"
+    text = money_text(after$burn),
+    line = list(color = "#1f4e5f", width = 2.5),
+    hovertemplate = "%{text}<extra></extra>"
   )
   px <- if (identical(g$point$kind, "never")) span$x_max else if (identical(g$point$kind, "already")) 0 else res$month
   py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, span$y_min)
@@ -477,7 +516,11 @@ fpa_treso_plotly <- function(res) {
   plotly::layout(
     p,
     xaxis = list(title = fpa_screen("runway_axis_time"), range = c(0, span$x_max), zeroline = FALSE),
-    yaxis = list(title = fpa_screen("runway_axis_burn"), range = c(span$y_min, span$y_max), zeroline = TRUE, zerolinecolor = "#d6e1e5"),
+    yaxis = list(
+      title = fpa_screen("runway_axis_burn"), range = c(span$y_min, span$y_max),
+      zeroline = TRUE, zerolinecolor = "#d6e1e5",
+      tickmode = "array", tickvals = ticks$vals, ticktext = ticks$text
+    ),
     margin = list(l = 56, r = 12, t = 8, b = 44),
     legend = list(orientation = "h", x = 0, y = 1.12),
     paper_bgcolor = "#fff", plot_bgcolor = "#fff",
@@ -494,11 +537,13 @@ fpa_treso_base_draw <- function(res) {
   after <- fpa_treso_curve(res$start, res$floor, span$y_max, span$x_max)
   op <- graphics::par(mar = c(4.2, 4.4, 0.6, 0.6))
   on.exit(graphics::par(op), add = TRUE)
+  ticks <- fpa_treso_axis_ticks(span$y_min, span$y_max)
   graphics::plot(
     NA, xlim = c(0, span$x_max), ylim = c(span$y_min, span$y_max),
     xlab = fpa_screen("runway_axis_time"), ylab = fpa_screen("runway_axis_burn"),
-    bty = "n"
+    yaxt = "n", bty = "n"
   )
+  graphics::axis(2, at = ticks$vals, labels = ticks$text, las = 1)
   graphics::rect(0, span$y_min, span$x_max, 0, col = "#f4f1ea", border = NA)
   graphics::abline(h = 0, col = "#d6e1e5")
   if (res$release != 0) {
