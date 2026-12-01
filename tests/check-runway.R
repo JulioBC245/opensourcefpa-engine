@@ -136,6 +136,12 @@ unlink(dso_dir, recursive = TRUE)
 big <- fpa_treso_compute(482234.68, 28574.26, 0, 45, 40, 111500)
 span <- fpa_treso_plot_span(big)
 check("a large cash balance opens the chart before month 10", span$y_max > 60000 && fpa_treso_curve(big$start, big$floor, span$y_max, span$x_max)$month[[1]] < 8)
+nb <- "\u202f"
+check("482234.68 displays as 482 235 €", identical(fpa_treso_format_money(482234.68), paste0("482", nb, "235 €")))
+check("signed 18583.33 displays as +18 583 €", identical(fpa_treso_format_money(18583.33, signed = TRUE), paste0("+18", nb, "583 €")))
+check("-0.5 displays as −1 €", identical(fpa_treso_format_money(-0.5), paste0("\u2212", "1 €")))
+check("half a euro rounds away from zero", identical(fpa_treso_euro_round(c(0.5, -0.5, 1.5, -1.5)), c(1, -1, 2, -2)))
+check("the axis keeps the euro sign on a k abbreviation", identical(fpa_treso_axis_label(40000), "40 k€") && identical(fpa_treso_axis_label(-25000), paste0("\u2212", "25 k€")))
 
 tmp <- tempfile("fpa-floor")
 dir.create(tmp)
