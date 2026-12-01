@@ -6,7 +6,7 @@
 # Same arithmetic as the website calculator. Amounts stay in cents inside the
 # loops. Depreciation is not applied to the two payback months.
 
-fpa_equipement_compute <- function(price, loan, rate_pct, term_years, delay_weeks, margin_month) {
+fpa_equipement_compute <- function(price, loan, rate_pct, term_years, delay_weeks, margin_month, savings_month = 0, no_benefit = FALSE) {
   price_c <- fpa_embauche_cents(price)
   loan_c <- fpa_embauche_cents(loan)
   if (!is.finite(loan_c)) loan_c <- price_c
@@ -25,8 +25,16 @@ fpa_equipement_compute <- function(price, loan, rate_pct, term_years, delay_week
   down <- price_c - loan_c
   H <- max(24L, 2L * n)
   dly <- max(0, as.numeric(delay_weeks %||% 0)) * 12 / 52
-  margin_c <- fpa_embauche_cents(margin_month)
-  if (!is.finite(margin_c)) margin_c <- 0
+  if (isTRUE(no_benefit)) {
+    margin_c <- 0
+    savings_c <- 0
+  } else {
+    margin_c <- fpa_embauche_cents(margin_month)
+    if (!is.finite(margin_c)) margin_c <- 0
+    savings_c <- fpa_embauche_cents(savings_month)
+    if (!is.finite(savings_c)) savings_c <- 0
+  }
+  benefit_c <- margin_c + savings_c
   inst <- numeric(n)
   outstanding <- loan_c
   for (t in seq_len(n)) {
@@ -38,7 +46,7 @@ fpa_equipement_compute <- function(price, loan, rate_pct, term_years, delay_week
   margin_m <- numeric(H)
   for (s in seq_len(H)) {
     share <- min(1, max(0, s - dly))
-    margin_m[[s]] <- fpa_embauche_js_round(margin_c * share)
+    margin_m[[s]] <- fpa_embauche_js_round(benefit_c * share)
   }
   cum_out <- numeric(H + 1L)
   cum_in <- numeric(H + 1L)
@@ -67,19 +75,37 @@ fpa_equipement_compute <- function(price, loan, rate_pct, term_years, delay_week
     op_month = floor(dly) + 1L,
     cross = cross,
     cash_cross = cash_cross,
+    no_benefit = isTRUE(no_benefit),
+    first_out = (down + if (loan_c > 0) inst[[1]] else 0) / 100,
     cum_out = cum_out / 100,
     cum_in = cum_in / 100,
     margin_m = c(0, margin_m) / 100
   )
 }
 
-#' Hints only. Price, rate and margin stay empty. A tax rate is not a debt rate.
+#' Revenue and cost can both be on. Neither clears the other two.
+#' Ticking a benefit clears neither. prev is list(rev, cost, none).
+fpa_equipement_ticks <- function(prev, which, on) {
+  rev <- isTRUE(prev$rev)
+  cost <- isTRUE(prev$cost)
+  none <- isTRUE(prev$none)
+  on <- isTRUE(on)
+  if (identical(which, "none")) {
+    if (on) return(list(rev = FALSE, cost = FALSE, none = TRUE))
+    return(list(rev = rev, cost = cost, none = FALSE))
+  }
+  if (identical(which, "rev")) return(list(rev = on, cost = cost, none = if (on) FALSE else none))
+  if (identical(which, "cost")) return(list(rev = rev, cost = on, none = if (on) FALSE else none))
+  list(rev = rev, cost = cost, none = none)
+}
+
+#' Hints only. Price, rate, margin and savings stay empty. A tax rate is not a debt rate.
 fpa_equipement_map <- function(source) {
   source <- source %||% list()
   config <- source$config %||% NULL
   empty <- list(
-    price = NA_real_, down = NA_real_, rate = NA_real_, margin = NA_real_,
-    hint_rate = NA_real_, missing = c("price", "rate", "margin")
+    price = NA_real_, down = NA_real_, rate = NA_real_, margin = NA_real_, savings = NA_real_,
+    hint_rate = NA_real_, missing = c("price", "rate", "margin", "savings")
   )
   if (is.null(config)) return(empty)
   path <- tryCatch(fpa_resolve_path(config, "decisions", fpa_paths(config)), error = function(e) "")

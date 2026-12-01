@@ -13519,6 +13519,11 @@ ui <- bslib::page_navbar(
       .fpa-uc-card.is-grey .line, .fpa-uc-card .needs { display: block; margin-top: 2px; color: #8c3a3a; font-size: 12.5px; }
       .fpa-runway .pick { margin: 8px 0; }
       .fpa-runway .pick label { font-weight: 600; }
+      .fpa-equip-q { margin: 10px 0 4px; font-size: 14px; font-weight: 700; color: #0f2f3a; }
+      .fpa-equip-kind .checkbox { margin: 0; }
+      .fpa-equip-kind .checkbox label { font-weight: 600; color: #0f2f3a; }
+      .fpa-equip-kind input[type=checkbox] { accent-color: #1f4e5f; width: 16px; height: 16px; }
+      .fpa-equip-kind .hint { margin: 0 0 8px 22px; }
       .fpa-runway .btn, .fpa-uc-card { font-family: inherit; }
       .fpa-runway .btn { background: #1f4e5f; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; }
       .fpa-runway .field { flex: 1 1 180px; min-width: 0; }
@@ -13679,8 +13684,27 @@ ui <- bslib::page_navbar(
           class = "fields",
           shiny::textInput("equip_price", fpa_screen("equip_lab_price"), value = ""),
           shiny::textInput("equip_down", fpa_screen("equip_lab_down"), value = ""),
-          shiny::textInput("equip_rate", fpa_screen("equip_lab_rate"), value = ""),
-          shiny::textInput("equip_margin", fpa_screen("equip_lab_margin"), value = "")
+          shiny::textInput("equip_rate", fpa_screen("equip_lab_rate"), value = "")
+        ),
+        shiny::tags$p(class = "fpa-equip-q", fpa_screen("equip_kind_q")),
+        shiny::div(
+          class = "fpa-equip-kind",
+          shiny::checkboxInput("equip_rev", fpa_screen("equip_kind_rev"), FALSE),
+          shiny::tags$p(class = "hint", fpa_screen("equip_kind_rev_ex")),
+          shiny::checkboxInput("equip_cost", fpa_screen("equip_kind_cost"), FALSE),
+          shiny::tags$p(class = "hint", fpa_screen("equip_kind_cost_ex")),
+          shiny::checkboxInput("equip_none", fpa_screen("equip_kind_none"), FALSE),
+          shiny::tags$p(class = "hint", fpa_screen("equip_kind_none_ex"))
+        ),
+        shiny::conditionalPanel(
+          "input.equip_rev == true",
+          shiny::textInput("equip_margin", fpa_screen("equip_lab_margin"), value = ""),
+          shiny::tags$p(class = "hint", fpa_screen("equip_hint_margin"))
+        ),
+        shiny::conditionalPanel(
+          "input.equip_cost == true",
+          shiny::textInput("equip_savings", fpa_screen("equip_lab_savings"), value = ""),
+          shiny::tags$p(class = "hint", fpa_screen("equip_hint_savings"))
         ),
         shiny::uiOutput("equip_hints"),
         shiny::sliderInput("equip_term", fpa_screen("equip_lab_term"), min = 1, max = 15, value = 5, step = 1, width = "100%"),
@@ -16316,8 +16340,9 @@ server <- function(input, output, session) {
     runway_take("dso_new", v)
   }, ignoreInit = TRUE)
   equip <- shiny::reactiveValues(
-    price = NA_real_, down = 0, rate = NA_real_, margin = NA_real_,
-    echo = list(), hints = list(missing = c("price", "rate", "margin"))
+    price = NA_real_, down = 0, rate = NA_real_, margin = NA_real_, savings = NA_real_,
+    rev = FALSE, cost = FALSE, none = FALSE,
+    echo = list(), hints = list(missing = c("price", "rate", "margin", "savings"))
   )
   equip_push <- function(key, value) {
     txt <- if (!is.finite(value)) "" else if (identical(key, "rate")) paste0(value, " %") else fpa_treso_format_money(value, fpa_lang_current())
@@ -16337,7 +16362,7 @@ server <- function(input, output, session) {
       equip_push(key, equip[[key]])
       return(invisible())
     }
-    lim <- switch(key, price = c(1, 50000000), down = c(0, 50000000), rate = c(0, 30), margin = c(0, 1000000), c(0, 1))
+    lim <- switch(key, price = c(1, 50000000), down = c(0, 50000000), rate = c(0, 30), margin = c(0, 1000000), savings = c(0, 1000000), c(0, 1))
     equip[[key]] <- min(lim[[2]], max(lim[[1]], parsed))
     equip_push(key, equip[[key]])
   }
@@ -16349,11 +16374,40 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$equip_down, equip_take("down", input$equip_down), ignoreInit = TRUE)
   shiny::observeEvent(input$equip_rate, equip_take("rate", input$equip_rate), ignoreInit = TRUE)
   shiny::observeEvent(input$equip_margin, equip_take("margin", input$equip_margin), ignoreInit = TRUE)
-  equip_ready <- function() is.finite(equip$price) && is.finite(equip$rate) && is.finite(equip$margin)
+  shiny::observeEvent(input$equip_savings, equip_take("savings", input$equip_savings), ignoreInit = TRUE)
+  equip_apply_tick <- function(which, on) {
+    prev <- list(rev = isTRUE(equip$rev), cost = isTRUE(equip$cost), none = isTRUE(equip$none))
+    nxt <- fpa_equipement_ticks(prev, which, on)
+    if (identical(nxt$rev, prev$rev) && identical(nxt$cost, prev$cost) && identical(nxt$none, prev$none)) return(invisible())
+    equip$rev <- nxt$rev
+    equip$cost <- nxt$cost
+    equip$none <- nxt$none
+    if (!identical(isTRUE(input$equip_rev), nxt$rev)) shiny::updateCheckboxInput(session, "equip_rev", value = nxt$rev)
+    if (!identical(isTRUE(input$equip_cost), nxt$cost)) shiny::updateCheckboxInput(session, "equip_cost", value = nxt$cost)
+    if (!identical(isTRUE(input$equip_none), nxt$none)) shiny::updateCheckboxInput(session, "equip_none", value = nxt$none)
+  }
+  shiny::observeEvent(input$equip_rev, equip_apply_tick("rev", input$equip_rev), ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_cost, equip_apply_tick("cost", input$equip_cost), ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_none, equip_apply_tick("none", input$equip_none), ignoreInit = TRUE)
+  equip_miss <- function() {
+    miss <- character(0)
+    if (!is.finite(equip$price)) miss <- c(miss, fpa_screen("equip_lab_price"))
+    if (!is.finite(equip$rate)) miss <- c(miss, fpa_screen("equip_lab_rate"))
+    if (!isTRUE(equip$rev) && !isTRUE(equip$cost) && !isTRUE(equip$none)) miss <- c(miss, fpa_screen("equip_kind_q"))
+    if (isTRUE(equip$rev) && !is.finite(equip$margin)) miss <- c(miss, fpa_screen("equip_lab_margin"))
+    if (isTRUE(equip$cost) && !is.finite(equip$savings)) miss <- c(miss, fpa_screen("equip_lab_savings"))
+    miss
+  }
+  equip_ready <- function() length(equip_miss()) == 0L
   equip_res <- shiny::reactive({
     if (!equip_ready()) return(NULL)
     down <- if (is.finite(equip$down)) min(equip$down, equip$price) else 0
-    res <- fpa_equipement_compute(equip$price, equip$price - down, equip$rate, input$equip_term %||% 5, input$equip_delay %||% 8, equip$margin)
+    margin <- if (isTRUE(equip$rev)) equip$margin else 0
+    savings <- if (isTRUE(equip$cost)) equip$savings else 0
+    res <- fpa_equipement_compute(
+      equip$price, equip$price - down, equip$rate, input$equip_term %||% 5, input$equip_delay %||% 8,
+      margin, savings, isTRUE(equip$none)
+    )
     today <- fpa_embauche_default_start()
     ticks <- fpa_embauche_slider_months(today, 18L)
     idx <- suppressWarnings(as.integer(input$equip_start %||% 0)) + 1L
@@ -16363,10 +16417,7 @@ server <- function(input, output, session) {
   })
   output$equip_strip <- shiny::renderUI({
     res <- equip_res()
-    miss <- character(0)
-    if (!is.finite(equip$price)) miss <- c(miss, fpa_screen("equip_lab_price"))
-    if (!is.finite(equip$rate)) miss <- c(miss, fpa_screen("equip_lab_rate"))
-    if (!is.finite(equip$margin)) miss <- c(miss, fpa_screen("equip_lab_margin"))
+    miss <- equip_miss()
     line <- if (is.null(res)) fpa_screen("hire_miss", paste(miss, collapse = ", ")) else fpa_banner("equipement", res)$headline
     shiny::tags$div(
       class = "fpa-uc-strip",
@@ -16382,9 +16433,7 @@ server <- function(input, output, session) {
   output$equip_banner <- shiny::renderUI({
     res <- equip_res()
     if (is.null(res)) {
-      return(shiny::tags$p(class = "main", fpa_screen("hire_miss", paste(c(
-        fpa_screen("equip_lab_price"), fpa_screen("equip_lab_rate"), fpa_screen("equip_lab_margin")
-      ), collapse = ", "))))
+      return(shiny::tags$p(class = "main", fpa_screen("hire_miss", paste(equip_miss(), collapse = ", "))))
     }
     b <- fpa_banner("equipement", res)
     shiny::tagList(
