@@ -7,7 +7,21 @@
 #' when the inputs change. Numbers fill slots. Euro amounts are whole euros.
 fpa_banner <- function(module, res) {
   empty <- list(headline = "", subline = "", addon = "", tone = "", template = "")
-  if (!identical(module, "runway") || is.null(res)) return(empty)
+  if (is.null(res)) return(empty)
+  if (identical(module, "embauche")) {
+    slot <- if (is.null(res$payback)) fpa_screen("banner_hire_slot_never") else as.character(res$payback)
+    addon <- ""
+    tone <- if (is.null(res$payback)) "neg" else "pos"
+    if (isTRUE(res$kind_unset)) addon <- fpa_screen("banner_hire_note_kind")
+    else if (is.null(res$payback)) addon <- fpa_screen("banner_hire_note_never")
+    lang <- fpa_lang_current()
+    return(list(
+      headline = fpa_screen("hire_main", slot),
+      subline = fpa_screen("hire_sub", fpa_treso_format_money(res$annual_cost, lang), fpa_treso_format_money(res$monthly_cost, lang)),
+      addon = addon, tone = tone, template = "hire_main"
+    ))
+  }
+  if (!identical(module, "runway")) return(empty)
   slot <- if (isTRUE(res$already)) {
     "0"
   } else if (isTRUE(res$never) || is.null(res$month)) {

@@ -7558,6 +7558,49 @@ fpa_copy <- list(
     fr = "À noter : ce mois est au-delà de l’axe du graphique.",
     en = "Note: this month sits past the chart axis."
   ),
+  hire_strip_title = c(fr = "Embauche : mois d’équilibre", en = "Hiring: break-even month"),
+  hire_main = c(fr = "Équilibre au mois %s", en = "Break-even in month %s"),
+  hire_sub = c(fr = "Coût employeur : %s par an, %s par mois.", en = "Employer cost: %s a year, %s a month."),
+  banner_hire_slot_never = c(fr = "non atteint", en = "not reached"),
+  banner_hire_note_never = c(
+    fr = "À noter : l’équilibre n’est pas atteint sur 24 mois.",
+    en = "Note: break-even is not reached within 24 months."
+  ),
+  banner_hire_note_kind = c(
+    fr = "À noter : choisissez ce que l’embauche doit apporter.",
+    en = "Note: choose what the hire should bring."
+  ),
+  hire_kind_q = c(fr = "Que doit apporter cette embauche ?", en = "What should this hire bring?"),
+  hire_kind_unset = c(fr = "À choisir", en = "Not chosen"),
+  hire_kind_rev = c(fr = "Marge brute en plus", en = "Extra gross margin"),
+  hire_kind_cost = c(fr = "Économies", en = "Cost savings"),
+  hire_kind_none = c(fr = "Ni l’un ni l’autre", en = "Neither"),
+  hire_lab_gross = c(fr = "Salaire brut annuel", en = "Gross annual salary"),
+  hire_lab_rate = c(fr = "Taux de charges employeur", en = "Employer charge rate"),
+  hire_lab_margin = c(fr = "Marge brute supplémentaire par mois", en = "Extra gross margin per month"),
+  hire_lab_savings = c(fr = "Économies par mois", en = "Savings per month"),
+  hire_lab_ramp = c(fr = "Montée en charge (mois)", en = "Ramp, in months"),
+  hire_ramp_hint = c(
+    fr = "Le coût est entier dès le mois 1. La marge monte en ligne droite.",
+    en = "The cost is in full from month 1. The margin rises in a straight line."
+  ),
+  hire_lab_start = c(fr = "Mois de début", en = "Start month"),
+  hire_apply = c(fr = "Appliquer ce mois", en = "Apply this month"),
+  hire_use_hint = c(fr = "Utiliser %s", en = "Use %s"),
+  hire_hint_pay = c(
+    fr = "Indication : salaire moyen %s en %s, non inscrit dans le champ.",
+    en = "Hint: average salary %s in %s, not written into the field."
+  ),
+  hire_hint_margin = c(
+    fr = "Indication : marge brute %s en %s.",
+    en = "Hint: gross margin %s in %s."
+  ),
+  hire_legend_cost = c(fr = "Coût cumulé", en = "Cumulative cost"),
+  hire_legend_margin = c(fr = "Marge cumulée", en = "Cumulative margin"),
+  hire_axis_month = c(fr = "Mois depuis l’embauche", en = "Months from the hire"),
+  hire_line_641 = c(fr = "641 Salaires", en = "641 Salaries"),
+  hire_line_645 = c(fr = "645 Charges", en = "645 Employer charges"),
+  hire_miss = c(fr = "Manque : %s", en = "Needs: %s"),
   runway_lab_dso_cur = c(fr = "Délai client actuel (DSO)", en = "Current payment days (DSO)"),
   runway_hint_dso_cur = c(fr = "En jours de chiffre d’affaires, lu dans vos paramètres.", en = "In days of revenue, read from your parameters."),
   runway_lab_sales = c(fr = "Chiffre d’affaires mensuel", en = "Monthly revenue"),
