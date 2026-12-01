@@ -204,6 +204,152 @@ fpa_treso_num_at <- function(df, period, col) {
   if (!is.finite(v)) NA_real_ else v
 }
 
+fpa_treso_closed_rows <- function(cash, status) {
+  empty <- data.frame(periode = character(), delta = numeric(), stringsAsFactors = FALSE)
+  if (!is.data.frame(status) || !nrow(status) || !all(c("periode", "status") %in% names(status))) return(empty)
+  if (!is.data.frame(cash) || !nrow(cash) || !all(c("periode", "delta_cash") %in% names(cash))) return(empty)
+  act <- status[as.character(status$status) != "forecast", , drop = FALSE]
+  if (!nrow(act)) return(empty)
+  rows <- lapply(as.character(act$periode), function(p) {
+    v <- fpa_treso_num_at(cash, p, "delta_cash")
+    if (!is.finite(v)) return(NULL)
+    data.frame(periode = p, delta = v, stringsAsFactors = FALSE)
+  })
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (!length(rows)) return(empty)
+  do.call(rbind, rows)
+}
+
+#' Last closed month, and the mean of the last 3 and last 6 closed months.
+#' A short window is the months that exist. No month is invented.
+fpa_treso_flow_choices <- function(cash, status) {
+  rows <- fpa_treso_closed_rows(cash, status)
+  take <- function(n) {
+    if (!nrow(rows)) return(list(value = NA_real_, months = character(), short = TRUE, n = 0L))
+    use <- utils::tail(rows, n)
+    list(
+      value = mean(use$delta),
+      months = as.character(use$periode),
+      short = nrow(use) < n,
+      n = nrow(use)
+    )
+  }
+  list(last = take(1L), m3 = take(3L), m6 = take(6L))
+}
+
+fpa_treso_month_end <- function(period) {
+  period <- substr(as.character(period %||% ""), 1L, 7L)
+  if (!grepl("^[0-9]{4}-[0-9]{2}$", period)) return(as.Date(NA))
+  start <- as.Date(paste0(period, "-01"))
+  seq(start, by = "month", length.out = 2L)[[2]] - 1L
+}
+
+#' Declared balance wins only when its date is after the closed month.
+fpa_treso_bank_choice <- function(close_v, close_period, declared, declared_date, opening_cash) {
+  declared <- suppressWarnings(as.numeric(declared))
+  if (!length(declared) || !is.finite(declared[[1]])) declared <- NA_real_ else declared <- declared[[1]]
+  declared_date <- as.character(declared_date %||% "")
+  has_decl <- is.finite(declared)
+  decl_wins <- FALSE
+  if (has_decl && nzchar(close_period)) {
+    end <- fpa_treso_month_end(close_period)
+    when <- suppressWarnings(as.Date(declared_date))
+    decl_wins <- is.finite(as.numeric(end)) && is.finite(as.numeric(when)) && when > end
+  } else if (has_decl && !nzchar(close_period %||% "")) {
+    decl_wins <- TRUE
+  }
+  list(
+    close = close_v, close_period = close_period %||% "",
+    declared = declared, declared_date = declared_date,
+    show_toggle = has_decl, default = if (decl_wins) "declared" else "close",
+    opening = opening_cash
+  )
+}
+
+fpa_treso_dso_path <- function(config) {
+  declared <- ""
+  if (!is.null(config$paths$assumptions)) declared <- as.character(config$paths$assumptions)
+  if (nzchar(declared)) {
+    dir <- dirname(declared)
+    if (dir.exists(dir)) return(file.path(dir, "dso-history.csv"))
+  }
+  file.path(fpa_paths(config)$input, "dso-history.csv")
+}
+
+fpa_treso_dso_read <- function(path) {
+  empty <- data.frame(month = character(), dso = numeric(), note = character(), stringsAsFactors = FALSE)
+  if (!nzchar(path %||% "") || !file.exists(path)) return(empty)
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  if (!length(lines)) return(empty)
+  if (grepl("^\ufeff", lines[[1]])) lines[[1]] <- sub("^\ufeff", "", lines[[1]])
+  if (grepl("^#", lines[[1]])) lines <- lines[-1L]
+  df <- tryCatch(
+    utils::read.csv(text = paste(lines, collapse = "\n"), stringsAsFactors = FALSE, check.names = FALSE),
+    error = function(e) NULL
+  )
+  if (is.null(df) || !nrow(df)) return(empty)
+  names(df) <- tolower(trimws(names(df)))
+  if (!all(c("month", "dso") %in% names(df))) return(empty)
+  note <- if ("note" %in% names(df)) as.character(df$note) else rep("", nrow(df))
+  out <- data.frame(
+    month = substr(as.character(df$month), 1L, 7L),
+    dso = suppressWarnings(as.numeric(df$dso)),
+    note = note,
+    stringsAsFactors = FALSE
+  )
+  out[is.finite(out$dso) & grepl("^[0-9]{4}-[0-9]{2}$", out$month), , drop = FALSE]
+}
+
+#' Create, append, or replace one month. Other files are left alone.
+fpa_treso_dso_save <- function(path, month, dso, note = "") {
+  month <- substr(as.character(month %||% ""), 1L, 7L)
+  if (!grepl("^[0-9]{4}-[0-9]{2}$", month)) stop("Mois attendu au format AAAA-MM.", call. = FALSE)
+  dso <- fpa_treso_clamp("dso_cur", dso)
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  df <- fpa_treso_dso_read(path)
+  row <- data.frame(month = month, dso = dso, note = as.character(note %||% ""), stringsAsFactors = FALSE)
+  hit <- which(df$month == month)
+  if (length(hit)) df[hit[[1]], ] <- row else df <- rbind(df, row)
+  df <- df[order(df$month), , drop = FALSE]
+  utils::write.csv(df, path, row.names = FALSE, fileEncoding = "UTF-8")
+  invisible(df)
+}
+
+#' CSV latest month, then the parameters key, then empty. Never an estimate.
+fpa_treso_dso_lookup <- function(config, period, wide, mech_on, path = NULL) {
+  if (is.null(path)) {
+    path <- tryCatch(if (!is.null(config)) fpa_treso_dso_path(config) else "", error = function(e) "")
+  }
+  csv <- fpa_treso_dso_read(path)
+  if (nrow(csv)) {
+    csv <- csv[order(csv$month), , drop = FALSE]
+    last <- csv[nrow(csv), , drop = FALSE]
+    return(list(value = last$dso[[1]], source = "csv", month = last$month[[1]], path = path))
+  }
+  if (isTRUE(mech_on) && nzchar(period %||% "") && is.data.frame(wide) && "dso" %in% names(wide)) {
+    dso <- tryCatch(fpa_assumption_num(wide, period, "dso", default = NA_real_), error = function(e) NA_real_)
+    if (is.finite(dso)) return(list(value = dso, source = "param", month = period, path = path))
+  }
+  list(value = NA_real_, source = "manual", month = "", path = path)
+}
+
+#' Labelled suggestion only. Callers must not copy this into the field.
+fpa_treso_dso_estimate <- function(ar, sales) {
+  ar <- suppressWarnings(as.numeric(ar))
+  sales <- suppressWarnings(as.numeric(sales))
+  if (!length(ar) || !length(sales) || !is.finite(ar[[1]]) || !is.finite(sales[[1]]) || sales[[1]] <= 0) return(NA_real_)
+  fpa_treso_clamp("dso_cur", fpa_treso_js_round(ar[[1]] * 30 / sales[[1]]))
+}
+
+#' Screen range. A large cash balance otherwise leaves the curve on the far right.
+fpa_treso_plot_span <- function(res) {
+  g <- fpa_treso_chart_geom(res)
+  gap <- max(0, res$start - res$floor)
+  y_max <- fpa_treso_nice_ceil(max(g$y_max, if (gap > 0) gap / 4 else 0))
+  if (!is.finite(y_max) || y_max <= 0) y_max <- g$y_max
+  list(y_max = y_max, y_min = -y_max / 4, x_max = max(as.numeric(g$x_max), 12))
+}
+
 #' Prefill from an fpa_run() result or from the loaded Shiny pack.
 #' Missing inputs stay NA. The website example figures are never filled in.
 fpa_treso_map <- function(source) {
@@ -255,16 +401,24 @@ fpa_treso_map <- function(source) {
     bank <- opening_cash
     bank_from <- "open"
   }
-  dso <- NA_real_
   wide <- if (is.list(assum)) assum$wide else NULL
   mech <- !is.null(config) && isTRUE(fpa_mechanism_on(config, "dso_dpo_dio"))
-  if (mech && nzchar(closed) && is.data.frame(wide) && "dso" %in% names(wide)) {
-    dso <- tryCatch(
-      fpa_assumption_num(wide, closed, "dso", default = NA_real_),
-      error = function(e) NA_real_
-    )
-    if (!is.finite(dso)) dso <- NA_real_
+  dso_hit <- tryCatch(
+    fpa_treso_dso_lookup(config, closed, wide, mech),
+    error = function(e) list(value = NA_real_, source = "manual", month = "", path = "")
+  )
+  dso <- dso_hit$value
+  if (!is.finite(dso)) dso <- NA_real_
+  ar <- NA_real_
+  if (!is.null(opening) && !is.null(names(opening)) && any(toupper(names(opening)) == "AR")) {
+    ar <- fpa_open_num(opening, "AR", default = NA_real_)
   }
+  if (!is.finite(ar) && nzchar(closed)) ar <- fpa_treso_num_at(source$bs %||% source$finance$bs, closed, "AR")
+  estimate <- fpa_treso_dso_estimate(ar, sales)
+  flows <- fpa_treso_flow_choices(cash, status)
+  declared <- source$declared_balance %||% NA_real_
+  declared_date <- source$declared_date %||% ""
+  banks <- fpa_treso_bank_choice(if (identical(bank_from, "close")) bank else NA_real_, closed, declared, declared_date, opening_cash)
   floor <- 0
   if (!is.null(config)) {
     floor <- tryCatch(fpa_cash_floor_read(config), error = function(e) 0)
@@ -278,7 +432,9 @@ fpa_treso_map <- function(source) {
   if (!is.finite(dso)) missing <- c(missing, "dso_cur")
   list(
     bank = bank, flow = flow, sales = sales, dso_cur = dso, floor = floor, dso_new = dso_new,
-    period = closed, bank_from = bank_from, opening_cash = opening_cash, missing = missing
+    period = closed, bank_from = bank_from, opening_cash = opening_cash, missing = missing,
+    flows = flows, banks = banks, dso_source = dso_hit$source, dso_month = dso_hit$month,
+    dso_path = dso_hit$path, estimate = estimate
   )
 }
 
@@ -294,10 +450,11 @@ fpa_treso_curve <- function(start_eur, floor, y_max, x_max) {
 fpa_treso_plotly <- function(res) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   g <- fpa_treso_chart_geom(res)
-  after <- fpa_treso_curve(res$start, res$floor, g$y_max, g$x_max)
+  span <- fpa_treso_plot_span(res)
+  after <- fpa_treso_curve(res$start, res$floor, span$y_max, span$x_max)
   p <- plotly::plot_ly()
   if (res$release != 0) {
-    before <- fpa_treso_curve(res$bank, res$floor, g$y_max, g$x_max)
+    before <- fpa_treso_curve(res$bank, res$floor, span$y_max, span$x_max)
     p <- plotly::add_trace(
       p, data = before, x = ~month, y = ~burn, type = "scatter", mode = "lines",
       name = fpa_screen("runway_legend_before"),
@@ -309,8 +466,8 @@ fpa_treso_plotly <- function(res) {
     name = fpa_screen("runway_legend_after"),
     line = list(color = "#1f4e5f", width = 2.5), hoverinfo = "skip"
   )
-  px <- if (identical(g$point$kind, "never")) g$x_max else if (identical(g$point$kind, "already")) 0 else res$month
-  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, g$y_min)
+  px <- if (identical(g$point$kind, "never")) span$x_max else if (identical(g$point$kind, "already")) 0 else res$month
+  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, span$y_min)
   p <- plotly::add_trace(
     p, x = px, y = py, type = "scatter", mode = "markers",
     name = fpa_screen("runway_point_runway", if (is.null(res$month)) "" else res$month),
@@ -319,13 +476,13 @@ fpa_treso_plotly <- function(res) {
   )
   plotly::layout(
     p,
-    xaxis = list(title = fpa_screen("runway_axis_time"), range = c(0, g$x_max), zeroline = FALSE),
-    yaxis = list(title = fpa_screen("runway_axis_burn"), range = c(g$y_min, g$y_max), zeroline = TRUE, zerolinecolor = "#d6e1e5"),
+    xaxis = list(title = fpa_screen("runway_axis_time"), range = c(0, span$x_max), zeroline = FALSE),
+    yaxis = list(title = fpa_screen("runway_axis_burn"), range = c(span$y_min, span$y_max), zeroline = TRUE, zerolinecolor = "#d6e1e5"),
     margin = list(l = 56, r = 12, t = 8, b = 44),
     legend = list(orientation = "h", x = 0, y = 1.12),
     paper_bgcolor = "#fff", plot_bgcolor = "#fff",
     shapes = list(list(
-      type = "rect", xref = "x", yref = "y", x0 = 0, x1 = g$x_max, y0 = g$y_min, y1 = 0,
+      type = "rect", xref = "x", yref = "y", x0 = 0, x1 = span$x_max, y0 = span$y_min, y1 = 0,
       fillcolor = "#f4f1ea", line = list(width = 0), layer = "below"
     ))
   )
@@ -333,23 +490,24 @@ fpa_treso_plotly <- function(res) {
 
 fpa_treso_base_draw <- function(res) {
   g <- fpa_treso_chart_geom(res)
-  after <- fpa_treso_curve(res$start, res$floor, g$y_max, g$x_max)
+  span <- fpa_treso_plot_span(res)
+  after <- fpa_treso_curve(res$start, res$floor, span$y_max, span$x_max)
   op <- graphics::par(mar = c(4.2, 4.4, 0.6, 0.6))
   on.exit(graphics::par(op), add = TRUE)
   graphics::plot(
-    NA, xlim = c(0, g$x_max), ylim = c(g$y_min, g$y_max),
+    NA, xlim = c(0, span$x_max), ylim = c(span$y_min, span$y_max),
     xlab = fpa_screen("runway_axis_time"), ylab = fpa_screen("runway_axis_burn"),
     bty = "n"
   )
-  graphics::rect(0, g$y_min, g$x_max, 0, col = "#f4f1ea", border = NA)
+  graphics::rect(0, span$y_min, span$x_max, 0, col = "#f4f1ea", border = NA)
   graphics::abline(h = 0, col = "#d6e1e5")
   if (res$release != 0) {
-    before <- fpa_treso_curve(res$bank, res$floor, g$y_max, g$x_max)
+    before <- fpa_treso_curve(res$bank, res$floor, span$y_max, span$x_max)
     graphics::lines(before$month, before$burn, col = "#8a8175", lty = 2, lwd = 2)
   }
   graphics::lines(after$month, after$burn, col = "#1f4e5f", lwd = 2.5)
-  px <- if (identical(g$point$kind, "never")) g$x_max else if (identical(g$point$kind, "already")) 0 else res$month
-  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, g$y_min)
+  px <- if (identical(g$point$kind, "never")) span$x_max else if (identical(g$point$kind, "already")) 0 else res$month
+  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, span$y_min)
   graphics::points(px, py, pch = 16, cex = 1.6, col = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f")
   invisible(g)
 }

@@ -7590,7 +7590,29 @@ fpa_copy <- list(
   runway_miss_all = c(
     fr = "Il manque des montants dans vos fichiers. Aucune date n’est calculée.",
     en = "Figures are missing from your files. No date is calculated."
-  )
+  ),
+  runway_strip_title = c(fr = "Piste de trésorerie : levier DSO", en = "Cash runway: DSO lever"),
+  runway_strip_none = c(fr = "Pas de données", en = "No data"),
+  runway_strip_needs = c(fr = "Manque : %s", en = "Needs: %s"),
+  runway_strip_open = c(fr = "Ouvrir le détail", en = "Open the detail"),
+  runway_flow_pick = c(fr = "Flux mensuel utilisé", en = "Monthly flow used"),
+  runway_flow_last = c(fr = "Dernier mois clos", en = "Last closed month"),
+  runway_flow_3 = c(fr = "Moyenne des 3 derniers mois clos", en = "Average of the last 3 closed months"),
+  runway_flow_6 = c(fr = "Moyenne des 6 derniers mois clos", en = "Average of the last 6 closed months"),
+  runway_flow_own = c(fr = "Mon propre montant", en = "My own figure"),
+  runway_flow_short = c(fr = "Seulement %s mois clos.", en = "Only %s closed months."),
+  runway_flow_none = c(fr = "Aucun mois clos.", en = "No closed month."),
+  runway_bank_pick = c(fr = "Trésorerie du jour", en = "Cash today"),
+  runway_bank_close = c(fr = "Clôture %s : %s", en = "Close %s: %s"),
+  runway_bank_declared = c(fr = "Solde déclaré (%s) : %s", en = "Declared balance (%s): %s"),
+  runway_dso_src_csv = c(fr = "Source : historique CSV, mois %s", en = "Source: CSV history, month %s"),
+  runway_dso_src_param = c(fr = "Source : paramètres, mois %s", en = "Source: parameters, month %s"),
+  runway_dso_src_manual = c(fr = "Source : saisie", en = "Source: typed value"),
+  runway_dso_src_estimate = c(fr = "Source : estimation retenue", en = "Source: estimate applied"),
+  runway_dso_estimate = c(fr = "Estimation : créances × 30 / CA = %s j", en = "Estimate: receivables × 30 / sales = %s d"),
+  runway_dso_use = c(fr = "Utiliser cette estimation", en = "Use this estimate"),
+  runway_dso_save = c(fr = "Enregistrer ce délai dans l’historique", en = "Save these days in the history"),
+  runway_dso_month = c(fr = "Mois de la ligne", en = "Month of the row")
 )
 
 #' Tab titles. The value stays the French word so navigation does not move.
