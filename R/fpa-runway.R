@@ -385,6 +385,35 @@ fpa_treso_plot_span <- function(res) {
 
 #' Prefill from an fpa_run() result or from the loaded Shiny pack.
 #' Missing inputs stay NA. The website example figures are never filled in.
+#' Sum the statement lines the user's map sends to these ids, for one month.
+#' This is the file amount, before the engine folds other rules into the same column.
+fpa_treso_line_sum <- function(config, period, ids) {
+  if (is.null(config) || is.null(config$line_map) || !nzchar(period %||% "")) return(NA_real_)
+  path <- as.character(config$paths$pnl_actuals %||% "")
+  if (!nzchar(path) || !file.exists(path)) return(NA_real_)
+  raw <- tryCatch(utils::read.csv(path, stringsAsFactors = FALSE, fileEncoding = "UTF-8"), error = function(e) NULL)
+  if (!is.data.frame(raw)) return(NA_real_)
+  src <- NULL
+  sources <- config$sources
+  if (is.list(sources)) {
+    for (s in sources) {
+      if (is.list(s) && identical(as.character(s$file_role %||% ""), "pnl_actuals")) src <- s
+    }
+  }
+  cmap <- if (is.list(src)) src$column_map else NULL
+  col_lab <- as.character(if (is.list(cmap)) cmap$libelle %||% "libelle" else "libelle")
+  col_per <- as.character(if (is.list(cmap)) cmap$periode %||% "periode" else "periode")
+  col_amt <- as.character(if (is.list(cmap)) cmap$montant %||% "montant" else "montant")
+  if (!all(c(col_lab, col_per, col_amt) %in% names(raw))) return(NA_real_)
+  map <- config$line_map
+  wanted <- names(map)[vapply(map, function(v) as.character(v) %in% ids, logical(1))]
+  if (!length(wanted)) return(NA_real_)
+  rows <- raw[as.character(raw[[col_per]]) == period & as.character(raw[[col_lab]]) %in% wanted, , drop = FALSE]
+  vals <- suppressWarnings(as.numeric(rows[[col_amt]]))
+  if (!any(is.finite(vals))) return(NA_real_)
+  sum(vals[is.finite(vals)])
+}
+
 fpa_treso_map <- function(source) {
   source <- source %||% list()
   config <- source$config %||% NULL
@@ -452,10 +481,20 @@ fpa_treso_map <- function(source) {
   declared <- source$declared_balance %||% NA_real_
   declared_date <- source$declared_date %||% ""
   banks <- fpa_treso_bank_choice(if (identical(bank_from, "close")) bank else NA_real_, closed, declared, declared_date, opening_cash)
-  floor <- 0
+  stored <- list(set = FALSE, value = NA_real_)
   if (!is.null(config)) {
-    floor <- tryCatch(fpa_cash_floor_read(config), error = function(e) 0)
-    if (!is.finite(floor)) floor <- 0
+    stored <- tryCatch(fpa_cash_floor_stored(config), error = function(e) list(set = FALSE, value = NA_real_))
+  }
+  hint <- fpa_treso_line_sum(config, closed, c("PAYROLL", "OPEX_OTHER"))
+  if (isTRUE(stored$set)) {
+    floor <- stored$value
+    floor_from <- "stored"
+  } else if (is.finite(hint)) {
+    floor <- hint
+    floor_from <- "suggestion"
+  } else {
+    floor <- NA_real_
+    floor_from <- "missing"
   }
   dso_new <- if (is.finite(dso)) fpa_treso_clamp("dso_new", dso + FPA_TRESO_DSO_OFFSET) else NA_real_
   missing <- character(0)
@@ -463,8 +502,10 @@ fpa_treso_map <- function(source) {
   if (!is.finite(flow)) missing <- c(missing, "flow")
   if (!is.finite(sales)) missing <- c(missing, "sales")
   if (!is.finite(dso)) missing <- c(missing, "dso_cur")
+  if (!is.finite(floor)) missing <- c(missing, "floor")
   list(
-    bank = bank, flow = flow, sales = sales, dso_cur = dso, floor = floor, dso_new = dso_new,
+    bank = bank, flow = flow, sales = sales, dso_cur = dso, floor = floor, floor_from = floor_from,
+    floor_hint = hint, dso_new = dso_new,
     period = closed, bank_from = bank_from, opening_cash = opening_cash, missing = missing,
     flows = flows, banks = banks, dso_source = dso_hit$source, dso_month = dso_hit$month,
     dso_path = dso_hit$path, estimate = estimate
@@ -483,18 +524,19 @@ fpa_treso_curve <- function(start_eur, floor, y_max, x_max) {
 fpa_treso_plotly <- function(res) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   g <- fpa_treso_chart_geom(res)
-  span <- fpa_treso_plot_span(res)
-  after <- fpa_treso_curve(res$start, res$floor, span$y_max, span$x_max)
-  ticks <- fpa_treso_axis_ticks(span$y_min, span$y_max)
+  after <- fpa_treso_curve(res$start, res$floor, g$y_max, g$x_max)
+  y_ticks <- c(0, g$range / 2, g$range)
+  x_ticks <- c(0, g$x_max / 2, g$x_max)
+  x_text <- c("0", sprintf("%.0f", x_ticks[[2]]), paste(sprintf("%.0f", x_ticks[[3]]), fpa_screen("runway_axis_months")))
   money_text <- function(v) vapply(v, fpa_treso_format_money, character(1))
-  p <- plotly::plot_ly()
+  p <- plotly::plot_ly(height = 230)
   if (res$release != 0) {
-    before <- fpa_treso_curve(res$bank, res$floor, span$y_max, span$x_max)
+    before <- fpa_treso_curve(res$bank, res$floor, g$y_max, g$x_max)
     p <- plotly::add_trace(
       p, data = before, x = ~month, y = ~burn, type = "scatter", mode = "lines",
       name = fpa_screen("runway_legend_before"),
       text = money_text(before$burn),
-      line = list(color = "#8a8175", dash = "dash", width = 2),
+      line = list(color = "#8a8175", dash = "dash", width = 1.5),
       hovertemplate = "%{text}<extra></extra>"
     )
   }
@@ -502,57 +544,85 @@ fpa_treso_plotly <- function(res) {
     p, data = after, x = ~month, y = ~burn, type = "scatter", mode = "lines",
     name = fpa_screen("runway_legend_after"),
     text = money_text(after$burn),
-    line = list(color = "#1f4e5f", width = 2.5),
+    line = list(color = "#1f4e5f", width = 2.4),
     hovertemplate = "%{text}<extra></extra>"
   )
-  px <- if (identical(g$point$kind, "never")) span$x_max else if (identical(g$point$kind, "already")) 0 else res$month
-  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, span$y_min)
+  px <- if (identical(g$point$kind, "never")) g$x_max else if (identical(g$point$kind, "already")) 0 else res$month
+  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, g$y_min)
+  point_lab <- if (identical(g$point$kind, "already")) {
+    fpa_screen("runway_point_already")
+  } else if (identical(g$point$kind, "never")) {
+    fpa_screen("runway_point_never")
+  } else {
+    fpa_screen("runway_point_runway", res$month)
+  }
   p <- plotly::add_trace(
-    p, x = px, y = py, type = "scatter", mode = "markers",
-    name = fpa_screen("runway_point_runway", if (is.null(res$month)) "" else res$month),
-    marker = list(size = 12, color = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f"),
+    p, x = px, y = py, type = "scatter", mode = "markers+text",
+    name = point_lab, text = point_lab, textposition = "top right",
+    marker = list(size = 11, color = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f"),
     hoverinfo = "skip", showlegend = FALSE
   )
   plotly::layout(
     p,
-    xaxis = list(title = fpa_screen("runway_axis_time"), range = c(0, span$x_max), zeroline = FALSE),
-    yaxis = list(
-      title = fpa_screen("runway_axis_burn"), range = c(span$y_min, span$y_max),
-      zeroline = TRUE, zerolinecolor = "#d6e1e5",
-      tickmode = "array", tickvals = ticks$vals, ticktext = ticks$text
+    xaxis = list(
+      title = fpa_screen("runway_axis_time"), range = c(0, g$x_max), zeroline = FALSE,
+      tickmode = "array", tickvals = x_ticks, ticktext = x_text
     ),
-    margin = list(l = 56, r = 12, t = 8, b = 44),
-    legend = list(orientation = "h", x = 0, y = 1.12),
+    yaxis = list(
+      title = "", range = c(g$y_min, g$y_max),
+      zeroline = TRUE, zerolinecolor = "#8a8175",
+      tickmode = "array", tickvals = y_ticks, ticktext = vapply(y_ticks, fpa_treso_axis_label, character(1))
+    ),
+    margin = list(l = 52, r = 12, t = 28, b = 64),
+    legend = list(orientation = "h", x = 0, y = -0.35),
     paper_bgcolor = "#fff", plot_bgcolor = "#fff",
-    shapes = list(list(
-      type = "rect", xref = "x", yref = "y", x0 = 0, x1 = span$x_max, y0 = span$y_min, y1 = 0,
-      fillcolor = "#f4f1ea", line = list(width = 0), layer = "below"
-    ))
+    annotations = list(list(
+      x = 0, y = g$y_max, xref = "x", yref = "y",
+      text = fpa_screen("runway_axis_burn"), showarrow = FALSE,
+      xanchor = "left", yanchor = "bottom", font = list(size = 11, color = "#0f2f3a")
+    ), list(
+      x = g$x_max / 2, y = g$y_min / 2, xref = "x", yref = "y",
+      text = fpa_screen("runway_zone"), showarrow = FALSE,
+      font = list(size = 11, color = "#5c6b72")
+    )),
+    shapes = list(
+      list(
+        type = "rect", xref = "x", yref = "y", x0 = 0, x1 = g$x_max, y0 = g$y_min, y1 = 0,
+        fillcolor = "#ece6da", line = list(width = 0), layer = "below"
+      ),
+      list(
+        type = "line", xref = "x", yref = "y", x0 = px, x1 = px, y0 = py, y1 = g$y_min,
+        line = list(color = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f", width = 1, dash = "dot")
+      )
+    )
   )
 }
 
 fpa_treso_base_draw <- function(res) {
   g <- fpa_treso_chart_geom(res)
-  span <- fpa_treso_plot_span(res)
-  after <- fpa_treso_curve(res$start, res$floor, span$y_max, span$x_max)
-  op <- graphics::par(mar = c(4.2, 4.4, 0.6, 0.6))
+  after <- fpa_treso_curve(res$start, res$floor, g$y_max, g$x_max)
+  op <- graphics::par(mar = c(4.2, 4.6, 1.4, 0.6))
   on.exit(graphics::par(op), add = TRUE)
-  ticks <- fpa_treso_axis_ticks(span$y_min, span$y_max)
+  y_ticks <- c(0, g$range / 2, g$range)
   graphics::plot(
-    NA, xlim = c(0, span$x_max), ylim = c(span$y_min, span$y_max),
-    xlab = fpa_screen("runway_axis_time"), ylab = fpa_screen("runway_axis_burn"),
-    yaxt = "n", bty = "n"
+    NA, xlim = c(0, g$x_max), ylim = c(g$y_min, g$y_max),
+    xlab = fpa_screen("runway_axis_time"), ylab = "",
+    yaxt = "n", xaxt = "n", bty = "n"
   )
-  graphics::axis(2, at = ticks$vals, labels = ticks$text, las = 1)
-  graphics::rect(0, span$y_min, span$x_max, 0, col = "#f4f1ea", border = NA)
-  graphics::abline(h = 0, col = "#d6e1e5")
+  graphics::title(main = fpa_screen("runway_axis_burn"), cex.main = 0.8, font.main = 1, adj = 0)
+  graphics::axis(2, at = y_ticks, labels = vapply(y_ticks, fpa_treso_axis_label, character(1)), las = 1)
+  graphics::axis(1, at = c(0, g$x_max / 2, g$x_max), labels = c("0", sprintf("%.0f", g$x_max / 2), paste(sprintf("%.0f", g$x_max), fpa_screen("runway_axis_months"))))
+  graphics::rect(0, g$y_min, g$x_max, 0, col = "#ece6da", border = NA)
+  graphics::text(g$x_max / 2, g$y_min / 2, fpa_screen("runway_zone"), cex = 0.7, col = "#5c6b72")
+  graphics::abline(h = 0, col = "#8a8175")
   if (res$release != 0) {
-    before <- fpa_treso_curve(res$bank, res$floor, span$y_max, span$x_max)
-    graphics::lines(before$month, before$burn, col = "#8a8175", lty = 2, lwd = 2)
+    before <- fpa_treso_curve(res$bank, res$floor, g$y_max, g$x_max)
+    graphics::lines(before$month, before$burn, col = "#8a8175", lty = 2, lwd = 1.5)
   }
-  graphics::lines(after$month, after$burn, col = "#1f4e5f", lwd = 2.5)
-  px <- if (identical(g$point$kind, "never")) span$x_max else if (identical(g$point$kind, "already")) 0 else res$month
-  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, span$y_min)
-  graphics::points(px, py, pch = 16, cex = 1.6, col = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f")
+  graphics::lines(after$month, after$burn, col = "#1f4e5f", lwd = 2.4)
+  px <- if (identical(g$point$kind, "never")) g$x_max else if (identical(g$point$kind, "already")) 0 else res$month
+  py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, g$y_min)
+  graphics::segments(px, py, px, g$y_min, col = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f", lty = 3)
+  graphics::points(px, py, pch = 16, cex = 1.4, col = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f")
   invisible(g)
 }

@@ -7532,6 +7532,32 @@ fpa_copy <- list(
     fr = "Le montant sous lequel vous ne voulez pas descendre. 0 est le solde à zéro.",
     en = "The amount you do not want to go below. 0 is a zero balance."
   ),
+  runway_floor_suggestion = c(
+    fr = "Suggestion : un mois de coûts d’exploitation en %s (salaires et charges externes).",
+    en = "Suggestion: one month of operating costs in %s (payroll and external charges)."
+  ),
+  runway_floor_stored = c(
+    fr = "Plancher enregistré, le même que dans Scénarios.",
+    en = "Stored floor, the same one as in Scenarios."
+  ),
+  runway_miss_floor = c(
+    fr = "Manque le seuil : pas de salaires et de charges externes sur le dernier mois clos.",
+    en = "The floor is missing: no payroll and external charges on the last closed month."
+  ),
+  runway_axis_months = c(fr = "mois", en = "months"),
+  banner_runway_slot_never = c(fr = "non atteint", en = "not reached"),
+  banner_note_already = c(
+    fr = "À noter : la trésorerie est déjà sous le seuil.",
+    en = "Note: cash is already below the floor."
+  ),
+  banner_note_never = c(
+    fr = "À noter : à ce rythme, le solde ne passe pas sous le seuil.",
+    en = "Note: at this rate the balance does not fall below the floor."
+  ),
+  banner_note_past = c(
+    fr = "À noter : ce mois est au-delà de l’axe du graphique.",
+    en = "Note: this month sits past the chart axis."
+  ),
   runway_lab_dso_cur = c(fr = "Délai client actuel (DSO)", en = "Current payment days (DSO)"),
   runway_hint_dso_cur = c(fr = "En jours de chiffre d’affaires, lu dans vos paramètres.", en = "In days of revenue, read from your parameters."),
   runway_lab_sales = c(fr = "Chiffre d’affaires mensuel", en = "Monthly revenue"),
