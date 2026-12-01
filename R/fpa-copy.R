@@ -7559,7 +7559,8 @@ fpa_copy <- list(
     en = "Note: this month sits past the chart axis."
   ),
   hire_strip_title = c(fr = "Embauche : mois d’équilibre", en = "Hiring: break-even month"),
-  hire_main = c(fr = "Équilibre au mois %s", en = "Break-even in month %s"),
+  banner_slot_month = c(fr = "mois %s · %s %s", en = "month %s · %s %s"),
+  hire_main = c(fr = "Équilibre : %s", en = "Break-even: %s"),
   hire_sub = c(fr = "Coût employeur : %s par an, %s par mois.", en = "Employer cost: %s a year, %s a month."),
   banner_hire_slot_never = c(fr = "non atteint", en = "not reached"),
   banner_hire_note_never = c(

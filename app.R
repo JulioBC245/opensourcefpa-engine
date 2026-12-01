@@ -15666,6 +15666,11 @@ server <- function(input, output, session) {
     value <- hire_margin_now()
     if (!is.finite(value)) value <- 0
     res <- fpa_embauche_compute(hire$gross, hire$rate, input$hire_ramp %||% 4, if (hire_ready()) value else 0)
+    today <- fpa_embauche_default_start()
+    ticks <- fpa_embauche_slider_months(today, 18L)
+    idx <- suppressWarnings(as.integer(input$hire_start %||% 0)) + 1L
+    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
+    res$start_ym <- ticks[[idx]]
     res$kind_unset <- !hire_ready()
     if (!hire_ready()) {
       res$payback <- NULL

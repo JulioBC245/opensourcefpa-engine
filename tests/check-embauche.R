@@ -64,6 +64,7 @@ check("the payroll hint is 25 000 for 2025", eq(mapped$hint_payroll, 25000) && i
 check("the margin hint comes from 2025 revenue and purchases", eq(mapped$hint_margin_rate, 0.65))
 check("missing payroll leaves no hint and no cost", all(is.na(fpa_embauche_map(list(pnl = data.frame(periode = "2025-01", REV = 10)))$hint_payroll)))
 
+r1$start_ym <- "2026-12"
 b1 <- fpa_banner("embauche", r1)
 b0 <- fpa_banner("embauche", r_none)
 unset <- r1
@@ -71,9 +72,9 @@ unset$payback <- NULL
 unset$kind_unset <- TRUE
 bu <- fpa_banner("embauche", unset)
 check("one hire headline template", identical(b1$template, "hire_main") && identical(b0$template, b1$template) && identical(bu$template, b1$template))
-check("payback fills the month slot", grepl("3", b1$headline, fixed = TRUE) && !nzchar(b1$addon))
-check("no payback keeps the template and adds a note", grepl("non atteint", b0$headline, fixed = TRUE) && nzchar(b0$addon))
-check("an unset kind is a labelled add-on", nzchar(bu$addon) && !identical(bu$addon, b0$addon))
+check("payback names the calendar month", identical(b1$headline, "\u00c9quilibre : mois 3 \u00b7 f\u00e9vrier 2027") && !nzchar(b1$addon))
+check("no payback keeps the template and adds a note", identical(b0$headline, "\u00c9quilibre : non atteint") && nzchar(b0$addon))
+check("an unset kind is a labelled add-on", identical(bu$headline, b0$headline) && nzchar(bu$addon) && !identical(bu$addon, b0$addon))
 
 cat(sprintf("PASS %d FAIL %d\n", pass, fail))
 quit(status = if (fail) 1L else 0L)
