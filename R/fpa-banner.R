@@ -74,6 +74,30 @@ fpa_banner <- function(module, res) {
       template = "equip_main"
     ))
   }
+  if (identical(module, "copper")) {
+    lang <- fpa_lang_current()
+    gap <- fpa_copper_point_text(res$m2 - res$m1, lang)
+    lift_line <- if (isTRUE(res$lift < 0)) {
+      fpa_screen("copper_lift_down", fpa_copper_format_pct(res$lift, lang))
+    } else {
+      fpa_screen("copper_lift_up", fpa_copper_format_pct(abs(res$lift), lang))
+    }
+    sub <- paste(
+      fpa_screen("copper_month", fpa_treso_format_money(res$dMonth, lang)),
+      fpa_screen("copper_margin", fpa_copper_format_pct(res$m1, lang), fpa_copper_format_pct(res$m2, lang), gap),
+      lift_line,
+      sep = "\n"
+    )
+    addon <- if (isTRUE(res$d_price_pct == 0)) fpa_screen("copper_zero") else ""
+    tone <- if (isTRUE(res$dEbitda < 0)) "neg" else "pos"
+    return(list(
+      headline = fpa_screen("copper_main", fpa_treso_format_money(res$dEbitda, lang)),
+      subline = sub,
+      addon = addon,
+      tone = tone,
+      template = "copper_main"
+    ))
+  }
   if (!identical(module, "runway")) return(empty)
   sub_slot <- if (isTRUE(res$already)) {
     "0"

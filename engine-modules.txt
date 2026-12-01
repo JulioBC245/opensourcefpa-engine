@@ -42,6 +42,7 @@ fpa-runway.R
 fpa-banner.R
 fpa-embauche.R
 fpa-equipement.R
+fpa-copper.R
 fpa-bs.R
 fpa-health.R
 fpa-anomaly.R
