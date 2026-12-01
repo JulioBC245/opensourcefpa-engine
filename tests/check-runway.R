@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Julio Bauer Cantuaria
+# Cash runway matches the website calculator, and the mapper does not invent figures.
+# Run from the opensourcefpa-engine root: Rscript tests/check-runway.R
+
+source("tests/helpers.R", encoding = "UTF-8")
+fpa_test_bootstrap()
+
+pass <- 0L
+fail <- 0L
+check <- function(label, ok) {
+  if (isTRUE(ok)) { pass <<- pass + 1L; cat("PASS", label, "\n") } else { fail <<- fail + 1L; cat("FAIL", label, "\n") }
+}
+eq <- function(a, b) is.finite(a) && is.finite(b) && abs(a - b) < 0.005
+
+comp <- function(bank, flow, floor, dso_cur, dso_new, sales) {
+  fpa_treso_compute(bank, flow, floor, dso_cur, dso_new, sales)
+}
+
+# T1
+r1 <- comp(50000, -8000, 10000, 45, 45, 100000)
+check("T1 month-end cash 42 000 to 2 000", all(vapply(seq_along(c(42000, 34000, 26000, 18000, 10000, 2000)), function(i) eq(r1$cash[[i + 1]], c(42000, 34000, 26000, 18000, 10000, 2000)[[i]]), logical(1))))
+check("T1 equal to the floor at month 5, below at month 6", eq(r1$cash[[6]], 10000) && r1$cash[[7]] < 10000)
+check("T1 runway month 6, nothing released", identical(r1$month, 6L) && eq(r1$release, 0))
+
+# T2
+r2 <- comp(50000, -8000, 10000, 45, 30, 100000)
+check("T2 release 50 000, start 100 000", eq(r2$release, 50000) && eq(r2$start, 100000))
+check("T2 12 000 after 11 months, 4 000 after 12, runway month 12", eq(r2$cash[[12]], 12000) && eq(r2$cash[[13]], 4000) && identical(r2$month, 12L))
+check("T2 current days still give month 6", identical(r2$before, 6L))
+check("T2 the lever does not change the monthly flow", eq(r2$cash[[3]] - r2$cash[[2]], r2$flow) && eq(r2$flow, -8000))
+
+# T3
+r3 <- comp(50000, 2000, 10000, 45, 45, 100000)
+check("T3 flow +2 000: no date", is.null(r3$month) && isTRUE(r3$never) && !isTRUE(r3$already))
+check("T3 French headline", identical(fpa_copy$runway_never[["fr"]], "Pas de passage sous le seuil à ce rythme"))
+check("flow 0 also has no date", isTRUE(comp(50000, 0, 10000, 45, 45, 100000)$never))
+
+r4 <- comp(5000, -8000, 10000, 45, 45, 100000)
+check("start below the floor: month 0", identical(r4$month, 0L) && isTRUE(r4$already))
+r5 <- comp(5000, -8000, 10000, 45, 30, 100000)
+check("a release can lift a start that was below", identical(r5$month, 6L) && !isTRUE(r5$already))
+check("longer days tie up 50 000", eq(comp(50000, -8000, 10000, 45, 60, 100000)$release, -50000))
+
+brute <- function(bank, flow, floor, dso_cur, dso_new, sales) {
+  c0 <- function(v) fpa_treso_cents(v)
+  start <- c0(bank) + c0(sales * dso_cur / 30) - c0(sales * dso_new / 30)
+  if (start < c0(floor)) return(0L)
+  fc <- c0(flow)
+  if (fc >= 0) return(NULL)
+  for (t in 1:100000) if (start + t * fc < c0(floor)) return(as.integer(t))
+  NULL
+}
+
+for (bank in c(0, 12345.67, 50000)) {
+  for (flow in c(-8000, -333.33, 0, 2000)) {
+    for (floor in c(0, 10000)) {
+      for (pair in list(c(45, 45), c(45, 30), c(45, 60), c(0, 0))) {
+        for (sales in c(0, 100000, 77777.77)) {
+          r <- comp(bank, flow, floor, pair[[1]], pair[[2]], sales)
+          tag <- paste(bank, flow, floor, pair[[1]], pair[[2]], sales)
+          check(paste("runway month", tag), identical(r$month, brute(bank, flow, floor, pair[[1]], pair[[2]], sales)))
+          check(paste("identities", tag), eq(r$release, r$ar_cur - r$ar_new) && eq(r$start, r$bank + r$release))
+          check(paste("AR", tag), eq(r$ar_cur, fpa_treso_cents(sales * pair[[1]] / 30) / 100))
+          check(paste("cash path", tag), all(abs(r$cash - (r$start + seq(0, r$n) * r$flow)) < 0.005))
+          check(paste("table length", tag), r$n >= 12 && r$n <= 120)
+          g <- fpa_treso_chart_geom(r)
+          same_m <- (is.null(g$point$month) && is.null(r$month)) || (!is.null(g$point$month) && !is.null(r$month) && identical(as.integer(g$point$month), as.integer(r$month)))
+          ok_point <- same_m || (isTRUE(r$never) && identical(g$point$kind, "never"))
+          check(paste("chart point", tag), ok_point)
+        }
+      }
+    }
+  }
+}
+
+g1 <- fpa_treso_chart_geom(r1)
+check("T1 point is month 6 at a burn of 8 000", identical(g1$point$kind, "runway") && identical(g1$point$month, 6L) && eq(g1$point$burn, 8000))
+check("T1 time axis is 12 months", eq(g1$x_max, 12))
+land <- comp(50000, -8000, 10000, 45, 40, 100000)
+check("first-load offset: 40 days frees 16 666.67 and month 8", eq(land$release, 16666.67) && identical(land$month, 8L) && identical(land$before, 6L))
+check("offset constant is -5", identical(FPA_TRESO_DSO_OFFSET, -5))
+
+blank <- fpa_treso_map(list())
+check("empty source has no runway inputs", all(is.na(c(blank$bank, blank$flow, blank$sales, blank$dso_cur))) && identical(blank$floor, 0))
+check("empty source does not use the website examples", !(isTRUE(blank$bank == 50000) || isTRUE(blank$flow == -8000) || isTRUE(blank$floor == 10000) || isTRUE(blank$sales == 100000)))
+no_cash <- fpa_treso_map(list(opening = c(AR = 10), config = list(mechanisms = list(dso_dpo_dio = TRUE))))
+check("no opening CASH leaves the bank empty", is.na(no_cash$bank) && is.na(no_cash$dso_cur))
+open_only <- fpa_treso_map(list(opening = c(CASH = 50000)))
+check("opening CASH is used only when there is no close", eq(open_only$bank, 50000) && identical(open_only$bank_from, "open") && is.na(open_only$flow))
+
+cfg <- fpa_ensure_fixtures()
+built <- fpa_run(cfg, write = FALSE, stop_on_error = FALSE)
+mapped <- fpa_treso_map(built)
+check("fixture opening cash is 50 000", eq(mapped$opening_cash, 50000))
+check("fixture DSO is 45", eq(mapped$dso_cur, 45))
+check("fixture closed month is 2025-12", identical(mapped$period, "2025-12"))
+check("fixture sales are not the website 100 000", is.finite(mapped$sales) && abs(mapped$sales - 100000) > 1)
+if (identical(mapped$period, "2025-12")) check("fixture December 2025 revenue is 111 500", eq(mapped$sales, 111500))
+check("fixture floor is the local plancher", identical(mapped$floor, fpa_cash_floor_read(built$config)))
+check("fixture floor is not forced to 10 000", !identical(mapped$floor, 10000) || identical(fpa_cash_floor_read(built$config), 10000))
+website <- c(50000, -8000, 10000, 45, 100000)
+got <- c(mapped$bank, mapped$flow, mapped$floor, mapped$dso_cur, mapped$sales)
+check("fixture prefill is not the website example row", !all(abs(got - website) < 0.01))
+
+tmp <- tempfile("fpa-floor")
+dir.create(tmp)
+cfg_tmp <- file.path(tmp, "fpa-config.json")
+writeLines("{}", cfg_tmp)
+mini <- list(`.config_path` = normalizePath(cfg_tmp, winslash = "/"))
+check("absent overlay floor is 0", identical(fpa_cash_floor_read(mini), 0))
+check("writing the floor stores it", identical(fpa_cash_floor_write(mini, 2500), 2500) && identical(fpa_cash_floor_read(mini), 2500))
+unlink(tmp, recursive = TRUE)
+
+cat(sprintf("PASS %d FAIL %d\n", pass, fail))
+quit(status = if (fail) 1L else 0L)
