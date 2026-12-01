@@ -13544,6 +13544,24 @@ ui <- bslib::page_navbar(
     ")),
     shiny::div(
       class = "fpa-cash",
+      shiny::uiOutput("equip_strip"),
+      shiny::div(
+        id = "equipCard", class = "fpa-runway", style = "display:none;",
+        shiny::uiOutput("equip_banner"),
+        shiny::div(
+          class = "fields",
+          shiny::textInput("equip_price", fpa_screen("equip_lab_price"), value = ""),
+          shiny::textInput("equip_down", fpa_screen("equip_lab_down"), value = ""),
+          shiny::textInput("equip_rate", fpa_screen("equip_lab_rate"), value = ""),
+          shiny::textInput("equip_margin", fpa_screen("equip_lab_margin"), value = "")
+        ),
+        shiny::uiOutput("equip_hints"),
+        shiny::sliderInput("equip_term", fpa_screen("equip_lab_term"), min = 1, max = 15, value = 5, step = 1, width = "100%"),
+        shiny::sliderInput("equip_delay", fpa_screen("equip_lab_delay"), min = 0, max = 52, value = 8, step = 1, width = "100%"),
+        shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
+        shiny::sliderInput("equip_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
+        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("equip_plot", height = "280px") else shiny::plotOutput("equip_plot", height = "280px")
+      ),
       shiny::uiOutput("runway_strip"),
       shiny::div(
         id = "runwayCard",
@@ -13676,6 +13694,24 @@ ui <- bslib::page_navbar(
           }
           $(document).on('shiny:connected', fpaRunwayBind);
           fpaRunwayBind();
+          window.fpaEquipToggle = function() {
+            var card = document.getElementById('equipCard');
+            if (!card) return;
+            var open = card.style.display === 'none';
+            card.style.display = open ? 'block' : 'none';
+            var tile = document.getElementById('equipTile');
+            if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
+            if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
+            if (open) {
+              window.dispatchEvent(new Event('resize'));
+              var fit = function() {
+                var gd = document.querySelector('#equip_plot.js-plotly-plot, #equip_plot .js-plotly-plot');
+                if (gd && window.Plotly) Plotly.Plots.resize(gd);
+              };
+              fit();
+              setTimeout(fit, 300);
+            }
+          };
           window.fpaRunwayToggle = function() {
             var card = document.getElementById('runwayCard');
             if (!card) return;
@@ -15954,6 +15990,103 @@ server <- function(input, output, session) {
     if (is.finite(runway$dso_new) && abs(v - runway$dso_new) < 1e-6 && isTRUE(runway$dso_touched)) return()
     runway_take("dso_new", v)
   }, ignoreInit = TRUE)
+  equip <- shiny::reactiveValues(
+    price = NA_real_, down = 0, rate = NA_real_, margin = NA_real_,
+    echo = list(), hints = list(missing = c("price", "rate", "margin"))
+  )
+  equip_push <- function(key, value) {
+    txt <- if (!is.finite(value)) "" else if (identical(key, "rate")) paste0(value, " %") else fpa_treso_format_money(value, fpa_lang_current())
+    equip$echo[[key]] <- txt
+    shiny::updateTextInput(session, paste0("equip_", key), value = txt)
+  }
+  equip_take <- function(key, raw) {
+    raw <- gsub("%", "", trimws(as.character(raw %||% "")), fixed = TRUE)
+    if (identical(raw, gsub("%", "", equip$echo[[key]] %||% "", fixed = TRUE))) return(invisible())
+    if (!nzchar(raw)) {
+      equip[[key]] <- if (identical(key, "down")) 0 else NA_real_
+      equip$echo[[key]] <- ""
+      return(invisible())
+    }
+    parsed <- fpa_treso_parse("sales", raw)
+    if (is.null(parsed)) {
+      equip_push(key, equip[[key]])
+      return(invisible())
+    }
+    lim <- switch(key, price = c(1, 50000000), down = c(0, 50000000), rate = c(0, 30), margin = c(0, 1000000), c(0, 1))
+    equip[[key]] <- min(lim[[2]], max(lim[[1]], parsed))
+    equip_push(key, equip[[key]])
+  }
+  shiny::observe({
+    p <- pack()
+    equip$hints <- fpa_equipement_map(if (isTRUE(p$ok)) p else list())
+  })
+  shiny::observeEvent(input$equip_price, equip_take("price", input$equip_price), ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_down, equip_take("down", input$equip_down), ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_rate, equip_take("rate", input$equip_rate), ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_margin, equip_take("margin", input$equip_margin), ignoreInit = TRUE)
+  equip_ready <- function() is.finite(equip$price) && is.finite(equip$rate) && is.finite(equip$margin)
+  equip_res <- shiny::reactive({
+    if (!equip_ready()) return(NULL)
+    down <- if (is.finite(equip$down)) min(equip$down, equip$price) else 0
+    res <- fpa_equipement_compute(equip$price, equip$price - down, equip$rate, input$equip_term %||% 5, input$equip_delay %||% 8, equip$margin)
+    today <- fpa_embauche_default_start()
+    ticks <- fpa_embauche_slider_months(today, 18L)
+    idx <- suppressWarnings(as.integer(input$equip_start %||% 0)) + 1L
+    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
+    res$start_ym <- ticks[[idx]]
+    res
+  })
+  output$equip_strip <- shiny::renderUI({
+    res <- equip_res()
+    miss <- character(0)
+    if (!is.finite(equip$price)) miss <- c(miss, fpa_screen("equip_lab_price"))
+    if (!is.finite(equip$rate)) miss <- c(miss, fpa_screen("equip_lab_rate"))
+    if (!is.finite(equip$margin)) miss <- c(miss, fpa_screen("equip_lab_margin"))
+    line <- if (is.null(res)) fpa_screen("hire_miss", paste(miss, collapse = ", ")) else fpa_banner("equipement", res)$headline
+    shiny::tags$div(
+      class = "fpa-uc-strip",
+      shiny::tags$button(
+        id = "equipTile", type = "button",
+        class = paste("fpa-uc-card", if (length(miss)) "is-grey"),
+        onclick = "if (window.fpaEquipToggle) fpaEquipToggle();",
+        shiny::tags$span(class = "ttl", fpa_screen("equip_strip_title")),
+        shiny::tags$span(class = "line", line)
+      )
+    )
+  })
+  output$equip_banner <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) {
+      return(shiny::tags$p(class = "main", fpa_screen("hire_miss", paste(c(
+        fpa_screen("equip_lab_price"), fpa_screen("equip_lab_rate"), fpa_screen("equip_lab_margin")
+      ), collapse = ", "))))
+    }
+    b <- fpa_banner("equipement", res)
+    shiny::tagList(
+      shiny::tags$p(class = paste("main", b$tone), b$headline),
+      shiny::tags$p(class = "sub", b$subline),
+      if (nzchar(b$addon)) shiny::tags$p(class = "flag", b$addon)
+    )
+  })
+  output$equip_hints <- shiny::renderUI({
+    h <- equip$hints
+    if (!is.finite(h$hint_rate)) return(NULL)
+    shiny::tags$p(class = "hint", fpa_screen("equip_hint_rate", paste0(h$hint_rate, " %")))
+  })
+  if (FPA_HAS_PLOTLY) {
+    output$equip_plot <- plotly::renderPlotly({
+      res <- equip_res()
+      if (is.null(res)) return(NULL)
+      fpa_equipement_plotly(res)
+    })
+  } else {
+    output$equip_plot <- shiny::renderPlot({
+      res <- equip_res()
+      if (is.null(res)) return(invisible())
+      graphics::plot(0:res$H, res$cum_out, type = "l", col = "#8c3a3a", xlab = fpa_screen("equip_axis_month"), ylab = "")
+      graphics::lines(0:res$H, res$cum_in, col = "#1f4e5f")
+    })
+  }
   runway_res <- shiny::reactive({
     vals <- c(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
     if (!all(is.finite(vals))) return(NULL)

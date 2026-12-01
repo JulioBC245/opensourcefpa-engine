@@ -51,6 +51,29 @@ fpa_banner <- function(module, res) {
       addon = addon, tone = tone, template = "hire_main"
     ))
   }
+  if (identical(module, "equipement")) {
+    slot <- if (is.null(res$cross)) {
+      fpa_screen("banner_hire_slot_never")
+    } else {
+      fpa_banner_when(res$start_ym, res$cross, from_start = TRUE)
+    }
+    cash_slot <- if (is.null(res$cash_cross)) {
+      fpa_screen("banner_hire_slot_never")
+    } else {
+      fpa_banner_when(res$start_ym, res$cash_cross, from_start = TRUE)
+    }
+    lang <- fpa_lang_current()
+    addon <- fpa_screen("equip_cash", cash_slot)
+    if (!is.null(res$cross) && isTRUE(res$cross > 24L)) addon <- paste(addon, fpa_screen("equip_long"))
+    if (is.null(res$cross)) addon <- paste(addon, fpa_screen("equip_horizon", res$H))
+    return(list(
+      headline = fpa_screen("equip_main", slot),
+      subline = fpa_screen("equip_sub", fpa_treso_format_money(res$instalment, lang), res$n, fpa_treso_format_money(res$down, lang)),
+      addon = addon,
+      tone = if (is.null(res$cross)) "neg" else "pos",
+      template = "equip_main"
+    ))
+  }
   if (!identical(module, "runway")) return(empty)
   sub_slot <- if (isTRUE(res$already)) {
     "0"
