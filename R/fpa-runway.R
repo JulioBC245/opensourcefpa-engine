@@ -550,11 +550,11 @@ fpa_treso_plotly <- function(res) {
   px <- if (identical(g$point$kind, "never")) g$x_max else if (identical(g$point$kind, "already")) 0 else res$month
   py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, g$y_min)
   point_lab <- if (identical(g$point$kind, "already")) {
-    fpa_screen("runway_point_already")
+    fpa_screen("banner_runway_slot_already")
   } else if (identical(g$point$kind, "never")) {
-    fpa_screen("runway_point_never")
+    fpa_screen("banner_runway_slot_never")
   } else {
-    fpa_screen("runway_point_runway", res$month)
+    fpa_banner_when(res$as_of, res$month)
   }
   p <- plotly::add_trace(
     p, x = px, y = py, type = "scatter", mode = "markers+text",
@@ -624,5 +624,24 @@ fpa_treso_base_draw <- function(res) {
   py <- if (identical(g$point$kind, "runway")) -res$flow else max(-res$flow, g$y_min)
   graphics::segments(px, py, px, g$y_min, col = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f", lty = 3)
   graphics::points(px, py, pch = 16, cex = 1.4, col = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f")
+  point_lab <- if (identical(g$point$kind, "already")) {
+    fpa_screen("banner_runway_slot_already")
+  } else if (identical(g$point$kind, "never")) {
+    fpa_screen("banner_runway_slot_never")
+  } else {
+    fpa_banner_when(res$as_of, res$month)
+  }
+  graphics::text(px, py, point_lab, pos = 3, cex = 0.7, col = "#0f2f3a")
+  legs <- fpa_screen("runway_legend_after")
+  cols <- "#1f4e5f"
+  ltys <- 1
+  lwds <- 2.4
+  if (res$release != 0) {
+    legs <- c(fpa_screen("runway_legend_before"), legs)
+    cols <- c("#8a8175", cols)
+    ltys <- c(2, ltys)
+    lwds <- c(1.5, lwds)
+  }
+  graphics::legend("bottom", legend = legs, col = cols, lty = ltys, lwd = lwds, horiz = TRUE, bty = "n", cex = 0.7)
   invisible(g)
 }

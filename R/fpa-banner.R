@@ -52,12 +52,19 @@ fpa_banner <- function(module, res) {
     ))
   }
   if (!identical(module, "runway")) return(empty)
-  slot <- if (isTRUE(res$already)) {
+  sub_slot <- if (isTRUE(res$already)) {
     "0"
+  } else if (isTRUE(res$never) || is.null(res$month)) {
+    "\u2014"
+  } else {
+    as.character(res$month)
+  }
+  slot <- if (isTRUE(res$already)) {
+    fpa_screen("banner_runway_slot_already")
   } else if (isTRUE(res$never) || is.null(res$month)) {
     fpa_screen("banner_runway_slot_never")
   } else {
-    as.character(res$month)
+    fpa_banner_when(res$as_of, res$month)
   }
   cash <- if (isTRUE(res$never) || is.null(res$cash_at_month)) res$start else res$cash_at_month
   lang <- fpa_lang_current()
@@ -69,12 +76,13 @@ fpa_banner <- function(module, res) {
     addon <- fpa_screen("banner_note_never")
     tone <- "pos"
   } else {
-    g <- fpa_treso_chart_geom(res)
-    if (isTRUE(res$month > g$x_max)) addon <- fpa_screen("banner_note_past")
+    cap <- suppressWarnings(as.numeric(res$axis_cap %||% NA_real_))
+    x_max <- if (is.finite(cap)) cap else fpa_treso_chart_geom(res)$x_max
+    if (isTRUE(res$month > x_max)) addon <- fpa_screen("banner_note_past")
   }
   list(
     headline = fpa_screen("runway_main", slot),
-    subline = fpa_screen("runway_sub", slot, fpa_treso_format_money(cash, lang), fpa_treso_format_money(res$floor, lang)),
+    subline = fpa_screen("runway_sub", sub_slot, fpa_treso_format_money(cash, lang), fpa_treso_format_money(res$floor, lang)),
     addon = addon,
     tone = tone,
     template = "runway_main"
