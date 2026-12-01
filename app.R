@@ -13576,7 +13576,7 @@ ui <- bslib::page_navbar(
           $(document).on('click', '.fpa-runway-step', function() {
             var el = document.getElementById($(this).data('target'));
             if (!el) return;
-            var raw = String(el.value || '').replace(/\\s/g, '').replace('\\u2212', '-').replace(',', '.');
+            var raw = String(el.value || '').replace(/[\\s\\u00a0\\u202f€]/g, '').replace('\\u2212', '-').replace(',', '.');
             var cur = parseFloat(raw);
             if (!isFinite(cur)) cur = 0;
             var next = cur + (+$(this).data('dir')) * (+$(this).data('step'));
@@ -15561,8 +15561,7 @@ server <- function(input, output, session) {
   runway_fmt <- function(key, value) {
     if (!is.finite(value)) return("")
     if (key %in% c("dso_cur", "dso_new")) return(as.character(as.integer(round(value))))
-    txt <- format(round(value, 2), scientific = FALSE, trim = TRUE, nsmall = if (abs(value - round(value)) < 0.005) 0 else 2)
-    gsub("-", "\u2212", txt, fixed = TRUE)
+    fpa_treso_format_money(value, fpa_lang_current())
   }
   runway_push <- function(key, value) {
     txt <- runway_fmt(key, value)
@@ -15581,6 +15580,13 @@ server <- function(input, output, session) {
       runway$err[[key]] <- if (days) "days" else "num"
       runway_push(key, runway[[key]])
       return(invisible())
+    }
+    if (!days && is.finite(runway[[key]])) {
+      shown <- fpa_treso_euro_round(runway[[key]])
+      if (is.finite(shown) && abs(parsed - shown) < 0.01) {
+        runway$err[[key]] <- NULL
+        return(invisible())
+      }
     }
     clamped <- fpa_treso_clamp(key, parsed)
     runway$err[[key]] <- if (abs(clamped - parsed) > 1e-9) "clamp" else NULL
