@@ -7460,7 +7460,159 @@ fpa_copy <- list(
   chart_sub_win = c(
     fr = "Fenêtre %s · %d mois.",
     en = "Window %s · %d months."
-  )
+  ),
+  runway_h1 = c(
+    fr = "Dans combien de mois la trésorerie passe-t-elle sous le seuil, et que change un délai client.",
+    en = "In how many months does cash fall below the floor, and what do customer payment days change."
+  ),
+  runway_lead = c(
+    fr = "Trésorerie, flux mensuel et seuil viennent de vos fichiers. Le premier mois sous le seuil s’affiche si le flux mensuel saisi reste le même chaque mois.",
+    en = "Cash, monthly flow and floor come from your files. The first month below the floor appears if the monthly flow you enter stays the same every month."
+  ),
+  runway_chart_title = c(
+    fr = "Mois avant de passer sous le seuil, selon la consommation mensuelle",
+    en = "Months before falling below the floor, by monthly burn"
+  ),
+  runway_legend_after = c(fr = "Avec le délai choisi", en = "With the chosen payment days"),
+  runway_legend_before = c(fr = "Avec le délai actuel", en = "With current payment days"),
+  runway_caption = c(
+    fr = "Lisez la courbe de haut en bas : plus la consommation mensuelle baisse, plus le passage sous le seuil recule vers la droite.",
+    en = "Read the curve from top to bottom: the lower the monthly burn, the further right the month you fall below the floor."
+  ),
+  runway_axis_burn = c(fr = "Consommation nette de trésorerie par mois", en = "Net cash burn per month"),
+  runway_axis_time = c(fr = "Mois à partir d’aujourd’hui", en = "Months from today"),
+  runway_zone = c(fr = "pas de consommation de trésorerie", en = "no cash burn"),
+  runway_point_runway = c(fr = "sous le seuil au mois %s", en = "below the floor in month %s"),
+  runway_point_never = c(fr = "pas de passage sous le seuil", en = "does not fall below the floor"),
+  runway_point_already = c(fr = "déjà sous le seuil", en = "already below the floor"),
+  runway_lever = c(
+    fr = "Combien de trésorerie pourriez-vous libérer en réduisant les délais de paiement de vos clients ?",
+    en = "How much cash could you release by shortening customer payment days?"
+  ),
+  runway_lab_dso = c(fr = "Nouveau délai client (DSO)", en = "New payment days (DSO)"),
+  runway_dso_val = c(fr = "%s j", en = "%s d"),
+  runway_dso_delta = c(fr = "%s j par rapport à aujourd’hui", en = "%s days against today"),
+  runway_dso_ref = c(fr = "actuel : %s j", en = "current: %s d"),
+  runway_release_pos = c(fr = "Trésorerie libérée une seule fois : %s.", en = "Cash released once: %s."),
+  runway_release_neg = c(fr = "Trésorerie immobilisée une seule fois : %s.", en = "Cash tied up once: %s."),
+  runway_release_zero = c(fr = "Délai inchangé : rien n’est libéré.", en = "Payment days unchanged: nothing is released."),
+  runway_hint_dso = c(
+    fr = "Un délai plus court fait encaisser les créances plus tôt, une seule fois. Il ne change pas le flux des mois suivants : c’est une rentrée unique, pas un gain chaque mois. Créances clients = chiffre d’affaires mensuel × délai / 30.",
+    en = "Shorter payment days bring receivables in earlier, once. They do not change the flow of later months: it is a single inflow, not a monthly gain. Receivables = monthly revenue × days / 30."
+  ),
+  runway_compare = c(
+    fr = "Délai actuel : sous le seuil au mois %s. Délai choisi : mois %s.",
+    en = "Current payment days: below the floor in month %s. Chosen payment days: month %s."
+  ),
+  runway_dso_aria = c(fr = "%s jours, %s", en = "%s days, %s"),
+  runway_dso_aria_same = c(fr = "délai inchangé", en = "unchanged"),
+  runway_dso_aria_less = c(fr = "%s jours de moins qu’aujourd’hui", en = "%s days fewer than today"),
+  runway_dso_aria_more = c(fr = "%s jours de plus qu’aujourd’hui", en = "%s days more than today"),
+  runway_dec = c(fr = "Diminuer : %s", en = "Decrease: %s"),
+  runway_inc = c(fr = "Augmenter : %s", en = "Increase: %s"),
+  runway_err_num = c(
+    fr = "Montant non reconnu. Exemple : 50 000 ou 50k. La valeur précédente est conservée.",
+    en = "Amount not recognised. Example: 50,000 or 50k. The previous value is kept."
+  ),
+  runway_err_days = c(
+    fr = "Nombre de jours non reconnu. Saisissez un nombre entre 0 et 120. La valeur précédente est conservée.",
+    en = "Number of days not recognised. Enter a number from 0 to 120. The previous value is kept."
+  ),
+  runway_err_clamp = c(fr = "Valeur ramenée à %s, la limite de ce champ.", en = "Value set to %s, the limit for this field."),
+  runway_inputs = c(fr = "Votre trésorerie", en = "Your cash"),
+  runway_lab_bank = c(fr = "Trésorerie en banque aujourd’hui", en = "Cash in the bank today"),
+  runway_hint_bank = c(fr = "Solde de vos comptes bancaires.", en = "Balance of your bank accounts."),
+  runway_lab_flow = c(fr = "Flux de trésorerie par mois", en = "Cash flow per month"),
+  runway_hint_flow = c(
+    fr = "Encaissements moins décaissements d’un mois. Négatif quand la trésorerie baisse.",
+    en = "Receipts less payments in a month. Negative when cash goes down."
+  ),
+  runway_lab_floor = c(fr = "Seuil de trésorerie", en = "Cash floor"),
+  runway_hint_floor = c(
+    fr = "Le montant sous lequel vous ne voulez pas descendre. 0 est le solde à zéro.",
+    en = "The amount you do not want to go below. 0 is a zero balance."
+  ),
+  runway_lab_dso_cur = c(fr = "Délai client actuel (DSO)", en = "Current payment days (DSO)"),
+  runway_hint_dso_cur = c(fr = "En jours de chiffre d’affaires, lu dans vos paramètres.", en = "In days of revenue, read from your parameters."),
+  runway_lab_sales = c(fr = "Chiffre d’affaires mensuel", en = "Monthly revenue"),
+  runway_hint_sales = c(fr = "Sert à calculer les créances clients et l’effet du délai.", en = "Used to work out receivables and the effect of payment days."),
+  runway_day_one = c(fr = "%s jour", en = "%s day"),
+  runway_day_many = c(fr = "%s jours", en = "%s days"),
+  runway_main = c(fr = "Sous le seuil au mois %s", en = "Below the floor in month %s"),
+  runway_sub = c(fr = "Fin du mois %s : %s, seuil %s.", en = "End of month %s: %s, floor %s."),
+  runway_assume = c(fr = "À flux constant.", en = "Constant flow."),
+  runway_never = c(fr = "Pas de passage sous le seuil à ce rythme", en = "Does not fall below the floor at this rate"),
+  runway_never_sub = c(
+    fr = "Le flux mensuel est de %s : la trésorerie ne baisse pas. Aucune date n’est calculée.",
+    en = "The monthly flow is %s: cash does not go down. No date is calculated."
+  ),
+  runway_already = c(fr = "Déjà sous le seuil (mois 0)", en = "Already below the floor (month 0)"),
+  runway_already_sub = c(fr = "Trésorerie de départ %s, seuil %s.", en = "Starting cash %s, floor %s."),
+  runway_table_title = c(fr = "Trésorerie fin de mois", en = "Cash at month end"),
+  runway_table_note = c(
+    fr = "Mois de 30 jours. Le délai client agit une fois, au départ. Ensuite, chaque mois ajoute le même flux.",
+    en = "30-day months. Payment days act once, at the start. After that, each month adds the same flow."
+  ),
+  runway_col_m = c(fr = "Mois", en = "Month"),
+  runway_col_cash = c(fr = "Trésorerie", en = "Cash"),
+  runway_col_gap = c(fr = "Écart au seuil", en = "Gap to floor"),
+  runway_row_start = c(fr = "Départ", en = "Start"),
+  runway_assum_title = c(fr = "Hypothèses et exclusions", en = "Assumptions and exclusions"),
+  runway_assum_yours = c(
+    fr = "Lus dans vos fichiers, puis modifiables : trésorerie, flux mensuel, seuil, délai client et chiffre d’affaires.",
+    en = "Read from your files, then editable: cash, monthly flow, floor, customer payment days and revenue."
+  ),
+  runway_assum_flow = c(fr = "Le flux mensuel saisi reste le même chaque mois.", en = "The monthly flow you enter stays the same every month."),
+  runway_assum_dso = c(fr = "Le changement de délai client est encaissé une fois, au départ.", en = "A change in customer payment days is collected once, at the start."),
+  runway_assum_months = c(fr = "Mois de 30 jours, montants arrondis au centime.", en = "30-day months, amounts rounded to the cent."),
+  runway_assum_excl = c(
+    fr = "Non pris en compte : saisonnalité, échéances de TVA et d’impôts, emprunts et remboursements, délais fournisseurs, croissance du chiffre d’affaires.",
+    en = "Not included: seasonality, VAT and tax due dates, loans and repayments, supplier payment days, revenue growth."
+  ),
+  runway_src_close = c(fr = "Clôture %s", en = "Close %s"),
+  runway_src_open = c(fr = "Bilan d’ouverture", en = "Opening balance sheet"),
+  runway_miss_bank = c(
+    fr = "Trésorerie introuvable : ni clôture, ni trésorerie au bilan d’ouverture.",
+    en = "Cash was not found: no close, and no cash on the opening balance sheet."
+  ),
+  runway_miss_flow = c(
+    fr = "Flux mensuel introuvable pour le dernier mois clos.",
+    en = "Monthly flow was not found for the last closed month."
+  ),
+  runway_miss_sales = c(
+    fr = "Chiffre d’affaires introuvable pour le dernier mois clos.",
+    en = "Revenue was not found for the last closed month."
+  ),
+  runway_miss_dso = c(
+    fr = "Délai client introuvable dans les paramètres, ou le mécanisme est arrêté.",
+    en = "Customer payment days were not found in the parameters, or the mechanism is off."
+  ),
+  runway_miss_all = c(
+    fr = "Il manque des montants dans vos fichiers. Aucune date n’est calculée.",
+    en = "Figures are missing from your files. No date is calculated."
+  ),
+  runway_strip_title = c(fr = "Piste de trésorerie : levier DSO", en = "Cash runway: DSO lever"),
+  runway_strip_none = c(fr = "Pas de données", en = "No data"),
+  runway_strip_needs = c(fr = "Manque : %s", en = "Needs: %s"),
+  runway_strip_open = c(fr = "Ouvrir le détail", en = "Open the detail"),
+  runway_flow_pick = c(fr = "Flux mensuel utilisé", en = "Monthly flow used"),
+  runway_flow_last = c(fr = "Dernier mois clos", en = "Last closed month"),
+  runway_flow_3 = c(fr = "Moyenne des 3 derniers mois clos", en = "Average of the last 3 closed months"),
+  runway_flow_6 = c(fr = "Moyenne des 6 derniers mois clos", en = "Average of the last 6 closed months"),
+  runway_flow_own = c(fr = "Mon propre montant", en = "My own figure"),
+  runway_flow_short = c(fr = "Seulement %s mois clos.", en = "Only %s closed months."),
+  runway_flow_none = c(fr = "Aucun mois clos.", en = "No closed month."),
+  runway_bank_pick = c(fr = "Trésorerie du jour", en = "Cash today"),
+  runway_bank_close = c(fr = "Clôture %s : %s", en = "Close %s: %s"),
+  runway_bank_declared = c(fr = "Solde déclaré (%s) : %s", en = "Declared balance (%s): %s"),
+  runway_dso_src_csv = c(fr = "Source : historique CSV, mois %s", en = "Source: CSV history, month %s"),
+  runway_dso_src_param = c(fr = "Source : paramètres, mois %s", en = "Source: parameters, month %s"),
+  runway_dso_src_manual = c(fr = "Source : saisie", en = "Source: typed value"),
+  runway_dso_src_estimate = c(fr = "Source : estimation retenue", en = "Source: estimate applied"),
+  runway_dso_estimate = c(fr = "Estimation : créances × 30 / CA = %s j", en = "Estimate: receivables × 30 / sales = %s d"),
+  runway_dso_use = c(fr = "Utiliser cette estimation", en = "Use this estimate"),
+  runway_dso_save = c(fr = "Enregistrer ce délai dans l’historique", en = "Save these days in the history"),
+  runway_dso_month = c(fr = "Mois de la ligne", en = "Month of the row")
 )
 
 #' Tab titles. The value stays the French word so navigation does not move.

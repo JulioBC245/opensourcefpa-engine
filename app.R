@@ -10927,6 +10927,27 @@ fpa_shiny_map_tree <- function(config) {
   )
 }
 
+runway_field <- function(id, label_key, step) {
+  shiny::div(
+    class = "field",
+    shiny::tags$label(`for` = id, fpa_screen(label_key)),
+    shiny::div(
+      class = "num-row",
+      shiny::tags$button(
+        type = "button", class = "fpa-step fpa-runway-step",
+        `data-target` = id, `data-dir` = "-1", `data-step` = step,
+        `aria-label` = fpa_screen("runway_dec", fpa_screen(label_key)), "\u2212"
+      ),
+      shiny::textInput(id, NULL, value = "", width = "100%"),
+      shiny::tags$button(
+        type = "button", class = "fpa-step fpa-runway-step",
+        `data-target` = id, `data-dir` = "1", `data-step` = step,
+        `aria-label` = fpa_screen("runway_inc", fpa_screen(label_key)), "+"
+      )
+    )
+  )
+}
+
 ui <- bslib::page_navbar(
   title = shiny::tags$button(
     type = "button",
@@ -13325,6 +13346,73 @@ ui <- bslib::page_navbar(
         background:#f4f8f8; color:#1f4e5f; font-size:11.5px; font-weight:600; line-height:1.2;
         box-shadow:none; height:auto; min-height:0;
       }
+      .fpa-runway {
+        margin: 0 0 16px; padding: 12px 14px 14px; border: 1px solid #d6e1e5;
+        border-radius: 10px; background: #fff; width: 100%; box-sizing: border-box;
+      }
+      .fpa-runway h2 { margin: 0 0 6px; font-size: 18px; color: #0f2f3a; line-height: 1.3; }
+      .fpa-runway .lead, .fpa-runway .hint, .fpa-runway .note { margin: 0 0 8px; color: #3d4c54; font-size: 13px; line-height: 1.4; }
+      .fpa-runway .main { margin: 0; font-size: 20px; font-weight: 700; color: #8c3a3a; }
+      .fpa-runway .main.pos { color: #1f4e5f; }
+      .fpa-runway .sub { margin: 2px 0 10px; color: #3d4c54; font-size: 13.5px; }
+      .fpa-runway .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px 14px; align-items: end; min-width: 0; }
+      .fpa-runway .field, .fpa-runway .shiny-input-container, .fpa-runway .num-row input { min-width: 0; max-width: 100%; }
+      .fpa-uc-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+      .fpa-uc-card { text-align: left; width: min(100%, 320px); border: 1px solid #1f4e5f; border-radius: 8px; background: #fff; color: #0f2f3a; padding: 10px 12px; cursor: pointer; }
+      .fpa-uc-card.is-open { box-shadow: inset 0 0 0 2px #1f4e5f; }
+      .fpa-uc-card.is-grey { background: #f4f1ea; color: #5c6b72; border-color: #c5ced3; }
+      .fpa-uc-card .ttl { display: block; font-weight: 700; }
+      .fpa-uc-card .line { display: block; margin-top: 2px; color: #1f4e5f; }
+      .fpa-uc-card.is-grey .line, .fpa-uc-card .needs { display: block; margin-top: 2px; color: #8c3a3a; font-size: 12.5px; }
+      .fpa-runway .pick { margin: 8px 0; }
+      .fpa-runway .pick label { font-weight: 600; }
+      .fpa-runway .btn, .fpa-uc-card { font-family: inherit; }
+      .fpa-runway .btn { background: #1f4e5f; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; }
+      .fpa-runway .field { flex: 1 1 180px; min-width: 0; }
+      .fpa-runway .field label { display: block; font-size: 13px; color: #0f2f3a; margin-bottom: 4px; }
+      .fpa-runway .num-row { display: flex; gap: 6px; align-items: center; }
+      .fpa-runway .num-row input { flex: 1 1 auto; min-width: 0; height: 34px; border: 1px solid #1f4e5f; border-radius: 8px; padding: 0 8px; color: #0f2f3a; font-variant-numeric: tabular-nums; }
+      .fpa-runway .err { margin: 4px 0 0; color: #8c3a3a; font-size: 12.5px; font-weight: 600; }
+      .fpa-runway .src { color: #1f4e5f; }
+      .fpa-runway .release { margin: 6px 0 0; font-weight: 700; color: #1f4e5f; }
+      .fpa-runway .release.neg { color: #8c3a3a; }
+      .fpa-runway table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .fpa-runway th { background: #1f4e5f; color: #fff; text-align: right; padding: 6px 8px; }
+      .fpa-runway th:first-child, .fpa-runway td:first-child { text-align: left; }
+      .fpa-runway td { text-align: right; padding: 6px 8px; border-bottom: 1px solid #e6edef; font-variant-numeric: tabular-nums; }
+      .fpa-runway tr:nth-child(even) td { background: #f7fbfb; }
+      .fpa-runway tr.hit td { background: #fdf6ea; font-weight: 700; }
+      .fpa-runway td.neg { color: #8c3a3a; }
+      .fpa-runway .table-wrap { max-height: 280px; overflow: auto; border: 1px solid #e6edef; border-radius: 8px; }
+      .fpa-runway .dso-wrap { --ref: 0; --new: 0; --mv: #c5ced3; --thumb: 18px; --line: #d5ddd8; position: relative; margin-top: 8px; }
+      .fpa-runway .dso-wrap.free { --mv: #2f8a57; }
+      .fpa-runway .dso-wrap.cost { --mv: #c45c26; }
+      .fpa-runway .dso-wrap.flat { --mv: #8a8175; }
+      .fpa-runway .dso-wrap {
+        --at-ref: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--ref));
+        --at-new: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--new));
+        --at-lo: calc(var(--thumb) / 2 + (100% - var(--thumb)) * min(var(--ref), var(--new)));
+        --at-hi: calc(var(--thumb) / 2 + (100% - var(--thumb)) * max(var(--ref), var(--new)));
+      }
+      .fpa-runway #runwayDsoRange { width: 100%; margin: 0; accent-color: var(--mv); }
+      .fpa-runway #runwayDsoRange::-webkit-slider-runnable-track {
+        height: 6px; border-radius: 3px;
+        background: linear-gradient(90deg, var(--line) 0 var(--at-lo), var(--mv) var(--at-lo) var(--at-hi), var(--line) var(--at-hi) 100%);
+      }
+      .fpa-runway #runwayDsoRange::-moz-range-track {
+        height: 6px; border-radius: 3px;
+        background: linear-gradient(90deg, var(--line) 0 var(--at-lo), var(--mv) var(--at-lo) var(--at-hi), var(--line) var(--at-hi) 100%);
+      }
+      .fpa-runway .dso-wrap.free #runwayDsoRange::-webkit-slider-thumb,
+      .fpa-runway .dso-wrap.cost #runwayDsoRange::-webkit-slider-thumb,
+      .fpa-runway .dso-wrap.flat #runwayDsoRange::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--mv); }
+      .fpa-runway .ref-band { position: relative; height: 28px; }
+      .fpa-runway .ref-tick { position: absolute; top: 0; width: 2px; height: 12px; left: calc(var(--at-ref) - 1px); background: #0f2f3a; }
+      .fpa-runway .ref-lab { position: absolute; top: 14px; left: 0; font-size: 12px; font-weight: 600; color: #0f2f3a; white-space: nowrap; }
+      .fpa-runway .lever-head { margin: 0 0 6px; font-weight: 700; color: #0f2f3a; }
+      .fpa-runway .chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; font-size: 13px; font-weight: 700; background: #ece6da; color: #8a8175; }
+      .fpa-runway .chip.free { background: #dcefe2; color: #1f4d3a; box-shadow: inset 0 0 0 1px #2f8a57; }
+      .fpa-runway .chip.cost { background: #fbe3d4; color: #8a3a12; box-shadow: inset 0 0 0 1px #c45c26; }
       .fpa-step {
         display:inline-flex; align-items:center; justify-content:center;
         width:34px; height:34px; border-radius:8px; border:1px solid #1f4e5f;
@@ -13409,6 +13497,159 @@ ui <- bslib::page_navbar(
     ")),
     shiny::div(
       class = "fpa-cash",
+      shiny::uiOutput("runway_strip"),
+      shiny::div(
+        id = "runwayCard",
+        style = "display:none;",
+      shiny::div(
+        class = "fpa-runway",
+        shiny::tags$h2(fpa_screen("runway_h1")),
+        shiny::tags$p(class = "lead", fpa_screen("runway_lead")),
+        shiny::uiOutput("runway_head"),
+        shiny::div(
+          class = "fields",
+          runway_field("runway_bank", "runway_lab_bank", 1000),
+          runway_field("runway_flow", "runway_lab_flow", 500),
+          runway_field("runway_floor", "runway_lab_floor", 1000),
+          runway_field("runway_dso_cur", "runway_lab_dso_cur", 1),
+          runway_field("runway_sales", "runway_lab_sales", 1000)
+        ),
+        shiny::uiOutput("runway_field_notes"),
+        shiny::div(
+          class = "pick",
+          shiny::radioButtons(
+            "runway_flow_mode", fpa_screen("runway_flow_pick"),
+            choices = stats::setNames(
+              c("last", "m3", "m6", "own"),
+              c(
+                fpa_screen("runway_flow_last"),
+                fpa_screen("runway_flow_3"),
+                fpa_screen("runway_flow_6"),
+                fpa_screen("runway_flow_own")
+              )
+            ),
+            selected = "last",
+            inline = FALSE
+          ),
+          shiny::uiOutput("runway_flow_caps")
+        ),
+        shiny::uiOutput("runway_bank_opts"),
+        shiny::div(
+          class = "pick",
+          shiny::uiOutput("runway_dso_src"),
+          shiny::textInput("runway_dso_month", fpa_screen("runway_dso_month"), value = "", width = "140px"),
+          shiny::actionButton("runway_dso_save", fpa_screen("runway_dso_save"))
+        ),
+        shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_lever")),
+        shiny::tags$p(class = "hint", fpa_screen("runway_hint_dso")),
+        shiny::tags$div(class = "lever-head", shiny::tags$output(id = "runwayDsoVal", class = "val", `for` = "runwayDsoRange")),
+        shiny::div(
+          class = "num-row",
+          shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "-1", `aria-label` = fpa_screen("runway_dec", fpa_screen("runway_lab_dso")), "\u2212"),
+          shiny::tags$div(
+            class = "range-wrap dso-wrap", id = "runwayDsoWrap", style = "flex:1 1 auto;",
+            shiny::tags$input(type = "range", id = "runwayDsoRange", min = "0", max = "120", step = "1", value = "0"),
+            shiny::tags$div(
+              class = "ref-band",
+              shiny::tags$span(class = "ref-tick", id = "runwayDsoTick"),
+              shiny::tags$span(class = "ref-lab", id = "runwayDsoRef")
+            )
+          ),
+          shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "1", `aria-label` = fpa_screen("runway_inc", fpa_screen("runway_lab_dso")), "+")
+        ),
+        shiny::uiOutput("runway_release"),
+        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("runway_plot", height = "280px") else shiny::plotOutput("runway_plot", height = "280px"),
+        shiny::tags$p(class = "note", fpa_screen("runway_caption")),
+        shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_table_title")),
+        shiny::tags$p(class = "note", fpa_screen("runway_table_note")),
+        shiny::uiOutput("runway_table"),
+        shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_assum_title")),
+        shiny::tags$ul(
+          style = "margin:0;padding-left:18px;color:#3d4c54;font-size:13px;line-height:1.45;",
+          shiny::tags$li(fpa_screen("runway_assum_yours")),
+          shiny::tags$li(fpa_screen("runway_assum_flow")),
+          shiny::tags$li(fpa_screen("runway_assum_dso")),
+          shiny::tags$li(fpa_screen("runway_assum_months")),
+          shiny::tags$li(fpa_screen("runway_assum_excl"))
+        ),
+        shiny::tags$script(HTML("
+          $(document).on('click', '.fpa-runway-step', function() {
+            var el = document.getElementById($(this).data('target'));
+            if (!el) return;
+            var raw = String(el.value || '').replace(/\\s/g, '').replace('\\u2212', '-').replace(',', '.');
+            var cur = parseFloat(raw);
+            if (!isFinite(cur)) cur = 0;
+            var next = cur + (+$(this).data('dir')) * (+$(this).data('step'));
+            el.value = String(next).replace('-', '\\u2212');
+            $(el).trigger('change');
+          });
+          $(document).on('click', '.fpa-runway-dso-step', function() {
+            var range = document.getElementById('runwayDsoRange');
+            if (!range) return;
+            var next = Math.min(120, Math.max(0, (+range.value || 0) + (+$(this).data('dir'))));
+            range.value = String(next);
+            range.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          $(document).on('input', '#runwayDsoRange', function() {
+            if (window.Shiny) Shiny.setInputValue('runway_dso_new', +this.value, { priority: 'event' });
+          });
+          function fpaRunwayBind() {
+            if (window.__fpaRunwayBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
+            window.__fpaRunwayBound = true;
+            Shiny.addCustomMessageHandler('fpa-runway-dso', function(msg) {
+              var range = document.getElementById('runwayDsoRange');
+              var wrap = document.getElementById('runwayDsoWrap');
+              var lab = document.getElementById('runwayDsoRef');
+              var val = document.getElementById('runwayDsoVal');
+              if (!range || !wrap) return;
+              if (document.activeElement !== range) range.value = String(msg.value);
+              wrap.style.setProperty('--ref', String((+msg.cur || 0) / 120));
+              wrap.style.setProperty('--new', String((+range.value || 0) / 120));
+              wrap.className = 'range-wrap dso-wrap' + (msg.tone ? ' ' + msg.tone : '');
+              if (lab) lab.textContent = msg.ref || '';
+              if (val) {
+                var delta = (+range.value || 0) - (+msg.cur || 0);
+                var chip = '';
+                if (delta) {
+                  var sign = delta > 0 ? '+' : '\\u2212';
+                  chip = '<span class=' + String.fromCharCode(34) + 'chip ' + (msg.tone || '') + String.fromCharCode(34) + '>' + sign + Math.abs(delta) + (msg.unit || ' j') + '</span>';
+                }
+                val.innerHTML = (msg.val || '') + chip;
+              }
+              var tick = document.getElementById('runwayDsoTick');
+              if (lab && tick) {
+                var W = wrap.clientWidth;
+                var w = lab.offsetWidth;
+                var tx = tick.offsetLeft + 1;
+                lab.style.left = Math.max(0, Math.min(Math.max(0, W - w), tx - w / 2)) + 'px';
+              }
+              range.setAttribute('aria-valuetext', msg.aria || '');
+            });
+          }
+          $(document).on('shiny:connected', fpaRunwayBind);
+          fpaRunwayBind();
+          window.fpaRunwayToggle = function() {
+            var card = document.getElementById('runwayCard');
+            if (!card) return;
+            var open = card.style.display === 'none';
+            card.style.display = open ? 'block' : 'none';
+            var tile = document.getElementById('runwayTile');
+            if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
+            if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
+            if (open) window.dispatchEvent(new Event('resize'));
+            if (window.Shiny) Shiny.setInputValue('runway_open', open);
+          };
+          window.addEventListener('resize', function() {
+            var wrap = document.getElementById('runwayDsoWrap');
+            var lab = document.getElementById('runwayDsoRef');
+            var tick = document.getElementById('runwayDsoTick');
+            if (!wrap || !lab || !tick) return;
+            var W = wrap.clientWidth, w = lab.offsetWidth, tx = tick.offsetLeft + 1;
+            lab.style.left = Math.max(0, Math.min(Math.max(0, W - w), tx - w / 2)) + 'px';
+          });
+        "))
+      )
+      ),
       shiny::tags$details(
         id = "fpa-out-fold",
         class = "fpa-out",
@@ -15310,6 +15551,371 @@ server <- function(input, output, session) {
   })
   p_boot <- fpa_shiny_load(init_cfg)
   pack <- shiny::reactiveVal(p_boot)
+  runway <- shiny::reactiveValues(
+    bank = NA_real_, flow = NA_real_, floor = NA_real_,
+    dso_cur = NA_real_, dso_new = NA_real_, sales = NA_real_,
+    touched = character(), dso_touched = FALSE, err = list(), echo = list(),
+    flow_mode = "last", bank_pick = "", dso_origin = "",
+    src = list(period = "", bank_from = "", missing = character())
+  )
+  runway_fmt <- function(key, value) {
+    if (!is.finite(value)) return("")
+    if (key %in% c("dso_cur", "dso_new")) return(as.character(as.integer(round(value))))
+    txt <- format(round(value, 2), scientific = FALSE, trim = TRUE, nsmall = if (abs(value - round(value)) < 0.005) 0 else 2)
+    gsub("-", "\u2212", txt, fixed = TRUE)
+  }
+  runway_push <- function(key, value) {
+    txt <- runway_fmt(key, value)
+    runway$echo[[key]] <- txt
+    if (identical(key, "dso_new")) return(invisible())
+    id <- switch(key,
+      bank = "runway_bank", flow = "runway_flow", floor = "runway_floor",
+      dso_cur = "runway_dso_cur", sales = "runway_sales", NULL
+    )
+    if (!is.null(id)) shiny::updateTextInput(session, id, value = txt)
+  }
+  runway_take <- function(key, raw) {
+    days <- key %in% c("dso_cur", "dso_new")
+    parsed <- fpa_treso_parse(key, raw)
+    if (is.null(parsed)) {
+      runway$err[[key]] <- if (days) "days" else "num"
+      runway_push(key, runway[[key]])
+      return(invisible())
+    }
+    clamped <- fpa_treso_clamp(key, parsed)
+    runway$err[[key]] <- if (abs(clamped - parsed) > 1e-9) "clamp" else NULL
+    prev <- runway[[key]]
+    runway[[key]] <- clamped
+    if (!identical(key, "dso_new")) runway$touched <- unique(c(runway$touched, key))
+    if (identical(key, "dso_cur")) {
+      if (!isTRUE(runway$dso_touched)) {
+        runway$dso_new <- fpa_treso_clamp("dso_new", clamped + FPA_TRESO_DSO_OFFSET)
+      } else if (is.finite(prev) && is.finite(runway$dso_new) && abs(runway$dso_new - prev) < 1e-6) {
+        runway$dso_new <- clamped
+      }
+    }
+    if (identical(key, "dso_new")) runway$dso_touched <- TRUE
+    if (identical(key, "floor")) {
+      cfg <- tryCatch(pack()$config, error = function(e) NULL)
+      if (!is.null(cfg)) tryCatch(fpa_cash_floor_write(cfg, clamped), error = function(e) NULL)
+    }
+    runway_push(key, clamped)
+  }
+  shiny::observe({
+    p <- pack()
+    touched <- runway$touched
+    dso_touched <- isTRUE(runway$dso_touched)
+    src <- if (isTRUE(p$ok)) p else list()
+    src$declared_balance <- suppressWarnings(as.numeric(input$out_open))
+    src$declared_date <- as.character(input$out_asof %||% "")
+    mapped <- fpa_treso_map(src)
+    mode <- input$runway_flow_mode %||% "last"
+    pick <- runway$bank_pick
+    if (!nzchar(pick)) pick <- mapped$banks$default %||% "close"
+    bank_from <- mapped$bank_from %||% ""
+    if (!("bank" %in% touched) && identical(pick, "declared") && is.finite(mapped$banks$declared)) {
+      bank_from <- "declared"
+    }
+    runway$src <- list(
+      period = mapped$period %||% "", bank_from = bank_from,
+      missing = mapped$missing %||% character(), flows = mapped$flows, banks = mapped$banks,
+      dso_source = if (nzchar(runway$dso_origin)) runway$dso_origin else mapped$dso_source,
+      dso_month = mapped$dso_month, estimate = mapped$estimate, dso_path = mapped$dso_path
+    )
+    if (!("flow" %in% touched) && !identical(mode, "own")) {
+      choice <- switch(mode, m3 = mapped$flows$m3, m6 = mapped$flows$m6, mapped$flows$last)
+      flow_v <- if (is.null(choice) || !is.finite(choice$value)) mapped$flow else choice$value
+      runway$flow <- flow_v
+      runway_push("flow", flow_v)
+    }
+    if (!("bank" %in% touched)) {
+      runway$bank <- if (identical(bank_from, "declared")) mapped$banks$declared else mapped$bank
+      runway_push("bank", runway$bank)
+    }
+    for (key in c("floor", "dso_cur", "sales")) {
+      if (key %in% touched) next
+      runway[[key]] <- mapped[[key]]
+      runway_push(key, mapped[[key]])
+    }
+    if (!("flow" %in% touched) && identical(mode, "own") && !is.finite(runway$flow) && is.finite(mapped$flow)) {
+      runway$flow <- mapped$flow
+      runway_push("flow", mapped$flow)
+    }
+    if (!dso_touched && !("dso_cur" %in% touched)) runway$dso_new <- mapped$dso_new
+    if (!nzchar(input$runway_dso_month %||% "") && nzchar(mapped$period %||% "")) {
+      shiny::updateTextInput(session, "runway_dso_month", value = mapped$period)
+    }
+  })
+  shiny::observeEvent(input$runway_flow_mode, {
+    runway$flow_mode <- input$runway_flow_mode
+    if (identical(input$runway_flow_mode, "own")) return()
+    runway$touched <- setdiff(runway$touched, "flow")
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_bank_close, {
+    runway$bank_pick <- "close"
+    runway$touched <- setdiff(runway$touched, "bank")
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_bank_decl, {
+    runway$bank_pick <- "declared"
+    runway$touched <- setdiff(runway$touched, "bank")
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_bank, {
+    if (identical(input$runway_bank %||% "", runway$echo$bank %||% "")) return()
+    runway_take("bank", input$runway_bank)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_flow, {
+    if (identical(input$runway_flow %||% "", runway$echo$flow %||% "")) return()
+    if (!identical(input$runway_flow_mode, "own")) shiny::updateRadioButtons(session, "runway_flow_mode", selected = "own")
+    runway_take("flow", input$runway_flow)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_floor, {
+    if (identical(input$runway_floor %||% "", runway$echo$floor %||% "")) return()
+    runway_take("floor", input$runway_floor)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_dso_cur, {
+    raw <- trimws(input$runway_dso_cur %||% "")
+    if (identical(raw, runway$echo$dso_cur %||% "")) return()
+    if (!nzchar(raw)) {
+      runway$dso_cur <- NA_real_
+      runway$dso_origin <- "manual"
+      runway$err$dso_cur <- NULL
+      runway$touched <- unique(c(runway$touched, "dso_cur"))
+      runway$echo$dso_cur <- ""
+      return()
+    }
+    runway$dso_origin <- "manual"
+    runway_take("dso_cur", raw)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_dso_use, {
+    est <- runway$src$estimate
+    if (!is.finite(est)) return()
+    runway$dso_origin <- "estimate"
+    runway_take("dso_cur", est)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_dso_save, {
+    if (!is.finite(runway$dso_cur)) return()
+    path <- runway$src$dso_path %||% ""
+    if (!nzchar(path)) return()
+    month <- input$runway_dso_month %||% runway$src$period %||% ""
+    ok <- tryCatch({ fpa_treso_dso_save(path, month, runway$dso_cur); TRUE }, error = function(e) FALSE)
+    if (!isTRUE(ok)) return()
+    runway$dso_origin <- "csv"
+    runway$src$dso_source <- "csv"
+    runway$src$dso_month <- substr(as.character(month), 1L, 7L)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_sales, {
+    if (identical(input$runway_sales %||% "", runway$echo$sales %||% "")) return()
+    runway_take("sales", input$runway_sales)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_dso_new, {
+    v <- suppressWarnings(as.numeric(input$runway_dso_new))
+    if (!is.finite(v)) return()
+    if (is.finite(runway$dso_new) && abs(v - runway$dso_new) < 1e-6 && isTRUE(runway$dso_touched)) return()
+    runway_take("dso_new", v)
+  }, ignoreInit = TRUE)
+  runway_res <- shiny::reactive({
+    vals <- c(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
+    if (!all(is.finite(vals))) return(NULL)
+    fpa_treso_compute(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
+  })
+  runway_money <- function(x, signed = FALSE) fpa_treso_format_money(x, fpa_lang_current(), signed = signed)
+  shiny::observe({
+    res <- runway_res()
+    cur <- runway$dso_cur
+    new <- runway$dso_new
+    rel <- if (is.null(res)) NA_real_ else res$release
+    tone <- ""
+    if (is.finite(cur) && is.finite(new) && abs(new - cur) >= 0.5) {
+      tone <- if (is.finite(rel) && rel > 0) "free" else if (is.finite(rel) && rel < 0) "cost" else if (new < cur) "free" else "cost"
+    }
+    d <- if (is.finite(cur) && is.finite(new)) as.integer(round(new - cur)) else 0L
+    bit <- if (d == 0L) fpa_screen("runway_dso_aria_same") else if (d < 0L) fpa_screen("runway_dso_aria_less", abs(d)) else fpa_screen("runway_dso_aria_more", d)
+    session$sendCustomMessage("fpa-runway-dso", list(
+      value = if (is.finite(new)) as.integer(round(new)) else 0L,
+      cur = if (is.finite(cur)) as.integer(round(cur)) else 0L,
+      tone = tone,
+      ref = if (is.finite(cur)) fpa_screen("runway_dso_ref", as.integer(round(cur))) else "",
+      val = if (is.finite(new)) fpa_screen("runway_dso_val", as.integer(round(new))) else "",
+      unit = if (identical(fpa_lang_current(), "en")) " d" else " j",
+      aria = if (is.finite(new)) fpa_screen("runway_dso_aria", as.integer(round(new)), bit) else ""
+    ))
+  })
+  output$runway_head <- shiny::renderUI({
+    res <- runway_res()
+    if (is.null(res)) return(shiny::tags$p(class = "main", fpa_screen("runway_miss_all")))
+    if (isTRUE(res$already)) {
+      return(shiny::tagList(
+        shiny::tags$p(class = "main", fpa_screen("runway_already")),
+        shiny::tags$p(class = "sub", fpa_screen("runway_already_sub", runway_money(res$start), runway_money(res$floor)))
+      ))
+    }
+    if (isTRUE(res$never)) {
+      return(shiny::tagList(
+        shiny::tags$p(class = "main pos", fpa_screen("runway_never")),
+        shiny::tags$p(class = "sub", fpa_screen("runway_never_sub", runway_money(res$flow, TRUE)))
+      ))
+    }
+    shiny::tagList(
+      shiny::tags$p(class = "main", fpa_screen("runway_main", res$month)),
+      shiny::tags$p(class = "sub", paste(
+        fpa_screen("runway_sub", res$month, runway_money(res$cash_at_month), runway_money(res$floor)),
+        fpa_screen("runway_assume")
+      ))
+    )
+  })
+  output$runway_strip <- shiny::renderUI({
+    res <- runway_res()
+    src <- runway$src
+    miss <- src$missing %||% character()
+    grey <- length(miss) > 0 && is.null(res)
+    line <- if (is.null(res)) {
+      fpa_screen("runway_strip_none")
+    } else if (isTRUE(res$never)) {
+      fpa_screen("runway_never")
+    } else if (isTRUE(res$already)) {
+      fpa_screen("runway_already")
+    } else {
+      fpa_screen("runway_main", res$month)
+    }
+    needs <- NULL
+    if (length(miss)) {
+      labs <- vapply(miss, function(k) {
+        fpa_screen(switch(k,
+          bank = "runway_lab_bank", flow = "runway_lab_flow",
+          sales = "runway_lab_sales", dso_cur = "runway_lab_dso_cur", k
+        ))
+      }, character(1))
+      needs <- shiny::tags$span(class = "needs", fpa_screen("runway_strip_needs", paste(labs, collapse = ", ")))
+    }
+    shiny::tags$div(
+      class = "fpa-uc-strip",
+      shiny::tags$button(
+        id = "runwayTile", type = "button",
+        class = paste("fpa-uc-card", if (grey) "is-grey"),
+        onclick = "if (window.fpaRunwayToggle) fpaRunwayToggle();",
+        shiny::tags$span(class = "ttl", fpa_screen("runway_strip_title")),
+        shiny::tags$span(class = "line", line),
+        needs
+      )
+    )
+  })
+  output$runway_flow_caps <- shiny::renderUI({
+    flows <- runway$src$flows
+    if (is.null(flows)) return(NULL)
+    line <- function(key, item) {
+      title <- fpa_screen(key)
+      if (is.null(item) || !item$n) return(shiny::tags$p(class = "hint", paste(title, fpa_screen("runway_flow_none"))))
+      extra <- if (isTRUE(item$short)) paste0(" ", fpa_screen("runway_flow_short", item$n)) else ""
+      shiny::tags$p(class = "hint", paste0(title, " : ", runway_money(item$value, TRUE), " (", paste(item$months, collapse = ", "), ").", extra))
+    }
+    shiny::tagList(line("runway_flow_last", flows$last), line("runway_flow_3", flows$m3), line("runway_flow_6", flows$m6))
+  })
+  output$runway_bank_opts <- shiny::renderUI({
+    b <- runway$src$banks
+    if (is.null(b) || !isTRUE(b$show_toggle)) return(NULL)
+    shiny::div(
+      class = "pick",
+      shiny::tags$p(shiny::tags$strong(fpa_screen("runway_bank_pick"))),
+      shiny::actionButton("runway_bank_close", fpa_screen("runway_bank_close", b$close_period, runway_money(b$close))),
+      shiny::actionButton("runway_bank_decl", fpa_screen("runway_bank_declared", b$declared_date, runway_money(b$declared)))
+    )
+  })
+  output$runway_dso_src <- shiny::renderUI({
+    src <- runway$src
+    origin <- src$dso_source %||% "manual"
+    label <- switch(origin,
+      csv = fpa_screen("runway_dso_src_csv", src$dso_month %||% ""),
+      param = fpa_screen("runway_dso_src_param", src$dso_month %||% ""),
+      estimate = fpa_screen("runway_dso_src_estimate"),
+      fpa_screen("runway_dso_src_manual")
+    )
+    est <- NULL
+    if (is.finite(src$estimate)) {
+      est <- shiny::tagList(
+        shiny::tags$p(class = "hint", fpa_screen("runway_dso_estimate", as.integer(round(src$estimate)))),
+        shiny::actionButton("runway_dso_use", fpa_screen("runway_dso_use"))
+      )
+    }
+    shiny::tagList(shiny::tags$p(class = "hint src", label), est)
+  })
+  output$runway_field_notes <- shiny::renderUI({
+    src <- runway$src
+    err <- runway$err
+    note_for <- function(key, hint_key, miss_key) {
+      bits <- list(shiny::tags$p(class = "hint", fpa_screen(hint_key)))
+      if (!identical(key, "floor") && key %in% (src$missing %||% character())) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen(miss_key))
+      else if (identical(key, "bank") && identical(src$bank_from, "open")) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_src_open"))
+      else if (!identical(key, "floor") && nzchar(src$period %||% "") && !(key %in% (src$missing %||% character()))) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_src_close", src$period))
+      e <- err[[key]]
+      if (!is.null(e)) {
+        msg <- if (identical(e, "days")) fpa_screen("runway_err_days") else if (identical(e, "clamp")) fpa_screen("runway_err_clamp", runway_fmt(key, runway[[key]])) else fpa_screen("runway_err_num")
+        bits[[length(bits) + 1L]] <- shiny::tags$p(class = "err", msg)
+      }
+      shiny::div(class = "field", bits)
+    }
+    shiny::div(
+      class = "fields",
+      note_for("bank", "runway_hint_bank", "runway_miss_bank"),
+      note_for("flow", "runway_hint_flow", "runway_miss_flow"),
+      note_for("floor", "runway_hint_floor", "runway_miss_bank"),
+      note_for("dso_cur", "runway_hint_dso_cur", "runway_miss_dso"),
+      note_for("sales", "runway_hint_sales", "runway_miss_sales")
+    )
+  })
+  output$runway_release <- shiny::renderUI({
+    res <- runway_res()
+    if (is.null(res)) return(NULL)
+    line <- if (res$release > 0) fpa_screen("runway_release_pos", runway_money(res$release, TRUE)) else if (res$release < 0) fpa_screen("runway_release_neg", runway_money(abs(res$release))) else fpa_screen("runway_release_zero")
+    cmp <- NULL
+    if (res$release != 0 && !is.null(res$month) && !is.null(res$before) && !isTRUE(res$already)) {
+      cmp <- shiny::tags$p(class = "hint", fpa_screen("runway_compare", res$before, res$month))
+    }
+    shiny::tagList(shiny::tags$p(class = paste("release", if (res$release < 0) "neg" else ""), line), cmp)
+  })
+  output$runway_table <- shiny::renderUI({
+    res <- runway_res()
+    if (is.null(res)) return(NULL)
+    rows <- lapply(seq_along(res$cash), function(i) {
+      m <- i - 1L
+      cash_i <- res$cash[[i]]
+      gap <- cash_i - res$floor
+      hit <- !is.null(res$month) && m > 0L && identical(as.integer(res$month), as.integer(m))
+      shiny::tags$tr(
+        class = if (hit) "hit" else NULL,
+        shiny::tags$td(if (m == 0L) fpa_screen("runway_row_start") else m),
+        shiny::tags$td(class = if (cash_i < 0) "neg" else NULL, runway_money(cash_i)),
+        shiny::tags$td(class = if (gap < 0) "neg" else NULL, runway_money(gap, TRUE))
+      )
+    })
+    shiny::div(
+      class = "table-wrap",
+      shiny::tags$table(
+        shiny::tags$thead(shiny::tags$tr(
+          shiny::tags$th(fpa_screen("runway_col_m")),
+          shiny::tags$th(fpa_screen("runway_col_cash")),
+          shiny::tags$th(fpa_screen("runway_col_gap"))
+        )),
+        shiny::tags$tbody(rows)
+      )
+    )
+  })
+  if (FPA_HAS_PLOTLY) {
+    output$runway_plot <- plotly::renderPlotly({
+      res <- runway_res()
+      if (is.null(res)) return(plotly::layout(plotly::plotly_empty(type = "scatter"), title = list(text = fpa_screen("runway_miss_all"))))
+      fpa_treso_plotly(res)
+    })
+  } else {
+    output$runway_plot <- shiny::renderPlot({
+      res <- runway_res()
+      if (is.null(res)) {
+        graphics::plot.new()
+        graphics::title(main = fpa_screen("runway_miss_all"))
+        return(invisible())
+      }
+      fpa_treso_base_draw(res)
+    })
+  }
   manual_show <- shiny::reactiveVal(
     if (isTRUE(p_boot$ok)) isTRUE(fpa_manual_applied(p_boot$config)) else TRUE
   )
