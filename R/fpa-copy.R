@@ -7608,7 +7608,37 @@ fpa_copy <- list(
   equip_lab_price = c(fr = "Prix", en = "Price"),
   equip_lab_down = c(fr = "Apport", en = "Down payment"),
   equip_lab_rate = c(fr = "Taux annuel du prêt", en = "Annual loan rate"),
-  equip_lab_margin = c(fr = "Marge mensuelle de l’équipement", en = "Monthly margin from the equipment"),
+  equip_lab_margin = c(fr = "Marge brute supplémentaire par mois", en = "Extra gross margin per month"),
+  equip_hint_margin = c(
+    fr = "Les ventes en plus que l’équipement vous permet, multipliées par votre taux de marge brute. Comptée à partir de la mise en service.",
+    en = "Extra sales the equipment allows, multiplied by your gross margin rate. From the month it is operational."
+  ),
+  equip_lab_savings = c(fr = "Économies par mois", en = "Savings per month"),
+  equip_hint_savings = c(
+    fr = "L’économie nette par mois, prise en entier : ce que la facture baisse (par exemple l’énergie), pas le montant de la facture. Comptée à partir de la mise en service.",
+    en = "The net monthly saving, counted in full: what the bill falls by (for example energy), not the whole bill. From the month the equipment is operational."
+  ),
+  equip_kind_q = c(fr = "Que doit apporter cet équipement ?", en = "What should this equipment bring?"),
+  equip_kind_rev = c(fr = "Générer du chiffre d’affaires", en = "Bring in revenue"),
+  equip_kind_rev_ex = c(fr = "Par exemple une nouvelle ligne de production : plus de ventes.", en = "For example a new production line: more sales."),
+  equip_kind_cost = c(fr = "Réduire des coûts", en = "Cut costs"),
+  equip_kind_cost_ex = c(
+    fr = "Par exemple un variateur de vitesse ou une pompe à chaleur : des factures d’énergie plus basses.",
+    en = "For example a variable-speed drive or a heat pump: lower energy bills."
+  ),
+  equip_kind_none = c(fr = "Ni l’un ni l’autre, directement", en = "Neither directly"),
+  equip_kind_none_ex = c(
+    fr = "Par exemple une chaudière en panne à remplacer, dans un bâtiment dont vous êtes propriétaire.",
+    en = "For example a broken boiler to replace, in a building you own."
+  ),
+  equip_note_cost = c(
+    fr = "À noter : sortie %s le mois d’achat, puis %s par mois.",
+    en = "Note: %s goes out in the purchase month, then %s a month."
+  ),
+  equip_note_cost_once = c(
+    fr = "À noter : sortie %s le mois d’achat.",
+    en = "Note: %s goes out in the purchase month."
+  ),
   equip_lab_term = c(fr = "Durée du prêt (années)", en = "Loan term, in years"),
   equip_lab_delay = c(fr = "Mise en service (semaines)", en = "Time to go live, in weeks"),
   equip_legend_out = c(fr = "Décaissé cumulé", en = "Cumulative cash out"),

@@ -63,9 +63,17 @@ fpa_banner <- function(module, res) {
       fpa_banner_when(res$start_ym, res$cash_cross, from_start = TRUE)
     }
     lang <- fpa_lang_current()
-    addon <- fpa_screen("equip_cash", cash_slot)
-    if (!is.null(res$cross) && isTRUE(res$cross > 24L)) addon <- paste(addon, fpa_screen("equip_long"))
-    if (is.null(res$cross)) addon <- paste(addon, fpa_screen("equip_horizon", res$H))
+    if (isTRUE(res$no_benefit)) {
+      addon <- if (isTRUE(res$loan > 0) && isTRUE(as.integer(res$n) >= 2L)) {
+        fpa_screen("equip_note_cost", fpa_treso_format_money(res$first_out, lang), fpa_treso_format_money(res$instalment, lang))
+      } else {
+        fpa_screen("equip_note_cost_once", fpa_treso_format_money(res$first_out, lang))
+      }
+    } else {
+      addon <- fpa_screen("equip_cash", cash_slot)
+      if (!is.null(res$cross) && isTRUE(res$cross > 24L)) addon <- paste(addon, fpa_screen("equip_long"))
+      if (is.null(res$cross)) addon <- paste(addon, fpa_screen("equip_horizon", res$H))
+    }
     return(list(
       headline = fpa_screen("equip_main", slot),
       subline = fpa_screen("equip_sub", fpa_treso_format_money(res$instalment, lang), res$n, fpa_treso_format_money(res$down, lang)),
