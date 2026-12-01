@@ -41,6 +41,7 @@ fpa-cash.R
 fpa-runway.R
 fpa-banner.R
 fpa-embauche.R
+fpa-equipement.R
 fpa-bs.R
 fpa-health.R
 fpa-anomaly.R
