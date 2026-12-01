@@ -574,6 +574,18 @@ fpa_local_overlay_path <- function(config) {
   "fpa-config.local.json"
 }
 
+#' Whether fpa-config.local.json stores cash_floor. Missing file and missing key are unset.
+#' A stored 0 stays 0. fpa_cash_floor_read() is unchanged for other callers.
+fpa_cash_floor_stored <- function(config) {
+  fp <- fpa_local_overlay_path(config)
+  if (!file.exists(fp)) return(list(set = FALSE, value = NA_real_))
+  overlay <- tryCatch(jsonlite::fromJSON(fp, simplifyVector = FALSE), error = function(e) list())
+  if (is.null(overlay) || is.null(overlay$cash_floor)) return(list(set = FALSE, value = NA_real_))
+  v <- suppressWarnings(as.numeric(overlay$cash_floor))
+  if (!is.finite(v)) return(list(set = FALSE, value = NA_real_))
+  list(set = TRUE, value = v)
+}
+
 fpa_cash_floor_read <- function(config) {
   fp <- fpa_local_overlay_path(config)
   if (!file.exists(fp)) return(0)

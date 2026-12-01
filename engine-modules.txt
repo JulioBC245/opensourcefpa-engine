@@ -39,6 +39,7 @@ fpa-freeze.R
 fpa-wc.R
 fpa-cash.R
 fpa-runway.R
+fpa-banner.R
 fpa-bs.R
 fpa-health.R
 fpa-anomaly.R

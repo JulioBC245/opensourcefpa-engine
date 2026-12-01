@@ -13355,6 +13355,7 @@ ui <- bslib::page_navbar(
       .fpa-runway .main { margin: 0; font-size: 20px; font-weight: 700; color: #8c3a3a; }
       .fpa-runway .main.pos { color: #1f4e5f; }
       .fpa-runway .sub { margin: 2px 0 10px; color: #3d4c54; font-size: 13.5px; }
+      .fpa-runway .flag { display: inline-block; margin: 0 0 8px; padding: 2px 8px; border-radius: 99px; background: #ffd7c2; color: #0f2f3a; font-size: 12px; font-weight: 700; }
       .fpa-runway .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px 14px; align-items: end; min-width: 0; }
       .fpa-runway .field, .fpa-runway .shiny-input-container, .fpa-runway .num-row input { min-width: 0; max-width: 100%; }
       .fpa-uc-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
@@ -13505,7 +13506,6 @@ ui <- bslib::page_navbar(
         class = "fpa-runway",
         shiny::tags$h2(fpa_screen("runway_h1")),
         shiny::tags$p(class = "lead", fpa_screen("runway_lead")),
-        shiny::uiOutput("runway_head"),
         shiny::div(
           class = "fields",
           runway_field("runway_bank", "runway_lab_bank", 1000),
@@ -13558,7 +13558,9 @@ ui <- bslib::page_navbar(
           shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "1", `aria-label` = fpa_screen("runway_inc", fpa_screen("runway_lab_dso")), "+")
         ),
         shiny::uiOutput("runway_release"),
-        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("runway_plot", height = "280px") else shiny::plotOutput("runway_plot", height = "280px"),
+        shiny::uiOutput("runway_head"),
+        shiny::tags$p(class = "note", fpa_screen("runway_axis_burn")),
+        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("runway_plot", height = "230px") else shiny::plotOutput("runway_plot", height = "230px"),
         shiny::tags$p(class = "note", fpa_screen("runway_caption")),
         shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_table_title")),
         shiny::tags$p(class = "note", fpa_screen("runway_table_note")),
@@ -15624,7 +15626,8 @@ server <- function(input, output, session) {
     }
     runway$src <- list(
       period = mapped$period %||% "", bank_from = bank_from,
-      missing = mapped$missing %||% character(), flows = mapped$flows, banks = mapped$banks,
+      missing = mapped$missing %||% character(), floor_from = mapped$floor_from %||% "",
+      flows = mapped$flows, banks = mapped$banks,
       dso_source = if (nzchar(runway$dso_origin)) runway$dso_origin else mapped$dso_source,
       dso_month = mapped$dso_month, estimate = mapped$estimate, dso_path = mapped$dso_path
     )
@@ -15749,24 +15752,11 @@ server <- function(input, output, session) {
   output$runway_head <- shiny::renderUI({
     res <- runway_res()
     if (is.null(res)) return(shiny::tags$p(class = "main", fpa_screen("runway_miss_all")))
-    if (isTRUE(res$already)) {
-      return(shiny::tagList(
-        shiny::tags$p(class = "main", fpa_screen("runway_already")),
-        shiny::tags$p(class = "sub", fpa_screen("runway_already_sub", runway_money(res$start), runway_money(res$floor)))
-      ))
-    }
-    if (isTRUE(res$never)) {
-      return(shiny::tagList(
-        shiny::tags$p(class = "main pos", fpa_screen("runway_never")),
-        shiny::tags$p(class = "sub", fpa_screen("runway_never_sub", runway_money(res$flow, TRUE)))
-      ))
-    }
+    b <- fpa_banner("runway", res)
     shiny::tagList(
-      shiny::tags$p(class = "main", fpa_screen("runway_main", res$month)),
-      shiny::tags$p(class = "sub", paste(
-        fpa_screen("runway_sub", res$month, runway_money(res$cash_at_month), runway_money(res$floor)),
-        fpa_screen("runway_assume")
-      ))
+      shiny::tags$p(class = paste("main", b$tone), b$headline),
+      shiny::tags$p(class = "sub", paste(b$subline, fpa_screen("runway_assume"))),
+      if (nzchar(b$addon)) shiny::tags$p(class = "flag", b$addon)
     )
   })
   output$runway_strip <- shiny::renderUI({
@@ -15774,20 +15764,12 @@ server <- function(input, output, session) {
     src <- runway$src
     miss <- src$missing %||% character()
     grey <- length(miss) > 0 && is.null(res)
-    line <- if (is.null(res)) {
-      fpa_screen("runway_strip_none")
-    } else if (isTRUE(res$never)) {
-      fpa_screen("runway_never")
-    } else if (isTRUE(res$already)) {
-      fpa_screen("runway_already")
-    } else {
-      fpa_screen("runway_main", res$month)
-    }
+    line <- if (is.null(res)) fpa_screen("runway_strip_none") else fpa_banner("runway", res)$headline
     needs <- NULL
     if (length(miss)) {
       labs <- vapply(miss, function(k) {
         fpa_screen(switch(k,
-          bank = "runway_lab_bank", flow = "runway_lab_flow",
+          bank = "runway_lab_bank", flow = "runway_lab_flow", floor = "runway_lab_floor",
           sales = "runway_lab_sales", dso_cur = "runway_lab_dso_cur", k
         ))
       }, character(1))
@@ -15849,7 +15831,16 @@ server <- function(input, output, session) {
     err <- runway$err
     note_for <- function(key, hint_key, miss_key) {
       bits <- list(shiny::tags$p(class = "hint", fpa_screen(hint_key)))
-      if (!identical(key, "floor") && key %in% (src$missing %||% character())) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen(miss_key))
+      if (identical(key, "floor")) {
+        from <- src$floor_from %||% ""
+        if ("floor" %in% (runway$touched %||% character()) || identical(from, "stored")) {
+          bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_stored"))
+        } else if (identical(from, "suggestion")) {
+          bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_suggestion", src$period %||% ""))
+        } else if (key %in% (src$missing %||% character())) {
+          bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_miss_floor"))
+        }
+      } else if (key %in% (src$missing %||% character())) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen(miss_key))
       else if (identical(key, "bank") && identical(src$bank_from, "open")) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_src_open"))
       else if (!identical(key, "floor") && nzchar(src$period %||% "") && !(key %in% (src$missing %||% character()))) bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_src_close", src$period))
       e <- err[[key]]
