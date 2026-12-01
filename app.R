@@ -13397,6 +13397,10 @@ ui <- bslib::page_navbar(
       .fpa-runway .ref-band { position: relative; height: 28px; }
       .fpa-runway .ref-tick { position: absolute; top: 0; width: 2px; height: 12px; left: calc(var(--at-ref) - 1px); background: #0f2f3a; }
       .fpa-runway .ref-lab { position: absolute; top: 14px; left: 0; font-size: 12px; font-weight: 600; color: #0f2f3a; white-space: nowrap; }
+      .fpa-runway .lever-head { margin: 0 0 6px; font-weight: 700; color: #0f2f3a; }
+      .fpa-runway .chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; font-size: 13px; font-weight: 700; background: #ece6da; color: #8a8175; }
+      .fpa-runway .chip.free { background: #dcefe2; color: #1f4d3a; box-shadow: inset 0 0 0 1px #2f8a57; }
+      .fpa-runway .chip.cost { background: #fbe3d4; color: #8a3a12; box-shadow: inset 0 0 0 1px #c45c26; }
       .fpa-step {
         display:inline-flex; align-items:center; justify-content:center;
         width:34px; height:34px; border-radius:8px; border:1px solid #1f4e5f;
@@ -13497,6 +13501,7 @@ ui <- bslib::page_navbar(
         shiny::uiOutput("runway_field_notes"),
         shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_lever")),
         shiny::tags$p(class = "hint", fpa_screen("runway_hint_dso")),
+        shiny::tags$div(class = "lever-head", shiny::tags$output(id = "runwayDsoVal", class = "val", `for` = "runwayDsoRange")),
         shiny::div(
           class = "num-row",
           shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "-1", `aria-label` = fpa_screen("runway_dec", fpa_screen("runway_lab_dso")), "\u2212"),
@@ -13509,8 +13514,7 @@ ui <- bslib::page_navbar(
               shiny::tags$span(class = "ref-lab", id = "runwayDsoRef")
             )
           ),
-          shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "1", `aria-label` = fpa_screen("runway_inc", fpa_screen("runway_lab_dso")), "+"),
-          shiny::tags$output(id = "runwayDsoVal", class = "val", style = "min-width:7em;font-weight:700;color:#0f2f3a;")
+          shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "1", `aria-label` = fpa_screen("runway_inc", fpa_screen("runway_lab_dso")), "+")
         ),
         shiny::uiOutput("runway_release"),
         if (FPA_HAS_PLOTLY) plotly::plotlyOutput("runway_plot", height = "280px") else shiny::plotOutput("runway_plot", height = "280px"),
@@ -13562,12 +13566,35 @@ ui <- bslib::page_navbar(
               wrap.style.setProperty('--new', String((+range.value || 0) / 120));
               wrap.className = 'range-wrap dso-wrap' + (msg.tone ? ' ' + msg.tone : '');
               if (lab) lab.textContent = msg.ref || '';
-              if (val) val.textContent = msg.val || '';
+              if (val) {
+                var delta = (+range.value || 0) - (+msg.cur || 0);
+                var chip = '';
+                if (delta) {
+                  var sign = delta > 0 ? '+' : '\\u2212';
+                  chip = '<span class=' + String.fromCharCode(34) + 'chip ' + (msg.tone || '') + String.fromCharCode(34) + '>' + sign + Math.abs(delta) + (msg.unit || ' j') + '</span>';
+                }
+                val.innerHTML = (msg.val || '') + chip;
+              }
+              var tick = document.getElementById('runwayDsoTick');
+              if (lab && tick) {
+                var W = wrap.clientWidth;
+                var w = lab.offsetWidth;
+                var tx = tick.offsetLeft + 1;
+                lab.style.left = Math.max(0, Math.min(Math.max(0, W - w), tx - w / 2)) + 'px';
+              }
               range.setAttribute('aria-valuetext', msg.aria || '');
             });
           }
           $(document).on('shiny:connected', fpaRunwayBind);
           fpaRunwayBind();
+          window.addEventListener('resize', function() {
+            var wrap = document.getElementById('runwayDsoWrap');
+            var lab = document.getElementById('runwayDsoRef');
+            var tick = document.getElementById('runwayDsoTick');
+            if (!wrap || !lab || !tick) return;
+            var W = wrap.clientWidth, w = lab.offsetWidth, tx = tick.offsetLeft + 1;
+            lab.style.left = Math.max(0, Math.min(Math.max(0, W - w), tx - w / 2)) + 'px';
+          });
         "))
       ),
       shiny::tags$details(
@@ -15584,6 +15611,7 @@ server <- function(input, output, session) {
       tone = tone,
       ref = if (is.finite(cur)) fpa_screen("runway_dso_ref", as.integer(round(cur))) else "",
       val = if (is.finite(new)) fpa_screen("runway_dso_val", as.integer(round(new))) else "",
+      unit = if (identical(fpa_lang_current(), "en")) " d" else " j",
       aria = if (is.finite(new)) fpa_screen("runway_dso_aria", as.integer(round(new)), bit) else ""
     ))
   })
