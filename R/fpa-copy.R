@@ -3959,8 +3959,8 @@ fpa_copy <- list(
   ),
   impact_rank_title = c(fr = "Ordre des leviers", en = "Lever order"),
   impact_rank_help = c(
-    fr = "Glissez un levier pour le classer, ou utilisez les boutons. La recherche commence par le haut de la liste et s\u2019arr\u00eate \u00e0 20 calculs.",
-    en = "Drag a lever to rank it, or use the buttons. The search starts at the top of the list and stops at 20 calculations."
+    fr = "Glissez un levier pour le classer. La recherche commence par le levier n\u00b01 et s\u2019arr\u00eate \u00e0 20 calculs.",
+    en = "Drag a lever to rank it. The search starts at lever 1 and stops at 20 calculations."
   ),
   impact_rank_up = c(fr = "Monter", en = "Move up"),
   impact_rank_down = c(fr = "Descendre", en = "Move down"),

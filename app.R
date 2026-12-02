@@ -14803,9 +14803,14 @@ ui <- bslib::page_navbar(
       .fpa-health .fpa-fold[open] > summary { grid-template-columns:12px minmax(0, 1fr); }
       .fpa-fold-gauge { grid-column:3; grid-row:1 / span 2; align-self:center; display:block; margin:0; max-width:none; width:100%; }
         .fpa-health .fpa-fold[open] > summary .fpa-fold-gauge { display:none; }
-        .fpa-impact-rank ul { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
-        .fpa-impact-rank li { display:flex; gap:6px; align-items:center; background:#fffcf7; border:1px solid #d9d2c5; border-radius:8px; padding:6px 8px; cursor:grab; }
-        .fpa-impact-rank button { background:#fffcf7; color:#1f4d3a; border:1px solid #1f4d3a; border-radius:8px; font:inherit; font-size:12px; padding:2px 8px; cursor:pointer; }
+        .fpa-impact-rank ul { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-direction:column; gap:8px; }
+        .fpa-impact-rank li { position:relative; display:flex; align-items:center; background:#fffcf7; border:1px solid #d9d2c5; border-radius:8px; padding:14px 12px 14px 40px; cursor:grab; }
+        .fpa-impact-rank .fpa-rank-badge { position:absolute; top:8px; left:8px; width:22px; height:22px; border-radius:50%; background:#1f4d3a; color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; line-height:1; }
+        .fpa-impact-rank button.fpa-rank-arrow { position:absolute; left:50%; transform:translateX(-50%); width:28px; height:14px; padding:0; border:0; background:transparent; color:#1f4d3a; font-size:11px; line-height:1; opacity:0; cursor:pointer; }
+        .fpa-impact-rank li:hover button.fpa-rank-arrow, .fpa-impact-rank li:focus-within button.fpa-rank-arrow { opacity:1; }
+        .fpa-impact-rank button.fpa-rank-arrow[data-move='up'] { top:0; }
+        .fpa-impact-rank button.fpa-rank-arrow[data-move='down'] { bottom:0; }
+        .fpa-impact-rank li.is-first button[data-move='up'], .fpa-impact-rank li.is-last button[data-move='down'] { display:none; }
       ")),
     fpa_scn_host("health", shiny::uiOutput("health_page"))
   ),
@@ -26150,12 +26155,25 @@ server <- function(input, output, session) {
           shiny::tags$ul(
             id = "impact-rank",
             lapply(seq_along(impact_tokens), function(i) {
+              edge <- character(0)
+              if (i == 1L) edge <- c(edge, "is-first")
+              if (i == length(impact_tokens)) edge <- c(edge, "is-last")
               shiny::tags$li(
+                class = if (length(edge)) paste(edge, collapse = " ") else NULL,
                 draggable = "true",
                 `data-id` = impact_tokens[[i]],
+                shiny::tags$span(class = "fpa-rank-badge", as.character(i)),
                 shiny::tags$span(impact_labels[[i]]),
-                shiny::tags$button(type = "button", `data-move` = "up", fpa_screen("impact_rank_up")),
-                shiny::tags$button(type = "button", `data-move` = "down", fpa_screen("impact_rank_down"))
+                shiny::tags$button(
+                  type = "button", class = "fpa-rank-arrow", `data-move` = "up",
+                  `aria-label` = fpa_screen("impact_rank_up"),
+                  shiny::tags$span(`aria-hidden` = "true", "\u25B2")
+                ),
+                shiny::tags$button(
+                  type = "button", class = "fpa-rank-arrow", `data-move` = "down",
+                  `aria-label` = fpa_screen("impact_rank_down"),
+                  shiny::tags$span(`aria-hidden` = "true", "\u25BC")
+                )
               )
             })
           ),
@@ -26165,12 +26183,23 @@ server <- function(input, output, session) {
               if (!root || root.getAttribute('data-bound') === '1') return;
               root.setAttribute('data-bound', '1');
               var drag = null;
+              function paint() {
+                var items = root.querySelectorAll('li');
+                for (var i = 0; i < items.length; i++) {
+                  var badge = items[i].querySelector('.fpa-rank-badge');
+                  if (badge) badge.textContent = String(i + 1);
+                  if (i === 0) items[i].classList.add('is-first'); else items[i].classList.remove('is-first');
+                  if (i === items.length - 1) items[i].classList.add('is-last'); else items[i].classList.remove('is-last');
+                }
+              }
               function order() {
+                paint();
                 var ids = [];
                 var items = root.querySelectorAll('li');
                 for (var i = 0; i < items.length; i++) ids.push(items[i].getAttribute('data-id'));
                 if (window.Shiny) Shiny.setInputValue('impact_rank', ids, {priority: 'event'});
               }
+              paint();
               root.addEventListener('click', function (ev) {
                 var btn = ev.target.closest ? ev.target.closest('button') : null;
                 if (!btn) return;
