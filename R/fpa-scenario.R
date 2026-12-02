@@ -173,13 +173,14 @@ fpa_scenario_moves <- function(base_values, deltas, line_deltas, keys = NULL) {
 }
 
 #' Run the engine with the levers applied. Same return shape as fpa_run.
-fpa_scenario_run <- function(config_path, base_values, deltas = list(), line_deltas = list(), keys = NULL) {
+fpa_scenario_run <- function(config_path, base_values, deltas = list(), line_deltas = list(), keys = NULL, horizon_months = NULL) {
   ov <- fpa_scenario_overrides(base_values, deltas, keys)
   ls <- fpa_scenario_line_scale(line_deltas)
   res <- fpa_run(
     config_path, write = FALSE, stop_on_error = FALSE,
     assumption_override = if (length(ov)) ov else NULL,
-    line_scale = if (length(ls)) ls else NULL
+    line_scale = if (length(ls)) ls else NULL,
+    horizon_months = horizon_months
   )
   if (inherits(res, "fpa_budget_stop")) return(NULL)
   res

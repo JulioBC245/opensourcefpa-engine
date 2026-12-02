@@ -122,5 +122,34 @@ sens_elapsed <- system.time(sens <- fpa_impact_sensitivity(cfg, rank = c("assum:
 cat(sprintf("SENS %.2f sec runs %s\n", sens_elapsed[["elapsed"]], sens$runs))
 check("sensitivity stays at or under 20 calculations", is.finite(sens$runs) && sens$runs <= 20L)
 
+check("flat gaps are the empty chart", fpa_scn_deltas_flat(c(0, NA, 0.2)) && !fpa_scn_deltas_flat(c(0, -7765)))
+open_books <- fpa_run(cfg, write = FALSE, stop_on_error = FALSE, horizon_months = 18L)
+open_pers <- as.character(open_books$cash$periode)
+open_info <- fpa_objectif_open_close(
+  fpa_year_end_info(config, open_books$period_status, open_pers),
+  open_books$period_status, open_pers
+)
+check("the open close is December 2026", identical(open_info$close, "2026-12") && identical(open_info$measured, "2026-12"))
+rev_cut <- fpa_run(cfg, write = FALSE, stop_on_error = FALSE, horizon_months = 18L, line_scale = list(REV = 0.8))
+cash_open <- fpa_objectif_read(open_books, "cash_ye", open_info$close)
+cash_cut <- fpa_objectif_read(rev_cut, "cash_ye", open_info$close)
+check("a revenue cut changes year-end cash", is.finite(cash_open) && is.finite(cash_cut) && abs(cash_cut - cash_open) > 1)
+rev_only <- list(list(id = "REV", kind = "line", min = -20, max = 20, step = 10))
+got_rev <- fpa_impact_search(
+  cfg, base, keys, rev_only,
+  target = cash_open - 1000, metric = "cash_ye", ye_month = open_info$close,
+  tol = 50, cap = 20L, horizon_months = 18L
+)
+check(
+  "auto does not return a mix that leaves cash unchanged",
+  length(got_rev$mixes) >= 1L && all(vapply(got_rev$mixes, function(m) abs(m$value - m$base) > 0.5, logical(1)))
+)
+got_flat <- fpa_impact_search(
+  cfg, base, keys, rev_only,
+  target = base_cash + 1000, metric = "cash_ye", ye_month = ye,
+  tol = 50, cap = 20L, horizon_months = 18L
+)
+check("a revenue move on the closed month is not shown as a mix", !length(got_flat$mixes) && got_flat$runs <= 20L)
+
 cat(sprintf("PASS %d FAIL %d\n", pass, fail))
 quit(status = if (fail) 1L else 0L)

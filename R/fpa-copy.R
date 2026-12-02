@@ -3952,6 +3952,10 @@ fpa_copy <- list(
     fr = "Aucun mix atteignable sur la plage des curseurs pour cette cible.",
     en = "No attainable mix within the dial ranges for this target."
   ),
+  impact_noop = c(
+    fr = "Aucun mix trouv\u00e9 dans la limite de 20 calculs.",
+    en = "No mix found within the limit of 20 calculations."
+  ),
   impact_calculs = c(fr = "%s calculs", en = "%s calculations"),
   impact_rank_low = c(
     fr = "Non testé dans cette recherche (rang bas) : %s",
@@ -4246,6 +4250,11 @@ fpa_copy <- list(
     fr = "Chaque barre est l'écart de trésorerie du scénario moins la référence.",
     en = "Each bar is the cash gap of the scenario minus the reference."
   ),
+  scn_chart_flat = c(
+    fr = "Ces sc\u00e9narios ne changent pas la tr\u00e9sorerie par rapport \u00e0 la r\u00e9f\u00e9rence.",
+    en = "These scenarios do not change cash compared with the reference."
+  ),
+  scn_chart_n = c(fr = "Sc\u00e9nario %s", en = "Scenario %s"),
   scn_kpi_applied = c(
     fr = "Dernier clic",
     en = "Last click"

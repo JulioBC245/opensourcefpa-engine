@@ -1618,31 +1618,54 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
     fpa_screen("scn_h_oi")
   }
   gaps <- if (n) vapply(entries, function(e) suppressWarnings(as.numeric(e$cash_delta)), numeric(1)) else numeric(0)
-  lim <- if (length(gaps) && any(is.finite(gaps))) max(abs(gaps[is.finite(gaps)]), 1) else 1
-  bars <- lapply(chrono, function(i) {
-    g <- gaps[[i]]
-    if (!is.finite(g)) g <- 0
-    pct <- 50 * abs(g) / lim
-    if (abs(g) >= 0.5 && pct < 4) pct <- 4
-    dir <- if (g < -0.5) "down" else "up"
+  flat <- fpa_scn_deltas_flat(gaps)
+  lim <- if (!flat) max(abs(gaps[is.finite(gaps)]), 1) else 1
+  bars <- if (flat) {
+    NULL
+  } else {
+    lapply(chrono, function(i) {
+      g <- gaps[[i]]
+      if (!is.finite(g)) g <- 0
+      pct <- 50 * abs(g) / lim
+      if (abs(g) >= 0.5 && pct < 4) pct <- 4
+      dir <- if (g < -0.5) "down" else "up"
+      name <- as.character(entries[[i]]$moves %||% "")
+      if (!nzchar(name)) name <- fpa_screen("scn_chart_n", as.character(i))
+      when <- substr(as.character(entries[[i]]$at %||% ""), 12, 19)
+      shiny::tags$div(
+        class = "fpa-scn-col is-click",
+        role = "button",
+        tabindex = "0",
+        onclick = sprintf("Shiny.setInputValue('scn_open', %d, {priority:'event'})", i),
+        title = fpa_screen("scn_trace_hint"),
+        shiny::tags$div(
+          class = paste("fpa-scn-val", if (g < -0.5) "neg" else ""),
+          fpa_shiny_eur_signed(g)
+        ),
+        shiny::tags$div(
+          class = "fpa-scn-track",
+          shiny::tags$div(class = "fpa-scn-zero"),
+          shiny::tags$div(class = paste("fpa-scn-fill", dir), style = sprintf("height:%.1f%%;", pct))
+        ),
+        shiny::tags$div(
+          class = "fpa-scn-foot",
+          shiny::tags$div(class = "fpa-scn-name", name),
+          shiny::tags$div(class = "fpa-scn-tm", when)
+        )
+      )
+    })
+  }
+  axis <- if (flat) {
+    NULL
+  } else {
     shiny::tags$div(
-      class = "fpa-scn-col is-click",
-      role = "button",
-      tabindex = "0",
-      onclick = sprintf("Shiny.setInputValue('scn_open', %d, {priority:'event'})", i),
-      title = fpa_screen("scn_trace_hint"),
-      shiny::tags$div(
-        class = paste("fpa-scn-val", if (g < -0.5) "neg" else ""),
-        fpa_shiny_eur_signed(g)
-      ),
-      shiny::tags$div(
-        class = "fpa-scn-track",
-        shiny::tags$div(class = "fpa-scn-zero"),
-        shiny::tags$div(class = paste("fpa-scn-fill", dir), style = sprintf("height:%.1f%%;", pct))
-      ),
-      shiny::tags$div(class = "fpa-scn-tm", substr(entries[[i]]$at, 12, 19))
+      class = "fpa-scn-axis",
+      `aria-hidden` = "true",
+      shiny::tags$span(class = "top", fpa_shiny_eur_signed(lim)),
+      shiny::tags$span(class = "mid", "0"),
+      shiny::tags$span(class = "bot", fpa_shiny_eur_signed(-lim))
     )
-  })
+  }
   shiny::tagList(
     shiny::tags$div(
       style = "display:flex;align-items:baseline;gap:10px;margin:0.8rem 0 0.3rem;",
@@ -1650,10 +1673,12 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
       shiny::tags$span(style = "color:#5c6b73;font-size:13px;", fpa_screen("scn_log_count", n))
     ),
     if (!n) shiny::tags$p(style = "color:#5c6b73;margin:0 0 0.4rem;", fpa_screen("scn_log_empty")),
-    if (n) shiny::tagList(
-      shiny::tags$div(class = "fpa-scn-chart", bars),
-      shiny::tags$p(style = "color:#3d4c54;font-size:0.9rem;line-height:1.4;margin:0.35rem 0 0.5rem;", fpa_screen("scn_chart")),
-      shiny::tags$div(
+    if (n && flat) shiny::tags$p(class = "fpa-scn-flat", fpa_screen("scn_chart_flat")),
+    if (n && !flat) shiny::tagList(
+      shiny::tags$div(class = "fpa-scn-chart", axis, bars),
+      shiny::tags$p(style = "color:#5c6774;font-size:0.9rem;line-height:1.4;margin:0.35rem 0 0.5rem;", fpa_screen("scn_chart"))
+    ),
+    if (n) shiny::tags$div(
         style = "border:1px solid #d6e1e5;border-radius:8px;overflow-x:auto;margin:0 0 0.4rem;",
         shiny::tags$table(
           style = "width:max-content;min-width:100%;border-collapse:collapse;font-size:13px;",
@@ -1669,7 +1694,6 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
           )),
           shiny::tags$tbody(rows)
         )
-      )
     ),
     shiny::tags$p(style = "color:#5c6b73;font-size:12.5px;margin:0;", fpa_screen("scn_log_cap")),
     if (n) shiny::tags$p(style = "color:#1f4e5f;font-size:13px;margin:0.2rem 0 0;", fpa_screen("scn_trace_hint")),
@@ -26132,20 +26156,28 @@ server <- function(input, output, session) {
         #impact_extras .js-plotly-plot, #impact_extras .plot-container, #impact_extras .svg-container {
           width:100% !important; max-width:none !important;
         }
-        .fpa-scn-chart { display:flex; align-items:flex-end; gap:14px; min-height:168px; margin:0.2rem 0 0; }
-        .fpa-scn-col { flex:1 1 0; min-width:72px; max-width:140px; display:flex; flex-direction:column; align-items:center; }
+        .fpa-scn-chart { display:flex; align-items:flex-end; gap:14px; min-height:168px; margin:0.2rem 0 0; width:100%; }
+        .fpa-scn-axis { position:relative; flex:0 0 auto; width:5.2em; height:120px; margin-bottom:52px; font-size:11px; color:#5c6774; font-variant-numeric:tabular-nums; }
+        .fpa-scn-axis span { position:absolute; right:6px; white-space:nowrap; }
+        .fpa-scn-axis .top { top:0; }
+        .fpa-scn-axis .mid { top:50%; transform:translateY(-50%); color:#1c2430; font-weight:600; }
+        .fpa-scn-axis .bot { bottom:0; }
+        .fpa-scn-col { flex:1 1 0; min-width:88px; max-width:160px; display:flex; flex-direction:column; align-items:center; }
         .fpa-scn-col.is-click { cursor:pointer; border-radius:8px; padding:4px 2px; }
         .fpa-scn-col.is-click:hover, .fpa-scn-col.is-click:focus {
-          outline:2px solid #1f4e5f; outline-offset:2px;
+          outline:2px solid #1f4d3a; outline-offset:2px;
         }
-        .fpa-scn-val { font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; color:#1f4e5f; margin-bottom:4px; }
-        .fpa-scn-val.neg { color:#8c3a3a; }
-        .fpa-scn-track { position:relative; width:36px; height:120px; }
-        .fpa-scn-zero { position:absolute; left:0; right:0; top:50%; height:1px; background:#c5d0d4; }
+        .fpa-scn-val { font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; color:#1f4d3a; margin-bottom:4px; min-height:16px; }
+        .fpa-scn-val.neg { color:#8b2e2e; }
+        .fpa-scn-track { position:relative; width:36px; height:120px; background:#fffcf7; }
+        .fpa-scn-zero { position:absolute; left:-8px; right:-8px; top:50%; height:2px; background:#1c2430; }
         .fpa-scn-fill { position:absolute; left:4px; right:4px; border-radius:3px; }
-        .fpa-scn-fill.up { bottom:50%; background:#1f4e5f; }
-        .fpa-scn-fill.down { top:50%; background:#8c3a3a; }
-        .fpa-scn-tm { margin-top:4px; font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; }
+        .fpa-scn-fill.up { bottom:50%; background:#1f4d3a; }
+        .fpa-scn-fill.down { top:50%; background:#8b2e2e; }
+        .fpa-scn-foot { min-height:48px; margin-top:4px; text-align:center; max-width:10em; }
+        .fpa-scn-name { font-size:11px; line-height:1.25; color:#1c2430; }
+        .fpa-scn-tm { margin-top:2px; font-size:11px; color:#5c6774; font-variant-numeric:tabular-nums; }
+        .fpa-scn-flat { margin:0.4rem 0 0.6rem; color:#1c2430; font-size:0.95rem; line-height:1.4; }
         .fpa-scn-time { display:flex; align-items:center; gap:0; }
         .fpa-scn-mark {
           display:inline-flex; align-items:center; justify-content:center;
@@ -26661,6 +26693,30 @@ server <- function(input, output, session) {
     fpa_impact_split_write(p$config, inc, ign)
   }, ignoreInit = TRUE)
 
+  #' Books past the last close, and the next fiscal close that is still open.
+  #' A line move cannot change a month that is already actual.
+  impact_books <- shiny::reactive({
+    p <- pack()
+    if (!isTRUE(p$ok)) return(NULL)
+    h <- tryCatch(fpa_horizon_months_read(p$config), error = function(e) 18L)
+    res <- tryCatch(
+      fpa_run(p$config_path, write = FALSE, stop_on_error = FALSE, horizon_months = h),
+      error = function(e) NULL
+    )
+    if (is.null(res) || is.null(res$cash) || !nrow(res$cash)) return(NULL)
+    pers <- as.character((res$pnl %||% res$cash)$periode %||% character(0))
+    info <- fpa_year_end_info(res$config %||% p$config, res$period_status, pers)
+    info <- fpa_objectif_open_close(info, res$period_status, pers)
+    list(res = res, info = info, horizon = h)
+  })
+
+  impact_flat <- function(got) {
+    base <- suppressWarnings(as.numeric(got$base %||% NA_real_))
+    lo <- suppressWarnings(as.numeric(got$reachable_lo %||% NA_real_))
+    hi <- suppressWarnings(as.numeric(got$reachable_hi %||% NA_real_))
+    is.finite(base) && is.finite(lo) && is.finite(hi) && abs(lo - base) <= 0.5 && abs(hi - base) <= 0.5
+  }
+
   output$obj_help_ui <- shiny::renderUI({
     mode <- as.character(input$obj_mode %||% "manual")
     shiny::tags$p(class = "fpa-obj-help", if (identical(mode, "auto")) fpa_screen("obj_help_auto") else fpa_screen("obj_help_manual"))
@@ -26673,7 +26729,12 @@ server <- function(input, output, session) {
     ye <- NULL
     books <- NULL
     info <- NULL
-    if (isTRUE(p$ok)) {
+    held <- impact_books()
+    if (!is.null(held)) {
+      info <- held$info
+      ye <- info$close
+      books <- list(cash = held$res$cash, pnl = held$res$pnl)
+    } else if (isTRUE(p$ok)) {
       info <- fpa_shiny_obj_info(p)
       ye <- info$close
       books <- list(cash = p$finance$cash, pnl = p$finance$pnl)
@@ -26713,11 +26774,10 @@ server <- function(input, output, session) {
     if (!isTRUE(p$ok)) return(NULL)
     metric <- as.character(input$obj_metric %||% "cash_ye")
     if (!metric %in% FPA_OBJ_METRICS) metric <- "cash_ye"
-    ye <- fpa_shiny_obj_info(p)$close
-    base_v <- fpa_objectif_read(
-      list(cash = p$finance$cash, pnl = p$finance$pnl),
-      metric, ye
-    )
+    held <- impact_books()
+    src <- if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else list(cash = p$finance$cash, pnl = p$finance$pnl)
+    ye <- if (!is.null(held)) held$info$close else fpa_shiny_obj_info(p)$close
+    base_v <- fpa_objectif_read(src, metric, ye)
     if (!is.finite(base_v)) return(NULL)
     target <- suppressWarnings(as.numeric(input$obj_target))
     if (!is.finite(target)) return(NULL)
@@ -26828,7 +26888,7 @@ server <- function(input, output, session) {
     }
     bits
   }
-  obj_commit <- function(p, lv, deltas, metric, target, ye, value, gap, note_key, reset_others, inert = list(), runs = NA_real_, skipped_labels = character(0)) {
+  obj_commit <- function(p, lv, deltas, metric, target, ye, value, gap, note_key, reset_others, inert = list(), runs = NA_real_, skipped_labels = character(0), horizon = NULL, base_fin = NULL, info = NULL) {
     now <- fpa_shiny_scn_read(lv, input)
     if (isTRUE(reset_others)) {
       now$assum <- lapply(now$assum, function(x) 0)
@@ -26861,15 +26921,16 @@ server <- function(input, output, session) {
     floor <- suppressWarnings(as.numeric(input$cash_floor %||% 0))
     if (!is.finite(floor)) floor <- 0
     scen <- tryCatch(
-      fpa_scenario_run(p$config_path, lv$base, now$assum, now$lines, lv$keys),
+      fpa_scenario_run(p$config_path, lv$base, now$assum, now$lines, lv$keys, horizon_months = horizon),
       error = function(e) e
     )
     if (inherits(scen, "error") || is.null(scen)) {
       obj_note(list(ok = FALSE, text = fpa_screen("obj_fail")))
       return(invisible(FALSE))
     }
-    info <- fpa_shiny_obj_info(p)
-    base_kpi <- fpa_scenario_cash_kpi(list(cash = p$finance$cash, pnl = p$finance$pnl), floor, info$close)
+    if (is.null(info)) info <- fpa_shiny_obj_info(p)
+    base_src <- if (!is.null(base_fin)) base_fin else list(cash = p$finance$cash, pnl = p$finance$pnl)
+    base_kpi <- fpa_scenario_cash_kpi(base_src, floor, info$close)
     scen_kpi <- fpa_scenario_cash_kpi(scen, floor, info$close)
     moves <- fpa_shiny_scn_moves(now$assum, now$lines, lv$keys)
     under_months <- character(0)
@@ -26882,7 +26943,7 @@ server <- function(input, output, session) {
       list(
         at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
         moves = if (length(moves)) paste(moves, collapse = " · ") else fpa_screen("scn_none_moved"),
-        span = fpa_shiny_scn_span(fpa_shiny_forecast_periods(p$finance$period_status))
+        span = fpa_shiny_scn_span(fpa_shiny_forecast_periods(scen$period_status))
       ),
       fpa_shiny_scn_kpi_fields(scen_kpi, base_kpi, info),
       list(
@@ -26938,9 +26999,12 @@ server <- function(input, output, session) {
     if (!metric %in% FPA_OBJ_METRICS) metric <- "cash_ye"
     mode <- as.character(input$obj_mode %||% "manual")
     if (!mode %in% c("manual", "auto")) mode <- "manual"
-    info <- fpa_shiny_obj_info(p)
+    held <- impact_books()
+    info <- if (!is.null(held)) held$info else fpa_shiny_obj_info(p)
     ye <- info$close
     ye_shown <- info$measured
+    horizon <- if (!is.null(held)) held$horizon else NULL
+    base_fin <- if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else NULL
     metric_lab <- fpa_shiny_obj_metric_lab(metric, info)
     eur <- function(x) if (!is.finite(x)) "—" else fpa_shiny_eur(x)
     tol <- max(50, abs(target) * 0.002)
@@ -26958,7 +27022,8 @@ server <- function(input, output, session) {
           target = target, metric = metric, ye_month = ye,
           other_assum = lapply(now$assum, function(x) 0),
           other_lines = lapply(now$lines, function(x) 0),
-          tol = tol, rank = split$included, ignored = split$ignored, cap = 20L
+          tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
+          horizon_months = horizon
         ),
         error = function(e) e
       )
@@ -26979,7 +27044,9 @@ server <- function(input, output, session) {
         obj_note(list(
           ok = FALSE,
           text = fpa_impact_footer(
-            if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
+            if (impact_flat(got)) {
+              fpa_screen("impact_noop")
+            } else if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
               fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
             } else {
               fpa_screen("obj_mix_none")
@@ -27016,7 +27083,8 @@ server <- function(input, output, session) {
         target = target, metric = metric, ye_month = ye,
         other_assum = lapply(now$assum, function(x) 0),
         other_lines = lapply(now$lines, function(x) 0),
-        tol = tol, rank = split$included, ignored = split$ignored, cap = 20L
+        tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
+        horizon_months = horizon
       ),
       error = function(e) e
     )
@@ -27037,9 +27105,13 @@ server <- function(input, output, session) {
     }
     if (identical(got$reason, "infeasible") || identical(got$reason, "no_lever")) {
       key <- if (length(levers) > 1L) "obj_infeasible_multi" else "obj_infeasible"
-      text <- if (identical(got$reason, "no_lever")) fpa_screen("obj_no_lever") else fpa_screen(
-        key, metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target)
-      )
+      text <- if (identical(got$reason, "no_lever")) {
+        fpa_screen("obj_no_lever")
+      } else if (impact_flat(got)) {
+        fpa_screen("impact_noop")
+      } else {
+        fpa_screen(key, metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
+      }
       hints <- obj_lever_hints(lv, levers, got$inert %||% list(), metric)
       if (length(hints)) text <- paste(c(text, hints), collapse = " ")
       text <- fpa_impact_footer(text, got$runs, impact_skip_labs(lv, got$skipped))
@@ -27058,7 +27130,8 @@ server <- function(input, output, session) {
     obj_commit(
       p, lv, got$deltas, metric, target, ye, got$value, got$gap, note_key,
       reset_others = TRUE, inert = got$inert %||% list(),
-      runs = got$runs, skipped_labels = impact_skip_labs(lv, got$skipped)
+      runs = got$runs, skipped_labels = impact_skip_labs(lv, got$skipped),
+      horizon = horizon, base_fin = base_fin, info = info
     )
   }, ignoreInit = TRUE)
 
@@ -27072,9 +27145,16 @@ server <- function(input, output, session) {
     target <- suppressWarnings(as.numeric(input$obj_target))
     metric <- as.character(input$obj_metric %||% "cash_ye")
     if (!metric %in% FPA_OBJ_METRICS) metric <- "cash_ye"
-    ye <- m$ye_month %||% fpa_shiny_obj_info(p)$close
+    held <- impact_books()
+    info <- if (!is.null(held)) held$info else fpa_shiny_obj_info(p)
+    ye <- m$ye_month %||% info$close
     # Mixes are solved from a zero board, so applying one clears the other dials.
-    obj_commit(p, lv, m$deltas, metric, target, ye, m$value, m$gap, "obj_applied", reset_others = TRUE)
+    obj_commit(
+      p, lv, m$deltas, metric, target, ye, m$value, m$gap, "obj_applied", reset_others = TRUE,
+      horizon = if (!is.null(held)) held$horizon else NULL,
+      base_fin = if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else NULL,
+      info = info
+    )
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$cash_floor, {
