@@ -6779,32 +6779,32 @@ fpa_var_bridge_fig <- function(bf) {
   n <- nrow(bf)
   base <- pmin(bf$start, bf$end)
   h <- abs(bf$end - bf$start)
-  col <- ifelse(bf$kind == "total", "#0f2f3a", ifelse(bf$signed >= 0, "#1f4e5f", "#8c3a3a"))
+  col <- fpa_plotly_bar_colors(bf$kind, bf$signed)
   txt <- ifelse(bf$kind == "total", fpa_var_eur(bf$raw), fpa_var_eur_s(bf$signed))
   hover <- paste0(bf$label, " : ", txt, " EUR", ifelse(nzchar(bf$tip), paste0("<br>", bf$tip), ""))
   shapes <- lapply(seq_len(n - 1L), function(i) list(
     type = "line", xref = "x", yref = "y",
     x0 = i - 1 + 0.36, x1 = i - 0.36, y0 = bf$end[[i]], y1 = bf$end[[i]],
-    line = list(color = "#5c6b73", width = 1)
+    line = list(color = fpa_plotly_colors()$muted, width = 1)
   ))
   p <- plotly::plot_ly(
     x = bf$label, y = h, base = base, type = "bar",
     marker = list(color = col), text = txt, textposition = "outside", cliponaxis = FALSE,
-    textfont = list(size = 11, color = ifelse(bf$kind == "step" & bf$signed < 0, "#8c3a3a", "#0f2f3a")),
+    textfont = list(size = 11, color = fpa_plotly_colors()$ink),
     hovertext = hover, hoverinfo = "text", showlegend = FALSE
   )
   rng <- range(c(0, bf$start, bf$end), na.rm = TRUE)
   pad <- 0.12 * max(diff(rng), 1)
   yr <- c(if (rng[[1]] < 0) rng[[1]] - pad else 0, if (rng[[2]] > 0) rng[[2]] + pad else 0)
-  plotly::layout(
+  fpa_plotly_layout(
     p,
     bargap = 0.28,
     margin = list(l = 64, r = 16, t = 20, b = 70),
     xaxis = list(title = "", type = "category", categoryorder = "array", categoryarray = bf$label, tickfont = fpa_var_axis_font, tickangle = if (n > 5L) -25 else 0),
-    yaxis = list(title = "EUR", tickfont = fpa_var_axis_font, gridcolor = "#e6edef", zerolinecolor = "#5c6b73", tickformat = ",.0f", range = yr),
+    yaxis = list(title = "EUR", tickfont = fpa_var_axis_font, tickformat = ",.0f", range = yr),
     separators = ", ",
     shapes = shapes,
-    hoverlabel = list(bgcolor = "#0f2f3a", font = list(color = "#ffffff")),
+    hoverlabel = list(bgcolor = fpa_plotly_colors()$ink, font = list(color = "#ffffff")),
     plot_bgcolor = "#ffffff", paper_bgcolor = "#ffffff"
   )
 }
@@ -7812,18 +7812,15 @@ fpa_shiny_pnl_waterfall_plot <- function(row, compact = FALSE) {
   if (is.null(built) || !FPA_HAS_PLOTLY) return(NULL)
   br <- built$bars
   br$label <- vapply(br$id, fpa_shiny_line_name, character(1))
-  # FSI palette: navy totals, red costs, green gains
-  cols <- ifelse(
-    br$kind == "total", "#1B3A5C",
-    ifelse(br$value >= 0, "#27AE60", "#E74C3C")
-  )
+  pal <- fpa_plotly_colors()
+  cols <- fpa_plotly_bar_colors(br$kind, br$value)
   links <- if (!is.null(built$connectors)) {
     lapply(seq_len(nrow(built$connectors)), function(i) {
       list(
         type = "line", xref = "x", yref = "y",
         x0 = built$connectors$x0[[i]], x1 = built$connectors$x1[[i]],
         y0 = built$connectors$y[[i]], y1 = built$connectors$y[[i]],
-        line = list(color = "#5c6b73", width = 1.2, dash = "dot")
+        line = list(color = pal$muted, width = 1.2, dash = "dot")
       )
     })
   } else {
@@ -7851,7 +7848,7 @@ fpa_shiny_pnl_waterfall_plot <- function(row, compact = FALSE) {
     text = labels,
     textposition = text_pos,
     cliponaxis = FALSE,
-    textfont = list(size = if (isTRUE(compact)) 9 else 11, color = "#1a2b32"),
+    textfont = list(size = if (isTRUE(compact)) 9 else 11, color = pal$ink),
     hovertext = hover,
     hoverinfo = "text",
     showlegend = FALSE
@@ -7873,7 +7870,7 @@ fpa_shiny_pnl_waterfall_plot <- function(row, compact = FALSE) {
     showlegend = FALSE,
     cliponaxis = FALSE
   )
-  p <- plotly::layout(
+  p <- fpa_plotly_layout(
     p,
     autosize = TRUE,
     separators = ",\u202f",
@@ -10984,7 +10981,7 @@ ui <- bslib::page_navbar(
   id = "main_nav",
   window_title = "FP&A",
   theme = bslib::bs_theme(version = 5, bootswatch = "flatly", primary = "#1f4e5f"),
-  footer = shiny::tags$link(rel = "stylesheet", type = "text/css", href = "fpa-static/fpa-theme.css?v=2"),
+  footer = shiny::tags$link(rel = "stylesheet", type = "text/css", href = "fpa-static/fpa-theme.css?v=3"),
   header = shiny::tagList(
     shiny::tags$script(HTML("
       var fpaModalWasOpen = false;
@@ -21980,7 +21977,8 @@ server <- function(input, output, session) {
       tiers <- fpa_shiny_bridge_tiers(built)
       amounts <- vapply(br$value, fpa_shiny_eur, character(1))
       signs <- ifelse(br$value >= 0, "+", "")
-      cols <- ifelse(br$kind == "total", "#0f2f3a", ifelse(br$value >= 0, "#1f4e5f", "#8c3a3a"))
+      pal <- fpa_plotly_colors()
+      cols <- fpa_plotly_bar_colors(br$kind, br$value)
 
       bands <- list()
       if (tiers$bands && !is.null(built$months) && nrow(built$months) > 1) {
@@ -21999,7 +21997,7 @@ server <- function(input, output, session) {
             type = "line", xref = "x", yref = "y",
             x0 = built$connectors$x0[i], x1 = built$connectors$x1[i],
             y0 = built$connectors$y[i], y1 = built$connectors$y[i],
-            line = list(color = "#7d9299", width = 1.1)
+            line = list(color = pal$muted, width = 1.1)
           )
         })
       } else {
@@ -22092,7 +22090,7 @@ server <- function(input, output, session) {
         textangle = if (tiers$upright) 0 else -90,
         cliponaxis = FALSE,
         constraintext = "none",
-        textfont = list(size = 11, color = "#1a2b32"),
+        textfont = list(size = 11, color = pal$ink),
         hovertext = paste0(
           "<b>", br$month, "</b> · ", br$label, "<br>",
           ifelse(br$kind == "total", "Solde ", ""), signs, amounts, " EUR",
@@ -22138,7 +22136,7 @@ server <- function(input, output, session) {
           }
         }
       }
-      p <- plotly::layout(
+      p <- fpa_plotly_layout(
         p,
         autosize = TRUE,
         separators = ",\u202f",
@@ -22233,7 +22231,7 @@ server <- function(input, output, session) {
       plot(NA, xlim = c(min(br$x) - 0.7, max(br$x) + 0.7), ylim = span,
            xlab = "", ylab = "EUR", xaxt = "n",
            main = if (length(built$periods) == 1) paste("Pont de tresorerie", built$periods[[1]]) else "Pont de tresorerie")
-      cols <- ifelse(br$kind == "total", "#0f2f3a", ifelse(br$value >= 0, "#1f4e5f", "#8c3a3a"))
+      cols <- fpa_plotly_bar_colors(br$kind, br$value)
       half <- built$width / 2
       rect(br$x - half, br$base, br$x + half, br$end, col = cols, border = NA)
       if (!is.null(built$connectors)) {
@@ -25728,7 +25726,7 @@ server <- function(input, output, session) {
       if (is.null(sl)) return(invisible(NULL))
       bf <- fpa_var_bridge_frame(sl)
       if (is.null(bf)) return(invisible(NULL))
-      cols <- ifelse(bf$kind == "total", "#0f2f3a", ifelse(bf$signed >= 0, "#1f4e5f", "#8c3a3a"))
+      cols <- fpa_plotly_bar_colors(bf$kind, bf$signed)
       lo <- pmin(bf$start, bf$end)
       hi <- pmax(bf$start, bf$end)
       n <- nrow(bf)
@@ -27163,7 +27161,7 @@ server <- function(input, output, session) {
     output$plot_close_bridge <- shiny::renderPlot({
       bf <- fpa_close_bridge_frame(close_cmp())
       if (is.null(bf)) return(invisible(NULL))
-      cols <- ifelse(bf$kind == "total", "#0f2f3a", ifelse(bf$signed >= 0, "#1f4e5f", "#8c3a3a"))
+      cols <- fpa_plotly_bar_colors(bf$kind, bf$signed)
       lo <- pmin(bf$start, bf$end)
       hi <- pmax(bf$start, bf$end)
       n <- nrow(bf)

@@ -645,3 +645,67 @@ fpa_period_status_norm <- function(x) {
   out[key %in% c("forecast", "prevision", "prevu", "open", "ouvert")] <- "forecast"
   out
 }
+
+#' Shared chart colours and layout. Inflows are green, outflows are rust, labels stay ink.
+fpa_plotly_colors <- function() {
+  list(
+    inflow = "#1f4d3a",
+    outflow = "#c45c26",
+    total = "#1c2430",
+    ink = "#1c2430",
+    muted = "#5c6774",
+    grid = "#e6e1d6",
+    zero = "#d9d2c5",
+    paper = "#fffcf7",
+    font = "Source Sans 3, Segoe UI, sans-serif"
+  )
+}
+
+fpa_plotly_font <- function(size = 12, color = NULL) {
+  cols <- fpa_plotly_colors()
+  list(family = cols$font, size = size, color = color %||% cols$ink)
+}
+
+fpa_plotly_axis <- function(axis = list()) {
+  cols <- fpa_plotly_colors()
+  base <- list(
+    gridcolor = cols$grid,
+    zerolinecolor = cols$zero,
+    tickfont = fpa_plotly_font(11),
+    titlefont = fpa_plotly_font(12, cols$muted)
+  )
+  if (!length(axis)) return(base)
+  if (!is.null(axis$tickfont) && is.list(axis$tickfont)) {
+    base$tickfont <- modifyList(base$tickfont, axis$tickfont)
+    axis$tickfont <- NULL
+  }
+  if (!is.null(axis$titlefont) && is.list(axis$titlefont)) {
+    base$titlefont <- modifyList(base$titlefont, axis$titlefont)
+    axis$titlefont <- NULL
+  }
+  out <- modifyList(base, axis)
+  out$gridcolor <- cols$grid
+  if (is.null(axis$zerolinecolor)) out$zerolinecolor <- cols$zero
+  out
+}
+
+fpa_plotly_layout <- function(p, ...) {
+  cols <- fpa_plotly_colors()
+  extra <- list(...)
+  extra$paper_bgcolor <- NULL
+  extra$plot_bgcolor <- NULL
+  if (!is.null(extra$xaxis)) extra$xaxis <- fpa_plotly_axis(extra$xaxis)
+  if (!is.null(extra$yaxis)) extra$yaxis <- fpa_plotly_axis(extra$yaxis)
+  if (!is.null(extra$font) && is.list(extra$font)) {
+    extra$font <- modifyList(fpa_plotly_font(12), extra$font)
+  } else {
+    extra$font <- fpa_plotly_font(12)
+  }
+  do.call(plotly::layout, c(list(p, paper_bgcolor = cols$paper, plot_bgcolor = cols$paper), extra))
+}
+
+#' Bar colours for a waterfall: ink totals, green inflows, rust outflows.
+fpa_plotly_bar_colors <- function(kind, value) {
+  pal <- fpa_plotly_colors()
+  ifelse(kind == "total", pal$total, ifelse(value >= 0, pal$inflow, pal$outflow))
+}

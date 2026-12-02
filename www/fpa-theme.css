@@ -316,3 +316,9 @@ table.dataTable tbody tr:nth-child(even) td {
 .neg {
   color: #8c3a3a !important;
 }
+
+.js-plotly-plot .plotly,
+.js-plotly-plot .plotly .main-svg,
+.js-plotly-plot .plotly text {
+  font-family: "Source Sans 3", "Segoe UI", sans-serif !important;
+}
