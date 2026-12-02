@@ -10948,7 +10948,27 @@ runway_field <- function(id, label_key, step) {
   )
 }
 
-fpa_www <- file.path(getwd(), "www")
+fpa_app_dir <- function() {
+  args <- commandArgs(trailingOnly = FALSE)
+  file_arg <- grep("^--file=", args, value = TRUE)
+  if (length(file_arg)) {
+    candidate <- sub("^--file=", "", file_arg[[1L]])
+    if (grepl("app\\.R$", candidate, ignore.case = TRUE) && file.exists(candidate)) {
+      return(dirname(normalizePath(candidate, winslash = "/", mustWork = TRUE)))
+    }
+  }
+  frames <- sys.frames()
+  if (length(frames)) {
+    for (i in rev(seq_along(frames))) {
+      ofile <- frames[[i]]$ofile
+      if (is.character(ofile) && length(ofile) == 1L && nzchar(ofile) && grepl("app\\.R$", ofile)) {
+        return(dirname(normalizePath(ofile, winslash = "/", mustWork = TRUE)))
+      }
+    }
+  }
+  getwd()
+}
+fpa_www <- file.path(fpa_app_dir(), "www")
 if (dir.exists(fpa_www)) shiny::addResourcePath("fpa-static", fpa_www)
 
 ui <- bslib::page_navbar(
@@ -10964,7 +10984,7 @@ ui <- bslib::page_navbar(
   id = "main_nav",
   window_title = "FP&A",
   theme = bslib::bs_theme(version = 5, bootswatch = "flatly", primary = "#1f4e5f"),
-  footer = shiny::tags$link(rel = "stylesheet", type = "text/css", href = "fpa-static/fpa-theme.css?v=1"),
+  footer = shiny::tags$link(rel = "stylesheet", type = "text/css", href = "fpa-static/fpa-theme.css?v=2"),
   header = shiny::tagList(
     shiny::tags$script(HTML("
       var fpaModalWasOpen = false;
