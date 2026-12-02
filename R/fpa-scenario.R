@@ -176,11 +176,13 @@ fpa_scenario_moves <- function(base_values, deltas, line_deltas, keys = NULL) {
 fpa_scenario_run <- function(config_path, base_values, deltas = list(), line_deltas = list(), keys = NULL) {
   ov <- fpa_scenario_overrides(base_values, deltas, keys)
   ls <- fpa_scenario_line_scale(line_deltas)
-  fpa_run(
+  res <- fpa_run(
     config_path, write = FALSE, stop_on_error = FALSE,
     assumption_override = if (length(ov)) ov else NULL,
     line_scale = if (length(ls)) ls else NULL
   )
+  if (inherits(res, "fpa_budget_stop")) return(NULL)
+  res
 }
 
 #' Cash read of one run: opening, closing, lowest month, months under a floor.

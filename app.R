@@ -14802,8 +14802,11 @@ ui <- bslib::page_navbar(
       .fpa-health .fpa-fold > summary { grid-template-columns:12px minmax(0, 1fr) minmax(168px, 34%); align-items:center; }
       .fpa-health .fpa-fold[open] > summary { grid-template-columns:12px minmax(0, 1fr); }
       .fpa-fold-gauge { grid-column:3; grid-row:1 / span 2; align-self:center; display:block; margin:0; max-width:none; width:100%; }
-      .fpa-health .fpa-fold[open] > summary .fpa-fold-gauge { display:none; }
-    ")),
+        .fpa-health .fpa-fold[open] > summary .fpa-fold-gauge { display:none; }
+        .fpa-impact-rank ul { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
+        .fpa-impact-rank li { display:flex; gap:6px; align-items:center; background:#fffcf7; border:1px solid #d9d2c5; border-radius:8px; padding:6px 8px; cursor:grab; }
+        .fpa-impact-rank button { background:#fffcf7; color:#1f4d3a; border:1px solid #1f4d3a; border-radius:8px; font:inherit; font-size:12px; padding:2px 8px; cursor:pointer; }
+      ")),
     fpa_scn_host("health", shiny::uiOutput("health_page"))
   ),
   bslib::nav_panel(
@@ -25814,6 +25817,18 @@ server <- function(input, output, session) {
       identical(fpa_scenario_lever_spec(i, fpa_scenario_find(lv$keys, i))$kind, "days")
     }, logical(1))]
     other_ids <- setdiff(lv$ids, day_ids)
+    impact_tokens <- c(paste0("assum:", lv$ids), paste0("line:", lv$lines))
+    saved_rank <- tryCatch(fpa_impact_rank_read(pack()$config), error = function(e) character(0))
+    impact_tokens <- fpa_impact_order_ids(impact_tokens, saved_rank)
+    impact_labels <- vapply(impact_tokens, function(token) {
+      parts <- strsplit(token, ":", fixed = TRUE)[[1]]
+      if (length(parts) < 2L) return(token)
+      if (identical(parts[[1]], "assum")) {
+        fpa_scenario_label(parts[[2]], fpa_scenario_find(lv$keys, parts[[2]]))
+      } else {
+        fpa_shiny_line_name(parts[[2]])
+      }
+    }, character(1))
     slider <- function(id, label, spec) {
       shiny::sliderInput(
         paste0("lev_", id), label,
@@ -26128,6 +26143,59 @@ server <- function(input, output, session) {
             )
           )
         ),
+        shiny::div(
+          class = "fpa-impact-rank",
+          shiny::tags$p(class = "fpa-obj-lever-title", fpa_screen("impact_rank_title")),
+          shiny::tags$p(class = "hint", fpa_screen("impact_rank_help")),
+          shiny::tags$ul(
+            id = "impact-rank",
+            lapply(seq_along(impact_tokens), function(i) {
+              shiny::tags$li(
+                draggable = "true",
+                `data-id` = impact_tokens[[i]],
+                shiny::tags$span(impact_labels[[i]]),
+                shiny::tags$button(type = "button", `data-move` = "up", fpa_screen("impact_rank_up")),
+                shiny::tags$button(type = "button", `data-move` = "down", fpa_screen("impact_rank_down"))
+              )
+            })
+          ),
+          shiny::tags$script(shiny::HTML(
+            "(function () {
+              var root = document.getElementById('impact-rank');
+              if (!root || root.getAttribute('data-bound') === '1') return;
+              root.setAttribute('data-bound', '1');
+              var drag = null;
+              function order() {
+                var ids = [];
+                var items = root.querySelectorAll('li');
+                for (var i = 0; i < items.length; i++) ids.push(items[i].getAttribute('data-id'));
+                if (window.Shiny) Shiny.setInputValue('impact_rank', ids, {priority: 'event'});
+              }
+              root.addEventListener('click', function (ev) {
+                var btn = ev.target.closest ? ev.target.closest('button') : null;
+                if (!btn) return;
+                var li = btn.closest('li');
+                if (!li) return;
+                if (btn.getAttribute('data-move') === 'up' && li.previousElementSibling) root.insertBefore(li, li.previousElementSibling);
+                if (btn.getAttribute('data-move') === 'down' && li.nextElementSibling) root.insertBefore(li.nextElementSibling, li);
+                order();
+              });
+              root.addEventListener('dragstart', function (ev) {
+                drag = ev.target.closest ? ev.target.closest('li') : null;
+                if (drag && ev.dataTransfer) ev.dataTransfer.setData('text/plain', drag.getAttribute('data-id'));
+              });
+              root.addEventListener('dragover', function (ev) {
+                ev.preventDefault();
+                var li = ev.target.closest ? ev.target.closest('li') : null;
+                if (!drag || !li || drag === li) return;
+                var rect = li.getBoundingClientRect();
+                if (ev.clientY < rect.top + rect.height / 2) root.insertBefore(drag, li);
+                else root.insertBefore(drag, li.nextElementSibling);
+              });
+              root.addEventListener('drop', function (ev) { ev.preventDefault(); order(); });
+            })();"
+          ))
+        ),
           shiny::tags$details(
             class = "fpa-scn-sens fpa-obj", open = "open",
             shiny::tags$summary(fpa_screen("obj_sum")),
@@ -26216,6 +26284,34 @@ server <- function(input, output, session) {
     for (nm in lv$lines %||% character(0)) vals <- c(vals, paste0("line:", nm))
     vals
   }
+
+  impact_rank_now <- function(p) {
+    rank <- as.character(shiny::isolate(input$impact_rank %||% character(0)))
+    if (!length(rank)) rank <- tryCatch(fpa_impact_rank_read(p$config), error = function(e) character(0))
+    rank
+  }
+
+  impact_skip_labs <- function(lv, tokens) {
+    tokens <- as.character(tokens %||% character(0))
+    tokens <- tokens[nzchar(tokens)]
+    if (!length(tokens)) return(character(0))
+    vapply(tokens, function(token) {
+      if (!grepl(":", token, fixed = TRUE)) token <- paste0("assum:", token)
+      parts <- strsplit(token, ":", fixed = TRUE)[[1]]
+      if (length(parts) < 2L) return(token)
+      if (identical(parts[[1]], "line")) {
+        fpa_shiny_line_name(parts[[2]])
+      } else {
+        fpa_scenario_label(parts[[2]], fpa_scenario_find(lv$keys, parts[[2]]))
+      }
+    }, character(1), USE.NAMES = FALSE)
+  }
+
+  shiny::observeEvent(input$impact_rank, {
+    p <- pack()
+    if (!isTRUE(p$ok)) return()
+    fpa_impact_rank_write(p$config, as.character(input$impact_rank))
+  }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$obj_levers_all, {
     vals <- obj_lever_ids()
@@ -26394,7 +26490,7 @@ server <- function(input, output, session) {
     }
     bits
   }
-  obj_commit <- function(p, lv, deltas, metric, target, ye, value, gap, note_key, reset_others, inert = list()) {
+  obj_commit <- function(p, lv, deltas, metric, target, ye, value, gap, note_key, reset_others, inert = list(), runs = NA_real_, skipped_labels = character(0)) {
     now <- fpa_shiny_scn_read(lv, input)
     if (isTRUE(reset_others)) {
       now$assum <- lapply(now$assum, function(x) 0)
@@ -26477,6 +26573,7 @@ server <- function(input, output, session) {
     text <- fpa_screen(note_key, metric_lab, ye, move_lab, eur(value), gap_s, eur(target))
     inert_labs <- obj_lever_labs(lv, inert %||% list())
     if (length(inert_labs)) text <- paste(text, fpa_screen("obj_inert", paste(inert_labs, collapse = ", ")))
+    if (is.finite(runs)) text <- fpa_impact_footer(text, runs, skipped_labels)
     obj_note(list(
       ok = isTRUE(hit),
       text = text,
@@ -26518,12 +26615,12 @@ server <- function(input, output, session) {
       pool_tokens <- c(paste0("assum:", lv$ids), paste0("line:", lv$lines))
       pool <- fpa_objectif_parse_levers(pool_tokens, lv)
       got <- tryCatch(
-        fpa_objectif_auto(
+        fpa_impact_search(
           p$config_path, lv$base, lv$keys, pool,
           target = target, metric = metric, ye_month = ye,
           other_assum = lapply(now$assum, function(x) 0),
           other_lines = lapply(now$lines, function(x) 0),
-          tol = tol, n_mixes = 5L, max_evals_each = 8L
+          tol = tol, rank = impact_rank_now(p), cap = 20L
         ),
         error = function(e) e
       )
@@ -26535,7 +26632,7 @@ server <- function(input, output, session) {
       }
       if (identical(got$reason, "already")) {
         obj_mixes(list())
-        obj_note(list(ok = TRUE, text = fpa_screen("obj_already", eur(got$base), ye_shown)))
+        obj_note(list(ok = TRUE, text = fpa_impact_footer(fpa_screen("obj_already", eur(got$base), ye_shown), got$runs, impact_skip_labs(lv, got$skipped))))
         return()
       }
       mixes <- got$mixes %||% list()
@@ -26543,11 +26640,14 @@ server <- function(input, output, session) {
       if (!length(mixes)) {
         obj_note(list(
           ok = FALSE,
-          text = if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
-            fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
-          } else {
-            fpa_screen("obj_mix_none")
-          }
+          text = fpa_impact_footer(
+            if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
+              fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
+            } else {
+              fpa_screen("obj_mix_none")
+            },
+            got$runs, impact_skip_labs(lv, got$skipped)
+          )
         ))
         return()
       }
@@ -26556,7 +26656,10 @@ server <- function(input, output, session) {
       gap_s <- if (!is.finite(gap)) "—" else paste0(if (gap > 0) "+" else "", eur(gap))
       obj_note(list(
         ok = identical(got$reason, "hit") || (is.finite(gap) && abs(gap) <= tol),
-        text = fpa_screen("obj_mixes_ready", as.character(length(mixes)), metric_lab, ye_shown, eur(best$value), gap_s)
+        text = fpa_impact_footer(
+          fpa_screen("obj_mixes_ready", as.character(length(mixes)), metric_lab, ye_shown, eur(best$value), gap_s),
+          got$runs, impact_skip_labs(lv, got$skipped)
+        )
       ))
       return()
     }
@@ -26570,13 +26673,12 @@ server <- function(input, output, session) {
     # Each click is one mix, comparable with the others. Start from the
     # projection on screen, not from dials a previous mix left behind.
     got <- tryCatch(
-      fpa_objectif_solve(
+      fpa_impact_search(
         p$config_path, lv$base, lv$keys, levers,
         target = target, metric = metric, ye_month = ye,
-        status = p$finance$period_status,
         other_assum = lapply(now$assum, function(x) 0),
         other_lines = lapply(now$lines, function(x) 0),
-        tol = tol, max_evals = 48L
+        tol = tol, rank = impact_rank_now(p), cap = 20L
       ),
       error = function(e) e
     )
@@ -26587,7 +26689,7 @@ server <- function(input, output, session) {
       return()
     }
     if (identical(got$reason, "already")) {
-      obj_note(list(ok = TRUE, text = fpa_screen("obj_already", eur(got$base), ye_shown)))
+      obj_note(list(ok = TRUE, text = fpa_impact_footer(fpa_screen("obj_already", eur(got$base), ye_shown), got$runs, impact_skip_labs(lv, got$skipped))))
       return()
     }
     if (identical(got$reason, "range_fail") && is.finite(got$base %||% NA_real_)) {
@@ -26602,6 +26704,7 @@ server <- function(input, output, session) {
       )
       hints <- obj_lever_hints(lv, levers, got$inert %||% list(), metric)
       if (length(hints)) text <- paste(c(text, hints), collapse = " ")
+      text <- fpa_impact_footer(text, got$runs, impact_skip_labs(lv, got$skipped))
       obj_note(list(ok = FALSE, text = text))
       return()
     }
@@ -26616,7 +26719,8 @@ server <- function(input, output, session) {
     }
     obj_commit(
       p, lv, got$deltas, metric, target, ye, got$value, got$gap, note_key,
-      reset_others = TRUE, inert = got$inert %||% list()
+      reset_others = TRUE, inert = got$inert %||% list(),
+      runs = got$runs, skipped_labels = impact_skip_labs(lv, got$skipped)
     )
   }, ignoreInit = TRUE)
 
@@ -26988,7 +27092,9 @@ server <- function(input, output, session) {
     p <- pack()
     if (!isTRUE(p$ok)) return()
     sens <- tryCatch(
-      fpa_sensitivity_run(p$config_path, write = TRUE),
+      fpa_impact_sensitivity(
+        p$config_path, rank = impact_rank_now(p), cap = 20L, write = TRUE
+      ),
       error = function(e) e
     )
     if (inherits(sens, "error")) {
@@ -26998,10 +27104,14 @@ server <- function(input, output, session) {
     cur <- pack()
     cur$finance$sensitivity <- sens$rows
     pack(cur)
-    scenario_note(paste0(
-      fpa_screen("loc_sens_written"),
-      "Residu d'interaction ", fpa_shiny_eur(sens$interaction_residual),
-      fpa_screen("loc_eur_together")
+    scenario_note(fpa_impact_footer(
+      paste0(
+        fpa_screen("loc_sens_written"),
+        "Residu d'interaction ", fpa_shiny_eur(sens$interaction_residual),
+        fpa_screen("loc_eur_together")
+      ),
+      sens$runs,
+      impact_skip_labs(scenario_levers(), sens$skipped)
     ))
   })
 

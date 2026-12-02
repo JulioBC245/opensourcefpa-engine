@@ -8,7 +8,7 @@
 #' @param write If TRUE, write work/*.csv
 #' @param stop_on_error If TRUE, stop when validation has errors
 #' @return Named list with pnl, bs, cash, findings, etc.
-fpa_run <- function(config_path, write = TRUE, stop_on_error = TRUE,
+fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
                     horizon_months = NULL, assumption_override = NULL,
                     line_scale = NULL) {
   config <- fpa_load_config(config_path)
@@ -378,4 +378,64 @@ fpa_write_outputs <- function(result, paths = result$paths) {
     utils::write.csv(result$findings, file.path(paths$reports, "findings.csv"), row.names = FALSE)
   }
   invisible(TRUE)
+}
+
+#' Stable cache key for one engine call inside an Impact search.
+fpa_run_budget_key <- function(config_path, assumption_override, line_scale, horizon_months) {
+  flat <- function(x) {
+    if (is.null(x) || !length(x)) return("")
+    vals <- vapply(x, function(v) paste(as.character(v), collapse = ","), character(1))
+    paste(names(x), vals, sep = "=", collapse = ";")
+  }
+  paste(
+    as.character(config_path[[1]]),
+    as.character(horizon_months %||% ""),
+    flat(assumption_override),
+    flat(line_scale),
+    sep = "|"
+  )
+}
+
+#' Start a search budget. Cache hits do not count. The cap counts real engine calls.
+fpa_run_budget_begin <- function(cap = 20L) {
+  e <- new.env(parent = emptyenv())
+  e$cap <- as.integer(cap)
+  e$n <- 0L
+  e$cache <- new.env(parent = emptyenv())
+  options(fpa.run_budget = e)
+  invisible(e)
+}
+
+fpa_run_budget_n <- function() {
+  e <- getOption("fpa.run_budget")
+  if (!is.environment(e)) return(0L)
+  as.integer(e$n)
+}
+
+fpa_run_budget_end <- function() {
+  n <- fpa_run_budget_n()
+  options(fpa.run_budget = NULL)
+  n
+}
+
+#' fpa_run with the Impact cap. Outside a search this is the normal engine.
+fpa_run <- function(config_path, write = TRUE, stop_on_error = TRUE,
+                    horizon_months = NULL, assumption_override = NULL,
+                    line_scale = NULL) {
+  budget <- getOption("fpa.run_budget")
+  key <- NULL
+  if (is.environment(budget)) {
+    key <- fpa_run_budget_key(config_path, assumption_override, line_scale, horizon_months)
+    if (exists(key, envir = budget$cache, inherits = FALSE)) return(budget$cache[[key]])
+    if (budget$n >= budget$cap) return(structure(list(reason = "cap"), class = "fpa_budget_stop"))
+    budget$n <- budget$n + 1L
+  }
+  res <- fpa_run_compute(
+    config_path, write = write, stop_on_error = stop_on_error,
+    horizon_months = horizon_months,
+    assumption_override = assumption_override,
+    line_scale = line_scale
+  )
+  if (is.environment(budget) && !is.null(key)) budget$cache[[key]] <- res
+  res
 }
