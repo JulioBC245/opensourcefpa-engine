@@ -3881,8 +3881,8 @@ fpa_copy <- list(
     en = "Pick a year-end figure and one lever. The solve finds the move required within the dial range. Closed months stay locked. This is a mathematical condition, not a market forecast."
   ),
   obj_help_manual = c(
-    fr = "Mode manuel : cochez un ou plusieurs leviers. Le calcul trouve le mouvement requis dans la plage des curseurs. Les mois clos ne bougent pas. C'est une condition mathématique, pas une prévision de marché.",
-    en = "Manual mode: tick one or more levers. The solve finds the move required within the dial ranges. Closed months stay locked. This is a mathematical condition, not a market forecast."
+    fr = "Mode manuel : le calcul utilise les leviers pris en compte, dans l\u2019ordre du haut. Il trouve le mouvement requis dans la plage des curseurs. Les mois clos ne bougent pas. C\u2019est une condition math\u00e9matique, pas une pr\u00e9vision de march\u00e9.",
+    en = "Manual mode: the calculation uses the included levers, in the order at the top. The solve finds the move required within the dial ranges. Closed months stay locked. This is a mathematical condition, not a market forecast."
   ),
   obj_help_auto = c(
     fr = "Mode auto : le moteur propose jusqu'à cinq mixes de leviers qui approchent la cible de fin d'année. Choisissez un mix pour l'ajouter aux scénarios. Les mois clos ne bougent pas.",
@@ -3959,9 +3959,15 @@ fpa_copy <- list(
   ),
   impact_rank_title = c(fr = "Ordre des leviers", en = "Lever order"),
   impact_rank_help = c(
-    fr = "Glissez un levier pour le classer. La recherche commence par le levier n\u00b01 et s\u2019arr\u00eate \u00e0 20 calculs.",
-    en = "Drag a lever to rank it. The search starts at lever 1 and stops at 20 calculations."
+    fr = "Glissez les leviers pour les classer. Ceux du haut sont pris en compte, par ordre de priorit\u00e9 ; ceux du bas sont ignor\u00e9s. Le calcul s\u2019arr\u00eate \u00e0 20 calculs.",
+    en = "Drag the levers to rank them. The ones above are included, in priority order. The ones below are ignored. The calculation stops at 20 calculations."
   ),
+  impact_zone_in = c(fr = "Pris en compte dans le calcul", en = "Included in the calculation"),
+  impact_zone_out = c(fr = "Ignor\u00e9s dans le calcul", en = "Ignored in the calculation"),
+  impact_ignore_empty = c(fr = "Glissez ici un levier \u00e0 ignorer.", en = "Drag a lever here to ignore it."),
+  impact_ignore = c(fr = "Ignorer", en = "Ignore"),
+  impact_include = c(fr = "Inclure", en = "Include"),
+  impact_keep_one = c(fr = "Gardez au moins un levier pris en compte.", en = "Keep at least one lever included."),
   impact_rank_up = c(fr = "Monter", en = "Move up"),
   impact_rank_down = c(fr = "Descendre", en = "Move down"),
   saved_name = c(fr = "Nom", en = "Name"),

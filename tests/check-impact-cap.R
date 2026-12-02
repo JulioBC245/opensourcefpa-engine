@@ -32,6 +32,33 @@ fpa_impact_rank_write(local_cfg, c("line:REV", "assum:dso"))
 check("rank round-trip keeps the saved order", identical(fpa_impact_rank_read(local_cfg), c("line:REV", "assum:dso")))
 check("rank file does not store a cash floor", !grepl("cash_floor", paste(readLines(file.path(dir, "fpa-config.local.json")), collapse = "")))
 
+dir2 <- tempfile("impact-split")
+dir.create(dir2)
+cfg2 <- file.path(dir2, "fpa-config.json")
+writeLines("{}", cfg2)
+cfg2l <- list(`.config_path` = cfg2)
+fpa_impact_split_write(cfg2l, c("line:REV", "assum:dso"), "line:COGS")
+got_split <- fpa_impact_split_read(cfg2l)
+check(
+  "the order and the ignored split survive save and load",
+  identical(got_split$included, c("line:REV", "assum:dso")) && identical(got_split$ignored, "line:COGS")
+)
+check("the split file does not store a cash floor", !grepl("cash_floor", paste(readLines(file.path(dir2, "fpa-config.local.json")), collapse = "")))
+resolved_new <- fpa_impact_split_resolve(c("line:REV", "assum:dso", "line:COGS", "line:PAY"), got_split)
+check("a lever missing from the file stays included", identical(resolved_new$included, c("line:REV", "assum:dso", "line:PAY")) && identical(resolved_new$ignored, "line:COGS"))
+fpa_impact_split_write(cfg2l, character(0), c("line:REV", "assum:dso"))
+empty_res <- fpa_impact_split_resolve(c("line:REV", "assum:dso"), fpa_impact_split_read(cfg2l))
+check("an empty included set falls back to every lever", identical(empty_res$included, c("line:REV", "assum:dso")) && !length(empty_res$ignored))
+writeLines(
+  '{"impact_rank":["line:REV","assum:dso","line:COGS"],"obj_levers":["assum:dso","line:REV"]}',
+  file.path(dir2, "fpa-config.local.json")
+)
+old_checks <- fpa_impact_split_read(cfg2l)
+check(
+  "an old checkbox list becomes the included set",
+  identical(old_checks$included, c("line:REV", "assum:dso")) && identical(old_checks$ignored, "line:COGS")
+)
+
 cfg <- fpa_ensure_fixtures()
 local_overlay <- file.path(dirname(cfg), "fpa-config.local.json")
 if (file.exists(local_overlay)) unlink(local_overlay)
@@ -70,6 +97,26 @@ cat(sprintf("OLD_ESTIMATE %.2f sec for 57 runs\n", one[["elapsed"]] * 57))
 check("8 drivers stay at or under 20 calculations", is.finite(got$runs) && got$runs <= 20L && got$runs >= 1L)
 check("the lowest ranked driver is named as not tested", "assum:PAYROLL" %in% got$skipped)
 check("the search reports a base", is.finite(got$base))
+
+moved_of <- function(res) {
+  ids <- c(names(res$deltas$assum), names(res$deltas$lines))
+  for (m in res$mixes %||% list()) ids <- c(ids, names(m$deltas$assum), names(m$deltas$lines))
+  unique(as.character(ids))
+}
+elapsed_ign <- system.time(got_ign <- fpa_impact_search(
+  cfg, base, keys, levers[c(1L, 7L, 8L)],
+  target = base_cash + 1000, metric = "cash_ye", ye_month = ye,
+  tol = 50, rank = c("line:REV", "assum:DSO", "assum:PAYROLL"),
+  ignored = "assum:PAYROLL", cap = 20L
+))
+cat(sprintf("SEARCH_IGNORED %.2f sec runs %s\n", elapsed_ign[["elapsed"]], got_ign$runs))
+check(
+  "an ignored lever is not moved",
+  !"PAYROLL" %in% moved_of(got_ign) && !"assum:PAYROLL" %in% as.character(got_ign$skipped) && got_ign$runs <= 20L
+)
+all_assum <- paste0("assum:", fpa_enabled_assumption_ids(config))
+sens_ign <- fpa_impact_sensitivity(cfg, ignored = all_assum, cap = 20L, write = FALSE)
+check("sensitivity does not vary an ignored assumption", !nrow(sens_ign$rows) && sens_ign$runs <= 1L)
 
 sens_elapsed <- system.time(sens <- fpa_impact_sensitivity(cfg, rank = c("assum:dso", "line:REV"), cap = 20L, write = FALSE))
 cat(sprintf("SENS %.2f sec runs %s\n", sens_elapsed[["elapsed"]], sens$runs))
