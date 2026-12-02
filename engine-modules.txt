@@ -53,6 +53,7 @@ fpa-journal.R
 fpa-outlook.R
 fpa-manual.R
 fpa-run.R
+fpa-impact.R
 fpa-ai.R
 fpa-ai-prompts.R
 fpa-ai-report.R
