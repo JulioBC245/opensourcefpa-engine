@@ -132,14 +132,89 @@ fpa_impact_rank_write <- function(config, ids) {
   invisible(as.character(ids))
 }
 
+fpa_impact_overlay_read <- function(config) {
+  fp <- fpa_local_overlay_path(config)
+  if (!file.exists(fp)) return(list())
+  overlay <- tryCatch(jsonlite::fromJSON(fp, simplifyVector = FALSE), error = function(e) list())
+  if (is.null(overlay)) list() else overlay
+}
+
+fpa_impact_chars <- function(raw) {
+  out <- as.character(unlist(raw %||% list(), use.names = FALSE))
+  out[nzchar(out)]
+}
+
+#' Included order plus ignored ids. An old rank list means every lever is included.
+#' An old obj_levers list, when present, is the included set.
+fpa_impact_split_read <- function(config) {
+  overlay <- fpa_impact_overlay_read(config)
+  rank <- fpa_impact_chars(overlay$impact_rank)
+  if (!is.null(overlay$impact_ignored)) {
+    return(list(included = rank, ignored = fpa_impact_chars(overlay$impact_ignored), explicit = TRUE))
+  }
+  if (!is.null(overlay$obj_levers)) {
+    checked <- fpa_impact_chars(overlay$obj_levers)
+    pool <- unique(c(rank, checked))
+    included <- c(rank[rank %in% checked], checked[!checked %in% rank])
+    return(list(
+      included = included,
+      ignored = pool[!pool %in% included],
+      explicit = TRUE
+    ))
+  }
+  list(included = rank, ignored = character(0), explicit = FALSE)
+}
+
+#' Tokens missing from the file stay included. An empty included set means all of them.
+fpa_impact_split_resolve <- function(tokens, split) {
+  tokens <- unique(as.character(tokens %||% character(0)))
+  tokens <- tokens[nzchar(tokens)]
+  split <- split %||% list()
+  inc <- as.character(split$included %||% character(0))
+  ign <- as.character(split$ignored %||% character(0))
+  inc <- inc[nzchar(inc) & inc %in% tokens]
+  ign <- ign[nzchar(ign) & ign %in% tokens & !ign %in% inc]
+  rest <- tokens[!tokens %in% c(inc, ign)]
+  inc <- c(inc, rest)
+  if (!length(inc)) {
+    inc <- tokens
+    ign <- character(0)
+  }
+  list(included = inc, ignored = ign)
+}
+
+fpa_impact_split_write <- function(config, included, ignored) {
+  fp <- fpa_local_overlay_path(config)
+  overlay <- fpa_impact_overlay_read(config)
+  included <- as.character(included %||% character(0))
+  ignored <- as.character(ignored %||% character(0))
+  included <- included[nzchar(included)]
+  ignored <- ignored[nzchar(ignored) & !ignored %in% included]
+  overlay$impact_rank <- as.list(included)
+  overlay$impact_ignored <- as.list(ignored)
+  jsonlite::write_json(overlay, fp, auto_unbox = TRUE, pretty = TRUE)
+  invisible(list(included = included, ignored = ignored))
+}
+
+fpa_impact_drop_ignored <- function(levers, ignored) {
+  ban <- as.character(ignored %||% character(0))
+  ban <- ban[nzchar(ban)]
+  if (!length(levers) || !length(ban)) return(levers)
+  bare <- sub("^(assum|line):", "", ban)
+  Filter(function(L) {
+    token <- paste0(L$kind, ":", L$id)
+    !token %in% ban && !L$id %in% bare
+  }, levers)
+}
+
 #' One Impact search. Rank spends the 20-run cap. The base run is shared.
 fpa_impact_search <- function(config_path, base_values, keys, levers,
                               target, metric = FPA_OBJ_METRICS,
                               ye_month, other_assum = list(), other_lines = list(),
-                              tol = 50, rank = NULL, cap = 20L) {
+                              tol = 50, rank = NULL, ignored = NULL, cap = 20L) {
   metric <- match.arg(metric, FPA_OBJ_METRICS)
   target <- suppressWarnings(as.numeric(target))
-  ordered <- fpa_impact_order(levers, rank)
+  ordered <- fpa_impact_drop_ignored(fpa_impact_order(levers, rank), ignored)
   plan <- fpa_impact_plan(length(ordered), cap)
   empty <- list(
     ok = FALSE, reason = "no_lever", deltas = list(assum = list(), lines = list()),
@@ -278,12 +353,16 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
 }
 
 #' Sensitivity under the same cap and the same rank. Assumption ids only.
-fpa_impact_sensitivity <- function(config_path, rank = NULL, cap = 20L, write = FALSE, factors = c(0.9, 1.1)) {
+fpa_impact_sensitivity <- function(config_path, rank = NULL, ignored = NULL, cap = 20L, write = FALSE, factors = c(0.9, 1.1)) {
   config <- fpa_load_config(config_path)
   ids <- fpa_enabled_assumption_ids(config)
   rank <- as.character(rank %||% character(0))
   assum_rank <- sub("^assum:", "", rank[grepl("^assum:", rank)])
   ids <- fpa_impact_order_ids(ids, assum_rank)
+  ban <- as.character(ignored %||% character(0))
+  ban <- ban[nzchar(ban)]
+  bare <- sub("^(assum|line):", "", ban)
+  ids <- ids[!ids %in% bare & !paste0("assum:", ids) %in% ban]
   plan <- fpa_impact_plan(length(ids), cap)
   empty <- data.frame(
     assumption_id = character(), family = character(),

@@ -14809,14 +14809,26 @@ ui <- bslib::page_navbar(
       .fpa-health .fpa-fold[open] > summary { grid-template-columns:12px minmax(0, 1fr); }
       .fpa-fold-gauge { grid-column:3; grid-row:1 / span 2; align-self:center; display:block; margin:0; max-width:none; width:100%; }
         .fpa-health .fpa-fold[open] > summary .fpa-fold-gauge { display:none; }
-        .fpa-impact-rank ul { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-direction:column; gap:8px; }
-        .fpa-impact-rank li { position:relative; display:flex; align-items:center; background:#fffcf7; border:1px solid #d9d2c5; border-radius:8px; padding:14px 12px 14px 40px; cursor:grab; }
+        .fpa-rank-zone { border:1px solid #d9d2c5; border-radius:8px; background:#fffcf7; padding:8px 10px 4px; margin:0 0 10px; }
+        .fpa-rank-zone.is-out { background:#f4f1ea; }
+        .fpa-rank-zone-title { font-weight:700; color:#1f4d3a; font-size:13px; margin:0 0 6px; }
+        .fpa-rank-zone.is-out .fpa-rank-zone-title { color:#5c6774; }
+        .fpa-impact-rank ul { list-style:none; margin:0 0 8px; padding:0; display:flex; flex-direction:column; gap:8px; min-height:8px; }
+        .fpa-impact-rank li { position:relative; display:flex; align-items:center; background:#fffcf7; border:1px solid #d9d2c5; border-radius:8px; padding:14px 36px 14px 40px; cursor:grab; }
+        .fpa-impact-rank li.is-out { background:#f7f4ee; color:#5c6774; }
         .fpa-impact-rank .fpa-rank-badge { position:absolute; top:8px; left:8px; width:22px; height:22px; border-radius:50%; background:#1f4d3a; color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; line-height:1; }
+        .fpa-impact-rank .fpa-rank-badge.is-off { background:#d9d2c5; color:#5c6774; }
         .fpa-impact-rank button.fpa-rank-arrow { position:absolute; left:50%; transform:translateX(-50%); width:28px; height:14px; padding:0; border:0; background:transparent; color:#1f4d3a; font-size:11px; line-height:1; opacity:0; cursor:pointer; }
         .fpa-impact-rank li:hover button.fpa-rank-arrow, .fpa-impact-rank li:focus-within button.fpa-rank-arrow { opacity:1; }
         .fpa-impact-rank button.fpa-rank-arrow[data-move='up'] { top:0; }
         .fpa-impact-rank button.fpa-rank-arrow[data-move='down'] { bottom:0; }
         .fpa-impact-rank li.is-first button[data-move='up'], .fpa-impact-rank li.is-last button[data-move='down'] { display:none; }
+        .fpa-impact-rank ul.is-out { min-height:36px; }
+        .fpa-impact-rank ul.is-out button.fpa-rank-arrow { display:none; }
+        .fpa-impact-rank button.fpa-rank-zonebtn { position:absolute; right:8px; top:50%; transform:translateY(-50%); width:22px; height:22px; padding:0; border:0; border-radius:50%; background:transparent; color:#1f4d3a; font-size:16px; line-height:1; opacity:0; cursor:pointer; }
+        .fpa-impact-rank li:hover button.fpa-rank-zonebtn, .fpa-impact-rank li:focus-within button.fpa-rank-zonebtn { opacity:1; }
+        .fpa-rank-empty { margin:0 0 8px; font-size:12.5px; color:#5c6774; }
+        .fpa-rank-note { margin:0 0 8px; font-size:12.5px; color:#8b2e2e; }
       ")),
     fpa_scn_host("health", shiny::uiOutput("health_page"))
   ),
@@ -26044,8 +26056,10 @@ server <- function(input, output, session) {
     }, logical(1))]
     other_ids <- setdiff(lv$ids, day_ids)
     impact_tokens <- c(paste0("assum:", lv$ids), paste0("line:", lv$lines))
-    saved_rank <- tryCatch(fpa_impact_rank_read(pack()$config), error = function(e) character(0))
-    impact_tokens <- fpa_impact_order_ids(impact_tokens, saved_rank)
+    impact_split <- tryCatch(
+      fpa_impact_split_resolve(impact_tokens, fpa_impact_split_read(pack()$config)),
+      error = function(e) list(included = impact_tokens, ignored = character(0))
+    )
     impact_labels <- vapply(impact_tokens, function(token) {
       parts <- strsplit(token, ":", fixed = TRUE)[[1]]
       if (length(parts) < 2L) return(token)
@@ -26055,6 +26069,36 @@ server <- function(input, output, session) {
         fpa_shiny_line_name(parts[[2]])
       }
     }, character(1))
+    names(impact_labels) <- impact_tokens
+    rank_item <- function(token, zone) {
+      in_zone <- identical(zone, "in")
+      shiny::tags$li(
+        class = if (in_zone) NULL else "is-out",
+        draggable = "true",
+        `data-id` = token,
+        shiny::tags$span(
+          class = if (in_zone) "fpa-rank-badge" else "fpa-rank-badge is-off",
+          if (in_zone) "1" else "\u2013"
+        ),
+        shiny::tags$span(impact_labels[[token]]),
+        shiny::tags$button(
+          type = "button", class = "fpa-rank-arrow", `data-move` = "up",
+          `aria-label` = fpa_screen("impact_rank_up"),
+          shiny::tags$span(`aria-hidden` = "true", "\u25B2")
+        ),
+        shiny::tags$button(
+          type = "button", class = "fpa-rank-arrow", `data-move` = "down",
+          `aria-label` = fpa_screen("impact_rank_down"),
+          shiny::tags$span(`aria-hidden` = "true", "\u25BC")
+        ),
+        shiny::tags$button(
+          type = "button", class = "fpa-rank-zonebtn",
+          `data-move` = if (in_zone) "ignore" else "include",
+          `aria-label` = fpa_screen(if (in_zone) "impact_ignore" else "impact_include"),
+          shiny::tags$span(`aria-hidden` = "true", if (in_zone) "\u00d7" else "+")
+        )
+      )
+    }
     slider <- function(id, label, spec) {
       shiny::sliderInput(
         paste0("lev_", id), label,
@@ -26373,78 +26417,158 @@ server <- function(input, output, session) {
         ),
         shiny::div(
           class = "fpa-impact-rank",
+          `data-lab-ignore` = fpa_screen("impact_ignore"),
+          `data-lab-include` = fpa_screen("impact_include"),
           shiny::tags$p(class = "fpa-obj-lever-title", fpa_screen("impact_rank_title")),
           shiny::tags$p(class = "hint", fpa_screen("impact_rank_help")),
-          shiny::tags$ul(
-            id = "impact-rank",
-            lapply(seq_along(impact_tokens), function(i) {
-              edge <- character(0)
-              if (i == 1L) edge <- c(edge, "is-first")
-              if (i == length(impact_tokens)) edge <- c(edge, "is-last")
-              shiny::tags$li(
-                class = if (length(edge)) paste(edge, collapse = " ") else NULL,
-                draggable = "true",
-                `data-id` = impact_tokens[[i]],
-                shiny::tags$span(class = "fpa-rank-badge", as.character(i)),
-                shiny::tags$span(impact_labels[[i]]),
-                shiny::tags$button(
-                  type = "button", class = "fpa-rank-arrow", `data-move` = "up",
-                  `aria-label` = fpa_screen("impact_rank_up"),
-                  shiny::tags$span(`aria-hidden` = "true", "\u25B2")
-                ),
-                shiny::tags$button(
-                  type = "button", class = "fpa-rank-arrow", `data-move` = "down",
-                  `aria-label` = fpa_screen("impact_rank_down"),
-                  shiny::tags$span(`aria-hidden` = "true", "\u25BC")
-                )
-              )
-            })
+          shiny::tags$p(id = "impact-rank-note", class = "fpa-rank-note", hidden = "hidden", fpa_screen("impact_keep_one")),
+          shiny::tags$div(
+            id = "impact-included", class = "fpa-rank-zone",
+            shiny::tags$p(class = "fpa-rank-zone-title", fpa_screen("impact_zone_in")),
+            shiny::tags$ul(
+              id = "impact-rank",
+              lapply(seq_along(impact_split$included), function(i) {
+                item <- rank_item(impact_split$included[[i]], "in")
+                edge <- character(0)
+                if (i == 1L) edge <- "is-first"
+                if (i == length(impact_split$included)) edge <- c(edge, "is-last")
+                if (length(edge)) item$attribs$class <- paste(edge, collapse = " ")
+                item
+              })
+            )
+          ),
+          shiny::tags$div(
+            id = "impact-ignored", class = "fpa-rank-zone is-out",
+            shiny::tags$p(class = "fpa-rank-zone-title", fpa_screen("impact_zone_out")),
+            shiny::tags$ul(
+              id = "impact-ignored-list", class = "is-out",
+              lapply(impact_split$ignored, function(token) rank_item(token, "out"))
+            ),
+            shiny::tags$p(
+              id = "impact-rank-empty", class = "fpa-rank-empty",
+              hidden = if (length(impact_split$ignored)) "hidden" else NULL,
+              fpa_screen("impact_ignore_empty")
+            )
           ),
           shiny::tags$script(shiny::HTML(
             "(function () {
-              var root = document.getElementById('impact-rank');
-              if (!root || root.getAttribute('data-bound') === '1') return;
-              root.setAttribute('data-bound', '1');
+              var board = document.querySelector('.fpa-impact-rank');
+              if (!board || board.getAttribute('data-bound') === '1') return;
+              board.setAttribute('data-bound', '1');
+              var inn = document.getElementById('impact-rank');
+              var out = document.getElementById('impact-ignored-list');
+              var empty = document.getElementById('impact-rank-empty');
+              var note = document.getElementById('impact-rank-note');
               var drag = null;
+              var labIgnore = board.getAttribute('data-lab-ignore');
+              var labInclude = board.getAttribute('data-lab-include');
+              function zoneOf(el) {
+                if (!el || !el.closest) return null;
+                var ul = el.closest('ul');
+                if (ul === inn || ul === out) return ul;
+                var zone = el.closest('.fpa-rank-zone');
+                if (!zone) return null;
+                if (zone.id === 'impact-ignored') return out;
+                if (zone.id === 'impact-included') return inn;
+                return null;
+              }
+              function syncZone(li) {
+                if (!li) return;
+                var badge = li.querySelector('.fpa-rank-badge');
+                var zoneBtn = li.querySelector('.fpa-rank-zonebtn');
+                if (li.parentNode === inn) {
+                  li.classList.remove('is-out');
+                  if (badge) badge.classList.remove('is-off');
+                  if (zoneBtn) {
+                    zoneBtn.setAttribute('data-move', 'ignore');
+                    zoneBtn.setAttribute('aria-label', labIgnore);
+                    zoneBtn.querySelector('span').textContent = '\\u00d7';
+                  }
+                } else {
+                  li.classList.add('is-out');
+                  if (badge) { badge.textContent = '\\u2013'; badge.classList.add('is-off'); }
+                  if (zoneBtn) {
+                    zoneBtn.setAttribute('data-move', 'include');
+                    zoneBtn.setAttribute('aria-label', labInclude);
+                    zoneBtn.querySelector('span').textContent = '+';
+                  }
+                }
+              }
               function paint() {
-                var items = root.querySelectorAll('li');
+                var items = inn.querySelectorAll('li');
                 for (var i = 0; i < items.length; i++) {
                   var badge = items[i].querySelector('.fpa-rank-badge');
                   if (badge) badge.textContent = String(i + 1);
                   if (i === 0) items[i].classList.add('is-first'); else items[i].classList.remove('is-first');
                   if (i === items.length - 1) items[i].classList.add('is-last'); else items[i].classList.remove('is-last');
                 }
+                if (empty) empty.hidden = out.querySelectorAll('li').length > 0;
+              }
+              function idsOf(ul) {
+                var items = ul.querySelectorAll('li');
+                var ids = [];
+                for (var i = 0; i < items.length; i++) ids.push(items[i].getAttribute('data-id'));
+                return ids;
               }
               function order() {
                 paint();
-                var ids = [];
-                var items = root.querySelectorAll('li');
-                for (var i = 0; i < items.length; i++) ids.push(items[i].getAttribute('data-id'));
-                if (window.Shiny) Shiny.setInputValue('impact_rank', ids, {priority: 'event'});
+                if (window.Shiny) Shiny.setInputValue('impact_split', {included: idsOf(inn), ignored: idsOf(out)}, {priority: 'event'});
               }
+              function refuse() { if (note) note.hidden = false; }
               paint();
-              root.addEventListener('click', function (ev) {
+              board.addEventListener('click', function (ev) {
                 var btn = ev.target.closest ? ev.target.closest('button') : null;
                 if (!btn) return;
                 var li = btn.closest('li');
                 if (!li) return;
-                if (btn.getAttribute('data-move') === 'up' && li.previousElementSibling) root.insertBefore(li, li.previousElementSibling);
-                if (btn.getAttribute('data-move') === 'down' && li.nextElementSibling) root.insertBefore(li.nextElementSibling, li);
+                var move = btn.getAttribute('data-move');
+                if (move === 'up' && li.parentNode === inn && li.previousElementSibling) inn.insertBefore(li, li.previousElementSibling);
+                if (move === 'down' && li.parentNode === inn && li.nextElementSibling) inn.insertBefore(li.nextElementSibling, li);
+                if (move === 'ignore') {
+                  if (inn.querySelectorAll('li').length <= 1) { refuse(); return; }
+                  out.appendChild(li);
+                  syncZone(li);
+                  if (note) note.hidden = true;
+                }
+                if (move === 'include') {
+                  inn.appendChild(li);
+                  syncZone(li);
+                  if (note) note.hidden = true;
+                }
                 order();
               });
-              root.addEventListener('dragstart', function (ev) {
+              board.addEventListener('dragstart', function (ev) {
                 drag = ev.target.closest ? ev.target.closest('li') : null;
                 if (drag && ev.dataTransfer) ev.dataTransfer.setData('text/plain', drag.getAttribute('data-id'));
               });
-              root.addEventListener('dragover', function (ev) {
+              board.addEventListener('dragover', function (ev) {
                 ev.preventDefault();
+                if (!drag) return;
+                var ul = zoneOf(ev.target);
+                if (!ul) return;
+                if (ul === out && drag.parentNode === inn && inn.querySelectorAll('li').length <= 1) { refuse(); return; }
                 var li = ev.target.closest ? ev.target.closest('li') : null;
-                if (!drag || !li || drag === li) return;
-                var rect = li.getBoundingClientRect();
-                if (ev.clientY < rect.top + rect.height / 2) root.insertBefore(drag, li);
-                else root.insertBefore(drag, li.nextElementSibling);
+                if (li && li.parentNode === ul && li !== drag) {
+                  var rect = li.getBoundingClientRect();
+                  if (ev.clientY < rect.top + rect.height / 2) ul.insertBefore(drag, li);
+                  else ul.insertBefore(drag, li.nextElementSibling);
+                } else if (drag.parentNode !== ul) {
+                  ul.appendChild(drag);
+                }
+                syncZone(drag);
+                paint();
               });
-              root.addEventListener('drop', function (ev) { ev.preventDefault(); order(); });
+              board.addEventListener('drop', function (ev) {
+                ev.preventDefault();
+                if (drag) syncZone(drag);
+                drag = null;
+                order();
+              });
+              board.addEventListener('dragend', function () {
+                if (drag) syncZone(drag);
+                drag = null;
+                order();
+              });
             })();"
           ))
         ),
@@ -26473,38 +26597,6 @@ server <- function(input, output, session) {
               )
             ),
             shiny::uiOutput("obj_anchor"),
-            shiny::conditionalPanel(
-              condition = "input.obj_mode == 'manual'",
-              shiny::div(
-                class = "fpa-obj-levers",
-                style = "margin:4px 0 8px;",
-                shiny::div(
-                  class = "fpa-obj-lever-bar",
-                  shiny::tags$span(class = "fpa-obj-lever-title", fpa_screen("obj_levers")),
-                  shiny::actionButton("obj_levers_all", fpa_screen("obj_levers_all")),
-                  shiny::actionButton("obj_levers_none", fpa_screen("obj_levers_none"))
-                ),
-                shiny::checkboxGroupInput(
-                  "obj_levers", NULL,
-                  choices = {
-                    labs <- character(0)
-                    vals <- character(0)
-                    for (id in lv$ids) {
-                      row <- fpa_scenario_find(lv$keys, id)
-                      labs <- c(labs, fpa_scenario_label(id, row))
-                      vals <- c(vals, paste0("assum:", id))
-                    }
-                    for (nm in lv$lines) {
-                      labs <- c(labs, fpa_shiny_line_name(nm))
-                      vals <- c(vals, paste0("line:", nm))
-                    }
-                    if (!length(vals)) character(0) else stats::setNames(vals, labs)
-                  },
-                  selected = if ("REV" %in% (lv$lines %||% character(0))) "line:REV" else character(0),
-                  inline = TRUE
-                )
-              )
-            ),
             shiny::uiOutput("obj_result"),
             shiny::uiOutput("obj_mixes_ui")
           ),
@@ -26529,18 +26621,16 @@ server <- function(input, output, session) {
   obj_note <- shiny::reactiveVal(NULL)
   obj_mixes <- shiny::reactiveVal(list())
 
-  obj_lever_ids <- function() {
-    lv <- scenario_levers()
-    vals <- character(0)
-    for (id in lv$ids %||% character(0)) vals <- c(vals, paste0("assum:", id))
-    for (nm in lv$lines %||% character(0)) vals <- c(vals, paste0("line:", nm))
-    vals
-  }
-
-  impact_rank_now <- function(p) {
-    rank <- as.character(shiny::isolate(input$impact_rank %||% character(0)))
-    if (!length(rank)) rank <- tryCatch(fpa_impact_rank_read(p$config), error = function(e) character(0))
-    rank
+  impact_split_now <- function(p, lv) {
+    tokens <- c(paste0("assum:", lv$ids %||% character(0)), paste0("line:", lv$lines %||% character(0)))
+    live <- shiny::isolate(input$impact_split)
+    if (!is.null(live)) {
+      inc <- as.character(unlist(live$included %||% character(0), use.names = FALSE))
+      ign <- as.character(unlist(live$ignored %||% character(0), use.names = FALSE))
+      return(fpa_impact_split_resolve(tokens, list(included = inc, ignored = ign)))
+    }
+    saved <- tryCatch(fpa_impact_split_read(p$config), error = function(e) list())
+    fpa_impact_split_resolve(tokens, saved)
   }
 
   impact_skip_labs <- function(lv, tokens) {
@@ -26559,21 +26649,17 @@ server <- function(input, output, session) {
     }, character(1), USE.NAMES = FALSE)
   }
 
-  shiny::observeEvent(input$impact_rank, {
+  shiny::observeEvent(input$impact_split, {
     p <- pack()
     if (!isTRUE(p$ok)) return()
-    fpa_impact_rank_write(p$config, as.character(input$impact_rank))
+    sp <- input$impact_split
+    inc <- as.character(unlist(sp$included %||% character(0), use.names = FALSE))
+    ign <- as.character(unlist(sp$ignored %||% character(0), use.names = FALSE))
+    inc <- inc[nzchar(inc)]
+    ign <- ign[nzchar(ign) & !ign %in% inc]
+    if (!length(inc)) return()
+    fpa_impact_split_write(p$config, inc, ign)
   }, ignoreInit = TRUE)
-
-  shiny::observeEvent(input$obj_levers_all, {
-    vals <- obj_lever_ids()
-    if (!length(vals)) return()
-    shiny::updateCheckboxGroupInput(session, "obj_levers", selected = vals)
-  })
-
-  shiny::observeEvent(input$obj_levers_none, {
-    shiny::updateCheckboxGroupInput(session, "obj_levers", selected = character(0))
-  })
 
   output$obj_help_ui <- shiny::renderUI({
     mode <- as.character(input$obj_mode %||% "manual")
@@ -26863,16 +26949,16 @@ server <- function(input, output, session) {
       if (identical(mode, "auto")) fpa_screen("obj_busy_auto") else fpa_screen("obj_busy"),
       id = "fpa-obj", duration = NULL, type = "message"
     )
+    split <- impact_split_now(p, lv)
     if (identical(mode, "auto")) {
-      pool_tokens <- c(paste0("assum:", lv$ids), paste0("line:", lv$lines))
-      pool <- fpa_objectif_parse_levers(pool_tokens, lv)
+      pool <- fpa_objectif_parse_levers(split$included, lv)
       got <- tryCatch(
         fpa_impact_search(
           p$config_path, lv$base, lv$keys, pool,
           target = target, metric = metric, ye_month = ye,
           other_assum = lapply(now$assum, function(x) 0),
           other_lines = lapply(now$lines, function(x) 0),
-          tol = tol, rank = impact_rank_now(p), cap = 20L
+          tol = tol, rank = split$included, ignored = split$ignored, cap = 20L
         ),
         error = function(e) e
       )
@@ -26915,7 +27001,7 @@ server <- function(input, output, session) {
       ))
       return()
     }
-    levers <- fpa_objectif_parse_levers(input$obj_levers, lv)
+    levers <- fpa_objectif_parse_levers(split$included, lv)
     if (!length(levers)) {
       shiny::removeNotification("fpa-obj")
       obj_mixes(list())
@@ -26930,7 +27016,7 @@ server <- function(input, output, session) {
         target = target, metric = metric, ye_month = ye,
         other_assum = lapply(now$assum, function(x) 0),
         other_lines = lapply(now$lines, function(x) 0),
-        tol = tol, rank = impact_rank_now(p), cap = 20L
+        tol = tol, rank = split$included, ignored = split$ignored, cap = 20L
       ),
       error = function(e) e
     )
@@ -27353,9 +27439,10 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$run_sensitivity, {
     p <- pack()
     if (!isTRUE(p$ok)) return()
+    sens_split <- impact_split_now(p, scenario_levers())
     sens <- tryCatch(
       fpa_impact_sensitivity(
-        p$config_path, rank = impact_rank_now(p), cap = 20L, write = TRUE
+        p$config_path, rank = sens_split$included, ignored = sens_split$ignored, cap = 20L, write = TRUE
       ),
       error = function(e) e
     )
