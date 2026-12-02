@@ -3881,8 +3881,8 @@ fpa_copy <- list(
     en = "Pick a year-end figure and one lever. The solve finds the move required within the dial range. Closed months stay locked. This is a mathematical condition, not a market forecast."
   ),
   obj_help_manual = c(
-    fr = "Mode manuel : cochez un ou plusieurs leviers. Le calcul trouve le mouvement requis dans la plage des curseurs. Les mois clos ne bougent pas. C'est une condition mathématique, pas une prévision de marché.",
-    en = "Manual mode: tick one or more levers. The solve finds the move required within the dial ranges. Closed months stay locked. This is a mathematical condition, not a market forecast."
+    fr = "Mode manuel : le calcul utilise les leviers pris en compte, dans l\u2019ordre du haut. Il trouve le mouvement requis dans la plage des curseurs. Les mois clos ne bougent pas. C\u2019est une condition math\u00e9matique, pas une pr\u00e9vision de march\u00e9.",
+    en = "Manual mode: the calculation uses the included levers, in the order at the top. The solve finds the move required within the dial ranges. Closed months stay locked. This is a mathematical condition, not a market forecast."
   ),
   obj_help_auto = c(
     fr = "Mode auto : le moteur propose jusqu'à cinq mixes de leviers qui approchent la cible de fin d'année. Choisissez un mix pour l'ajouter aux scénarios. Les mois clos ne bougent pas.",
