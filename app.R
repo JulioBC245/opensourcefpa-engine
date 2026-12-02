@@ -10948,6 +10948,9 @@ runway_field <- function(id, label_key, step) {
   )
 }
 
+fpa_www <- file.path(getwd(), "www")
+if (dir.exists(fpa_www)) shiny::addResourcePath("fpa-static", fpa_www)
+
 ui <- bslib::page_navbar(
   title = shiny::tags$button(
     type = "button",
@@ -10961,6 +10964,7 @@ ui <- bslib::page_navbar(
   id = "main_nav",
   window_title = "FP&A",
   theme = bslib::bs_theme(version = 5, bootswatch = "flatly", primary = "#1f4e5f"),
+  footer = shiny::tags$link(rel = "stylesheet", type = "text/css", href = "fpa-static/fpa-theme.css?v=1"),
   header = shiny::tagList(
     shiny::tags$script(HTML("
       var fpaModalWasOpen = false;
