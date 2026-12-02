@@ -111,6 +111,12 @@ fpa_impact_footer <- function(text, runs, skipped_labels = character(0)) {
   paste(bits[nzchar(bits)], collapse = " ")
 }
 
+#' TRUE when every cash gap is missing or under half a euro.
+fpa_scn_deltas_flat <- function(gaps) {
+  gaps <- suppressWarnings(as.numeric(gaps))
+  !any(is.finite(gaps) & abs(gaps) >= 0.5)
+}
+
 fpa_impact_rank_read <- function(config) {
   fp <- fpa_local_overlay_path(config)
   if (!file.exists(fp)) return(character(0))
@@ -208,10 +214,13 @@ fpa_impact_drop_ignored <- function(levers, ignored) {
 }
 
 #' One Impact search. Rank spends the 20-run cap. The base run is shared.
+#' horizon_months extends the books past the last close so a line move has an
+#' open month to land in. A probe that does not move the metric is not a mix.
 fpa_impact_search <- function(config_path, base_values, keys, levers,
                               target, metric = FPA_OBJ_METRICS,
                               ye_month, other_assum = list(), other_lines = list(),
-                              tol = 50, rank = NULL, ignored = NULL, cap = 20L) {
+                              tol = 50, rank = NULL, ignored = NULL, cap = 20L,
+                              horizon_months = NULL) {
   metric <- match.arg(metric, FPA_OBJ_METRICS)
   target <- suppressWarnings(as.numeric(target))
   ordered <- fpa_impact_drop_ignored(fpa_impact_order(levers, rank), ignored)
@@ -232,7 +241,7 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
   score <- function(deltas) {
     board <- fpa_objectif_apply_deltas(other_assum, other_lines, deltas)
     res <- tryCatch(
-      fpa_scenario_run(config_path, base_values, board$assum, board$lines, keys),
+      fpa_scenario_run(config_path, base_values, board$assum, board$lines, keys, horizon_months = horizon_months),
       error = function(e) NULL
     )
     if (is.null(res)) return(NA_real_)
@@ -269,6 +278,7 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       if (!is.finite(v)) next
       seen <- c(seen, v)
       help <- if (target > base_v) v - base_v else base_v - v
+      if (!is.finite(help) || help <= 0.5) next
       if (is.null(chosen) || help > chosen$help) chosen <- list(lever = lev, d = d, value = v, help = help)
     }
     if (is.null(chosen)) {
@@ -287,7 +297,7 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     })
     deltas <- fpa_impact_merge_deltas(parts)
     v <- score(deltas)
-    if (!is.finite(v)) return()
+    if (!is.finite(v) || abs(v - base_v) <= 0.5) return()
     seen <<- c(seen, v)
     mixes[[length(mixes) + 1L]] <<- list(
       levers = lapply(idx, function(j) best[[j]]$lever),

@@ -69,6 +69,36 @@ fpa_year_end_month <- function(config, status = NULL, periods = character()) {
   fpa_year_end_info(config, status, periods)$close
 }
 
+#' When the fiscal close is already an actual month, the next close is a year
+#' later. Line moves only land on forecast months, so a closed close cannot move.
+fpa_objectif_open_close <- function(info, status = NULL, periods = character()) {
+  close <- as.character(info$close %||% "")
+  if (!grepl("^[0-9]{4}-[0-9]{2}$", close)) return(info)
+  actual <- FALSE
+  if (!is.null(status) && nrow(status) && all(c("periode", "status") %in% names(status))) {
+    i <- match(close, as.character(status$periode))
+    if (!is.na(i) && !identical(as.character(status$status[[i]]), "forecast")) actual <- TRUE
+  }
+  if (!actual) return(info)
+  nxt <- sprintf("%04d-%s", as.integer(substr(close, 1L, 4L)) + 1L, substr(close, 6L, 7L))
+  pers <- sort(unique(as.character(periods %||% character(0))))
+  pers <- pers[grepl("^[0-9]{4}-[0-9]{2}$", pers)]
+  measured <- nxt
+  beyond <- FALSE
+  if (length(pers) && !nxt %in% pers) {
+    before <- pers[pers <= nxt]
+    measured <- if (length(before)) before[[length(before)]] else pers[[length(pers)]]
+    beyond <- nxt > pers[[length(pers)]]
+  }
+  fy_all <- fpa_fy_months(nxt)
+  info$close <- nxt
+  info$measured <- measured
+  info$beyond <- beyond
+  info$months <- if (length(pers)) intersect(fy_all, pers) else fy_all
+  info$fy_start <- fy_all[[1]]
+  info
+}
+
 fpa_ye_index <- function(pers, ye_month) {
   pers <- as.character(pers)
   if (!length(pers)) return(NA_integer_)
