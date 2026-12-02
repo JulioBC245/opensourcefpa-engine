@@ -235,19 +235,20 @@ fpa_embauche_plotly <- function(res) {
   if (!requireNamespace("plotly", quietly = TRUE) || is.null(res) || isTRUE(res$suppress_curve)) return(NULL)
   months <- 0:res$horizon
   df <- data.frame(month = months, cost = res$cum_cost, margin = res$cum_margin, stringsAsFactors = FALSE)
+  pal <- fpa_plotly_colors()
   p <- plotly::plot_ly(df, height = 230)
   p <- plotly::add_trace(p, x = ~month, y = ~cost, type = "scatter", mode = "lines",
     name = fpa_screen("hire_legend_cost"),
-    line = list(color = "#8c3a3a", width = 2), hoverinfo = "skip")
+    line = list(color = pal$outflow, width = 2), hoverinfo = "skip")
   p <- plotly::add_trace(p, x = ~month, y = ~margin, type = "scatter", mode = "lines",
     name = fpa_screen("hire_legend_margin"),
-    line = list(color = "#1f4e5f", width = 2.4), hoverinfo = "skip")
+    line = list(color = pal$inflow, width = 2.4), hoverinfo = "skip")
   mk <- if (is.null(res$payback)) res$horizon else as.integer(res$payback)
   p <- plotly::add_trace(p, x = mk, y = res$cum[[mk + 1L]], type = "scatter", mode = "markers",
-    marker = list(size = 11, color = if (is.null(res$payback)) "#8c3a3a" else "#1f4e5f"),
+    marker = list(size = 11, color = if (is.null(res$payback)) pal$outflow else pal$inflow),
     showlegend = FALSE, hoverinfo = "skip")
   ticks <- fpa_treso_axis_ticks(0, max(df$cost, df$margin))
-  plotly::layout(
+  fpa_plotly_layout(
     p,
     xaxis = list(title = fpa_screen("hire_axis_month"), range = c(0, res$horizon), dtick = 6),
     yaxis = list(title = "", range = c(0, max(ticks$vals)), tickmode = "array", tickvals = ticks$vals, ticktext = ticks$text),

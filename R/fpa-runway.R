@@ -529,6 +529,7 @@ fpa_treso_plotly <- function(res) {
   x_ticks <- c(0, g$x_max / 2, g$x_max)
   x_text <- c("0", sprintf("%.0f", x_ticks[[2]]), paste(sprintf("%.0f", x_ticks[[3]]), fpa_screen("runway_axis_months")))
   money_text <- function(v) vapply(v, fpa_treso_format_money, character(1))
+  pal <- fpa_plotly_colors()
   p <- plotly::plot_ly(height = 230)
   if (res$release != 0) {
     before <- fpa_treso_curve(res$bank, res$floor, g$y_max, g$x_max)
@@ -536,7 +537,7 @@ fpa_treso_plotly <- function(res) {
       p, data = before, x = ~month, y = ~burn, type = "scatter", mode = "lines",
       name = fpa_screen("runway_legend_before"),
       text = money_text(before$burn),
-      line = list(color = "#8a8175", dash = "dash", width = 1.5),
+      line = list(color = pal$muted, dash = "dash", width = 1.5),
       hovertemplate = "%{text}<extra></extra>"
     )
   }
@@ -544,7 +545,7 @@ fpa_treso_plotly <- function(res) {
     p, data = after, x = ~month, y = ~burn, type = "scatter", mode = "lines",
     name = fpa_screen("runway_legend_after"),
     text = money_text(after$burn),
-    line = list(color = "#1f4e5f", width = 2.4),
+    line = list(color = pal$inflow, width = 2.4),
     hovertemplate = "%{text}<extra></extra>"
   )
   px <- if (identical(g$point$kind, "never")) g$x_max else if (identical(g$point$kind, "already")) 0 else res$month
@@ -559,10 +560,10 @@ fpa_treso_plotly <- function(res) {
   p <- plotly::add_trace(
     p, x = px, y = py, type = "scatter", mode = "markers+text",
     name = point_lab, text = point_lab, textposition = "top right",
-    marker = list(size = 11, color = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f"),
+    marker = list(size = 11, color = if (isTRUE(res$already)) pal$outflow else pal$inflow),
     hoverinfo = "skip", showlegend = FALSE
   )
-  plotly::layout(
+  fpa_plotly_layout(
     p,
     xaxis = list(
       title = fpa_screen("runway_axis_time"), range = c(0, g$x_max), zeroline = FALSE,
@@ -570,7 +571,7 @@ fpa_treso_plotly <- function(res) {
     ),
     yaxis = list(
       title = "", range = c(g$y_min, g$y_max),
-      zeroline = TRUE, zerolinecolor = "#8a8175",
+      zeroline = TRUE,
       tickmode = "array", tickvals = y_ticks, ticktext = vapply(y_ticks, fpa_treso_axis_label, character(1))
     ),
     margin = list(l = 52, r = 12, t = 28, b = 64),
@@ -579,11 +580,11 @@ fpa_treso_plotly <- function(res) {
     annotations = list(list(
       x = 0, y = g$y_max, xref = "x", yref = "y",
       text = fpa_screen("runway_axis_burn"), showarrow = FALSE,
-      xanchor = "left", yanchor = "bottom", font = list(size = 11, color = "#0f2f3a")
+      xanchor = "left", yanchor = "bottom", font = fpa_plotly_font(11)
     ), list(
       x = g$x_max / 2, y = g$y_min / 2, xref = "x", yref = "y",
       text = fpa_screen("runway_zone"), showarrow = FALSE,
-      font = list(size = 11, color = "#5c6b72")
+      font = fpa_plotly_font(11, pal$muted)
     )),
     shapes = list(
       list(
@@ -592,7 +593,7 @@ fpa_treso_plotly <- function(res) {
       ),
       list(
         type = "line", xref = "x", yref = "y", x0 = px, x1 = px, y0 = py, y1 = g$y_min,
-        line = list(color = if (isTRUE(res$already)) "#8c3a3a" else "#1f4e5f", width = 1, dash = "dot")
+        line = list(color = if (isTRUE(res$already)) pal$outflow else pal$inflow, width = 1, dash = "dot")
       )
     )
   )

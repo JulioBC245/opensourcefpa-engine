@@ -122,18 +122,19 @@ fpa_equipement_plotly <- function(res) {
   if (!requireNamespace("plotly", quietly = TRUE) || is.null(res)) return(NULL)
   months <- 0:res$H
   df <- data.frame(month = months, out = res$cum_out, inn = res$cum_in, stringsAsFactors = FALSE)
+  pal <- fpa_plotly_colors()
   p <- plotly::plot_ly(df, height = 280)
   p <- plotly::add_trace(p, x = ~month, y = ~out, type = "scatter", mode = "lines",
     name = fpa_screen("equip_legend_out"),
-    line = list(color = "#8c3a3a", width = 2), hoverinfo = "skip")
+    line = list(color = pal$outflow, width = 2), hoverinfo = "skip")
   p <- plotly::add_trace(p, x = ~month, y = ~inn, type = "scatter", mode = "lines",
     name = fpa_screen("equip_legend_in"),
-    line = list(color = "#1f4e5f", width = 2.4), hoverinfo = "skip")
+    line = list(color = pal$inflow, width = 2.4), hoverinfo = "skip")
   if (!is.null(res$cross)) {
     p <- plotly::add_trace(p, x = res$cross, y = res$cum_in[[res$cross + 1L]], type = "scatter", mode = "markers",
-      marker = list(size = 11, color = "#1f4e5f"), showlegend = FALSE, hoverinfo = "skip")
+      marker = list(size = 11, color = pal$inflow), showlegend = FALSE, hoverinfo = "skip")
   }
-  p <- plotly::layout(
+  p <- fpa_plotly_layout(
     p,
     autosize = TRUE,
     xaxis = list(title = fpa_screen("equip_axis_month"), range = c(0, res$H)),
