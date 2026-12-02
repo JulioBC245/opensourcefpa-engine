@@ -16,6 +16,9 @@ fpa_test_bootstrap <- function() {
   source(file.path(root, "R", "fpa-paths.R"), encoding = "UTF-8")
   source(file.path(root, "R", "fpa-config.R"), encoding = "UTF-8")
   fpa_source_all(root)
+  # The open app writes fpa-config.local.json beside the fixture. Tests read a
+  # temp file instead, so that settings file cannot change a result.
+  options(fpa.isolate_fixture_overlay = TRUE)
   root
 }
 

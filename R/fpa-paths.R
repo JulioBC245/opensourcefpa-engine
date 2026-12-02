@@ -74,11 +74,10 @@ fpa_paths <- function(config = NULL, root = fpa_detect_root()) {
 #' Apply optional fpa-config.local.json overlay (path corrections on the laptop).
 #' Overlay may contain paths.* string replacements and cash_floor.
 fpa_apply_local_overlay <- function(config, paths = fpa_paths(config)) {
-  local_file <- file.path(paths$config_dir, "fpa-config.local.json")
-  # Also check next to the main config if it came from fixtures
-  if (!is.null(config$`.config_path`)) {
-    alt <- file.path(dirname(config$`.config_path`), "fpa-config.local.json")
-    if (file.exists(alt)) local_file <- alt
+  local_file <- if (exists("fpa_local_overlay_path", mode = "function")) {
+    fpa_local_overlay_path(config)
+  } else {
+    file.path(paths$config_dir, "fpa-config.local.json")
   }
   if (!file.exists(local_file)) return(config)
   overlay <- jsonlite::fromJSON(local_file, simplifyVector = FALSE)
