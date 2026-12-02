@@ -563,7 +563,18 @@ fpa_snapshot_diff <- function(before, after, pct = 0.05, floor_eur = 1000, top_n
 }
 
 #' Local overlay path next to the main config (or config_dir).
+#' Tests set fpa.isolate_fixture_overlay so a settings file written by the open
+#' app next to the fixture cannot change a test result. Other configs are unchanged.
 fpa_local_overlay_path <- function(config) {
+  natural <- fpa_local_overlay_natural(config)
+  if (isTRUE(getOption("fpa.isolate_fixture_overlay")) &&
+      grepl("data/fixtures/config", gsub("\\\\", "/", natural), fixed = TRUE)) {
+    return(file.path(tempdir(), "fpa-fixture-overlay.json"))
+  }
+  natural
+}
+
+fpa_local_overlay_natural <- function(config) {
   if (!is.null(config$`.config_path`) && nzchar(config$`.config_path`)) {
     return(file.path(dirname(config$`.config_path`), "fpa-config.local.json"))
   }
