@@ -13367,6 +13367,9 @@ ui <- bslib::page_navbar(
       shiny::sliderInput("hire_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
       shiny::uiOutput("hire_suggest"),
       shiny::actionButton("hire_apply", fpa_screen("hire_apply"), class = "btn"),
+      shiny::textInput("hire_save_name", fpa_screen("saved_name"), value = ""),
+      shiny::actionButton("hire_save", fpa_screen("saved_save"), class = "btn"),
+      shiny::uiOutput("hire_saved_ui"),
       if (FPA_HAS_PLOTLY) plotly::plotlyOutput("hire_plot", height = "230px") else shiny::plotOutput("hire_plot", height = "230px"),
       shiny::uiOutput("hire_fy")
     ),
@@ -13732,6 +13735,9 @@ ui <- bslib::page_navbar(
         shiny::sliderInput("equip_delay", fpa_screen("equip_lab_delay"), min = 0, max = 52, value = 8, step = 1, width = "100%"),
         shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
         shiny::sliderInput("equip_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
+        shiny::textInput("equip_save_name", fpa_screen("saved_name"), value = ""),
+        shiny::actionButton("equip_save", fpa_screen("saved_save"), class = "btn"),
+        shiny::uiOutput("equip_saved_ui"),
         if (FPA_HAS_PLOTLY) plotly::plotlyOutput("equip_plot", height = "280px") else shiny::plotOutput("equip_plot", height = "280px")
       ),
       shiny::uiOutput("runway_strip"),
@@ -15889,6 +15895,161 @@ server <- function(input, output, session) {
     }
     res
   })
+  saved_tick <- shiny::reactiveVal(0L)
+  hire_edit <- shiny::reactiveVal("")
+  hire_saved_note <- shiny::reactiveVal("")
+  equip_edit <- shiny::reactiveVal("")
+  equip_saved_note <- shiny::reactiveVal("")
+  saved_start_ym <- function(idx) {
+    ticks <- fpa_embauche_slider_months(fpa_embauche_default_start(), 18L)
+    idx <- suppressWarnings(as.integer(idx %||% 0)) + 1L
+    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
+    ticks[[idx]]
+  }
+  saved_start_idx <- function(ym) {
+    ticks <- fpa_embauche_slider_months(fpa_embauche_default_start(), 18L)
+    hit <- match(as.character(ym %||% ""), ticks)
+    if (is.na(hit)) 0L else as.integer(hit - 1L)
+  }
+  saved_btn <- "background:#fffcf7;color:#1f4d3a;border:1px solid #1f4d3a;border-radius:8px;margin-left:8px;"
+  saved_list_html <- function(kind, items, note) {
+    title <- if (identical(kind, "hires")) fpa_screen("saved_hires") else fpa_screen("saved_invest")
+    act <- if (identical(kind, "hires")) "hire_saved_act" else "equip_saved_act"
+    rows <- lapply(items, function(it) {
+      id <- as.character(it$id %||% "")
+      shiny::tags$li(
+        style = "margin:0 0 6px;",
+        shiny::tags$span(as.character(it$name %||% "")),
+        shiny::tags$button(
+          type = "button", style = saved_btn, fpa_screen("saved_open"),
+          onclick = sprintf("Shiny.setInputValue('%s', 'open:%s', {priority:'event'})", act, id)
+        ),
+        shiny::tags$button(
+          type = "button", style = saved_btn, fpa_screen("saved_delete"),
+          onclick = sprintf("Shiny.setInputValue('%s', 'delete:%s', {priority:'event'})", act, id)
+        )
+      )
+    })
+    shiny::tags$div(
+      shiny::tags$p(style = "font-weight:700;margin:10px 0 4px;", title),
+      if (nzchar(note %||% "")) shiny::tags$p(note),
+      if (length(rows)) shiny::tags$ul(style = "list-style:none;padding:0;margin:0;", rows) else shiny::tags$p(fpa_screen("saved_empty"))
+    )
+  }
+  saved_scn_ids <- function(kind) {
+    key <- if (identical(kind, "hires")) "saved_scn_hires" else "saved_scn_invest"
+    got <- input[[key]]
+    if (is.null(got)) return(fpa_saved_on_read(pack()$config)[[kind]])
+    as.character(got)[nzchar(as.character(got))]
+  }
+  output$hire_saved_ui <- shiny::renderUI({
+    saved_tick()
+    saved_list_html("hires", fpa_saved_items(pack()$config, "hires"), hire_saved_note())
+  })
+  shiny::observeEvent(input$hire_save, {
+    name <- trimws(as.character(input$hire_save_name %||% ""))
+    if (!nzchar(name)) {
+      hire_saved_note(fpa_screen("saved_need"))
+      return()
+    }
+    if (!is.finite(hire$gross) || !is.finite(hire$rate)) return()
+    item <- list(
+      name = name, gross = hire$gross, rate = hire$rate,
+      ramp = input$hire_ramp %||% 4, kind = input$hire_kind %||% "unset",
+      margin = hire$margin, savings = hire$savings, start_ym = saved_start_ym(input$hire_start)
+    )
+    if (nzchar(hire_edit())) item$id <- hire_edit()
+    put <- fpa_saved_put(pack()$config, "hires", item)
+    if (!isTRUE(put$ok)) hire_saved_note(fpa_screen("saved_full")) else {
+      hire_saved_note("")
+      hire_edit(put$id)
+    }
+    saved_tick(saved_tick() + 1L)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$hire_saved_act, {
+    parts <- strsplit(as.character(input$hire_saved_act %||% ""), ":", fixed = TRUE)[[1]]
+    if (length(parts) < 2L) return()
+    if (identical(parts[[1]], "delete")) {
+      fpa_saved_delete(pack()$config, "hires", parts[[2]])
+      if (identical(hire_edit(), parts[[2]])) hire_edit("")
+      saved_tick(saved_tick() + 1L)
+      return()
+    }
+    hit <- Filter(function(it) identical(as.character(it$id), parts[[2]]), fpa_saved_items(pack()$config, "hires"))
+    if (!length(hit)) return()
+    it <- hit[[1]]
+    hire_edit(as.character(it$id))
+    shiny::updateTextInput(session, "hire_save_name", value = as.character(it$name %||% ""))
+    hire$gross <- fpa_saved_num(it$gross)
+    hire$rate <- fpa_saved_num(it$rate)
+    hire$margin <- fpa_saved_num(it$margin, NA_real_)
+    hire$savings <- fpa_saved_num(it$savings, NA_real_)
+    hire_push("gross", hire$gross)
+    hire_push("rate", hire$rate)
+    if (is.finite(hire$margin)) hire_push("margin", hire$margin)
+    if (is.finite(hire$savings)) hire_push("savings", hire$savings)
+    shiny::updateRadioButtons(session, "hire_kind", selected = as.character(it$kind %||% "unset"))
+    shiny::updateSliderInput(session, "hire_ramp", value = fpa_saved_num(it$ramp, 4))
+    shiny::updateSliderInput(session, "hire_start", value = saved_start_idx(it$start_ym))
+  }, ignoreInit = TRUE)
+  output$saved_scn_ui <- shiny::renderUI({
+    saved_tick()
+    p <- pack()
+    on <- fpa_saved_on_read(p$config)
+    block <- function(kind, items, picked) {
+      if (!length(items)) return(NULL)
+      rows <- lapply(items, function(it) {
+        on_now <- as.character(it$id) %in% picked
+        shiny::tags$label(
+          style = "display:flex;align-items:center;gap:8px;margin:0 0 6px;",
+          shiny::tags$input(
+            type = "checkbox", value = as.character(it$id),
+            checked = if (on_now) "checked" else NULL,
+            onchange = sprintf(
+              "var ids=[]; document.querySelectorAll('#saved-scn-%s input:checked').forEach(function(el){ ids.push(el.value); }); if (!ids.length) ids.push(''); Shiny.setInputValue('%s', ids, {priority:'event'});",
+              kind, if (identical(kind, "hires")) "saved_scn_hires" else "saved_scn_invest"
+            )
+          ),
+          shiny::tags$span(paste(as.character(it$name %||% ""), fpa_screen("saved_include")))
+        )
+      })
+      shiny::tags$div(
+        id = paste0("saved-scn-", kind),
+        shiny::tags$p(style = "font-weight:700;margin:8px 0 4px;", if (identical(kind, "hires")) fpa_screen("saved_hires") else fpa_screen("saved_invest")),
+        rows
+      )
+    }
+    shiny::tags$div(
+      shiny::tags$p(style = "font-weight:700;margin:8px 0 4px;", fpa_screen("saved_scn")),
+      block("hires", fpa_saved_items(p$config, "hires"), on$hires),
+      block("investments", fpa_saved_items(p$config, "investments"), on$investments)
+    )
+  })
+  output$saved_scn_banners <- shiny::renderUI({
+    saved_tick()
+    input$saved_scn_hires
+    input$saved_scn_invest
+    p <- pack()
+    show <- function(b) {
+      if (!nzchar(b$headline %||% "")) return(NULL)
+      shiny::tags$div(
+        style = "margin:8px 0;padding:8px 12px;border:1px solid #d9d2c5;border-radius:8px;background:#fffcf7;",
+        shiny::tags$p(style = "font-weight:700;margin:0 0 4px;", b$headline),
+        shiny::tags$p(style = "margin:0 0 4px;", b$subline),
+        if (nzchar(b$addon %||% "")) shiny::tags$p(style = "margin:0;white-space:pre-line;", b$addon)
+      )
+    }
+    shiny::tagList(
+      show(fpa_saved_banner("hires", fpa_saved_pick(p$config, "hires", saved_scn_ids("hires")))),
+      show(fpa_saved_banner("investments", fpa_saved_pick(p$config, "investments", saved_scn_ids("investments"))))
+    )
+  })
+  shiny::observeEvent(input$saved_scn_hires, {
+    fpa_saved_on_write(pack()$config, saved_scn_ids("hires"), saved_scn_ids("investments"))
+  }, ignoreInit = TRUE, ignoreNULL = FALSE)
+  shiny::observeEvent(input$saved_scn_invest, {
+    fpa_saved_on_write(pack()$config, saved_scn_ids("hires"), saved_scn_ids("investments"))
+  }, ignoreInit = TRUE, ignoreNULL = FALSE)
   copper <- shiny::reactiveValues(
     ca = NA_real_, mat = NA_real_, tonnes = NA_real_, price = NA_real_, other = NA_real_, opex = NA_real_,
     echo = list(), seeded = FALSE, hints = list(missing = c("ca", "mat", "tonnes", "price")), saved = FALSE
@@ -16439,6 +16600,66 @@ server <- function(input, output, session) {
     res$start_ym <- ticks[[idx]]
     res
   })
+  output$equip_saved_ui <- shiny::renderUI({
+    saved_tick()
+    saved_list_html("investments", fpa_saved_items(pack()$config, "investments"), equip_saved_note())
+  })
+  shiny::observeEvent(input$equip_save, {
+    name <- trimws(as.character(input$equip_save_name %||% ""))
+    if (!nzchar(name)) {
+      equip_saved_note(fpa_screen("saved_need"))
+      return()
+    }
+    if (!is.finite(equip$price) || !is.finite(equip$rate)) return()
+    down <- if (is.finite(equip$down)) min(equip$down, equip$price) else 0
+    item <- list(
+      name = name, price = equip$price, down = down, rate = equip$rate,
+      term = input$equip_term %||% 5, delay = input$equip_delay %||% 8,
+      rev = isTRUE(equip$rev), cost = isTRUE(equip$cost), none = isTRUE(equip$none),
+      margin = equip$margin, savings = equip$savings, start_ym = saved_start_ym(input$equip_start)
+    )
+    if (nzchar(equip_edit())) item$id <- equip_edit()
+    put <- fpa_saved_put(pack()$config, "investments", item)
+    if (!isTRUE(put$ok)) equip_saved_note(fpa_screen("saved_full")) else {
+      equip_saved_note("")
+      equip_edit(put$id)
+    }
+    saved_tick(saved_tick() + 1L)
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_saved_act, {
+    parts <- strsplit(as.character(input$equip_saved_act %||% ""), ":", fixed = TRUE)[[1]]
+    if (length(parts) < 2L) return()
+    if (identical(parts[[1]], "delete")) {
+      fpa_saved_delete(pack()$config, "investments", parts[[2]])
+      if (identical(equip_edit(), parts[[2]])) equip_edit("")
+      saved_tick(saved_tick() + 1L)
+      return()
+    }
+    hit <- Filter(function(it) identical(as.character(it$id), parts[[2]]), fpa_saved_items(pack()$config, "investments"))
+    if (!length(hit)) return()
+    it <- hit[[1]]
+    equip_edit(as.character(it$id))
+    shiny::updateTextInput(session, "equip_save_name", value = as.character(it$name %||% ""))
+    equip$price <- fpa_saved_num(it$price)
+    equip$down <- fpa_saved_num(it$down, 0)
+    equip$rate <- fpa_saved_num(it$rate)
+    equip$margin <- fpa_saved_num(it$margin, NA_real_)
+    equip$savings <- fpa_saved_num(it$savings, NA_real_)
+    equip$rev <- isTRUE(it$rev)
+    equip$cost <- isTRUE(it$cost)
+    equip$none <- isTRUE(it$none)
+    equip_push("price", equip$price)
+    equip_push("down", equip$down)
+    equip_push("rate", equip$rate)
+    if (is.finite(equip$margin)) equip_push("margin", equip$margin)
+    if (is.finite(equip$savings)) equip_push("savings", equip$savings)
+    shiny::updateCheckboxInput(session, "equip_rev", value = equip$rev)
+    shiny::updateCheckboxInput(session, "equip_cost", value = equip$cost)
+    shiny::updateCheckboxInput(session, "equip_none", value = equip$none)
+    shiny::updateSliderInput(session, "equip_term", value = fpa_saved_num(it$term, 5))
+    shiny::updateSliderInput(session, "equip_delay", value = fpa_saved_num(it$delay, 8))
+    shiny::updateSliderInput(session, "equip_start", value = saved_start_idx(it$start_ym))
+  }, ignoreInit = TRUE)
   output$equip_strip <- shiny::renderUI({
     res <- equip_res()
     miss <- equip_miss()
@@ -26062,6 +26283,8 @@ server <- function(input, output, session) {
           fpa_screen("scn_apply_lead")
         ),
         shiny::uiOutput("scenario_kpi"),
+        shiny::uiOutput("saved_scn_ui"),
+        shiny::uiOutput("saved_scn_banners"),
         shiny::tags$details(
           class = "fpa-fold fpa-scn-floor",
           shiny::tags$summary(
@@ -26982,7 +27205,11 @@ server <- function(input, output, session) {
     floor <- suppressWarnings(as.numeric(input$cash_floor %||% 0))
     if (!is.finite(floor)) floor <- 0
     scen <- tryCatch(
-      fpa_scenario_run(p$config_path, lv$base, now$assum, now$lines, lv$keys),
+      fpa_saved_apply_result(
+        fpa_scenario_run(p$config_path, lv$base, now$assum, now$lines, lv$keys),
+        fpa_saved_pick(p$config, "hires", saved_scn_ids("hires")),
+        fpa_saved_pick(p$config, "investments", saved_scn_ids("investments"))
+      ),
       error = function(e) e
     )
     if (inherits(scen, "error") || is.null(scen)) {
@@ -26993,6 +27220,12 @@ server <- function(input, output, session) {
     base_kpi <- fpa_scenario_cash_kpi(list(cash = p$finance$cash, pnl = p$finance$pnl), floor, info$close)
     scen_kpi <- fpa_scenario_cash_kpi(scen, floor, info$close)
     moves <- fpa_shiny_scn_moves(now$assum, now$lines, lv$keys)
+    included <- c(
+      vapply(fpa_saved_pick(p$config, "hires", saved_scn_ids("hires")), function(it) as.character(it$name %||% ""), character(1)),
+      vapply(fpa_saved_pick(p$config, "investments", saved_scn_ids("investments")), function(it) as.character(it$name %||% ""), character(1))
+    )
+    move_txt <- if (length(moves)) paste(moves, collapse = " · ") else fpa_screen("scn_none_moved")
+    if (length(included)) move_txt <- paste(c(move_txt, included), collapse = " · ")
     under_months <- character(0)
     if (!is.null(scen$cash) && nrow(scen$cash) && "cash_close" %in% names(scen$cash)) {
       closes <- suppressWarnings(as.numeric(scen$cash$cash_close))
@@ -27002,7 +27235,7 @@ server <- function(input, output, session) {
     entry <- c(
       list(
         at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
-        moves = if (length(moves)) paste(moves, collapse = " · ") else fpa_screen("scn_none_moved"),
+        moves = move_txt,
         span = fpa_shiny_scn_span(fpa_shiny_forecast_periods(p$finance$period_status))
       ),
       fpa_shiny_scn_kpi_fields(scen_kpi, base_kpi, info),
