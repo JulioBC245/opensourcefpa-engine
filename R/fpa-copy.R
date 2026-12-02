@@ -3964,6 +3964,18 @@ fpa_copy <- list(
   ),
   impact_rank_up = c(fr = "Monter", en = "Move up"),
   impact_rank_down = c(fr = "Descendre", en = "Move down"),
+  saved_name = c(fr = "Nom", en = "Name"),
+  saved_save = c(fr = "Enregistrer", en = "Save"),
+  saved_open = c(fr = "Ouvrir", en = "Open"),
+  saved_delete = c(fr = "Supprimer", en = "Delete"),
+  saved_full = c(fr = "Cinq fiches au plus.", en = "Five cards at most."),
+  saved_hires = c(fr = "Embauches enregistrées", en = "Saved hires"),
+  saved_invest = c(fr = "Investissements enregistrés", en = "Saved investments"),
+  saved_include = c(fr = "Inclure dans ce scénario", en = "Include in this scenario"),
+  saved_line = c(fr = "%s · %s · %s par mois", en = "%s · %s · %s a month"),
+  saved_empty = c(fr = "Aucune fiche enregistrée.", en = "No saved card yet."),
+  saved_need = c(fr = "Donnez un nom à la fiche.", en = "Give the card a name."),
+  saved_scn = c(fr = "Fiches dans ce scénario", en = "Cards in this scenario"),
   obj_mixes_ready = c(
     fr = "%s mixes pour %s en %s. Le plus proche atteint %s EUR (écart %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
     en = "%s mixes for %s in %s. The closest reaches %s EUR (gap %s). Add a mix to the scenarios to set it on the dials."
