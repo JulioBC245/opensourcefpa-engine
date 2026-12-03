@@ -48,12 +48,15 @@ built <- fpa_run(cfg, write = FALSE, stop_on_error = FALSE)
 ex <- fpa_copper_map(built)
 check("Exemple SAS turnover is the 2025 accounts", identical(fpa_copper_round_euro(ex$ca), 1305000) && identical(ex$year, "2025"))
 check("Exemple SAS materials are 35 % and opex is payroll plus external costs", abs(ex$mat_pct - 35) < 0.02 && abs(fpa_copper_pct_num(ex$opex_pct, 2) - 34.48) < 0.001)
-check("Exemple SAS gets the website 58 t, marked as an example, and the LME snapshot price", identical(ex$tonnes, 58) && identical(ex$tonnes_src, "example") && !length(ex$missing) && identical(ex$price, 10977.83) && identical(ex$price_src, "snapshot"))
+check("Exemple SAS gets the scaled example of 40 t, marked as an example, and the LME snapshot price", identical(ex$tonnes, 40) && identical(ex$tonnes_src, "example") && !length(ex$missing) && identical(ex$price, 10977.83) && identical(ex$price_src, "snapshot"))
+ex_res <- fpa_copper_compute(ex$ca, ex$mat_pct, ex$tonnes, ex$other_pct, ex$opex_pct, 5, 20, ex$price)
+check("at 40 t copper stays under materials, so no warning", !isTRUE(ex_res$warn) && identical(ex_res$cu, 439113) && ex_res$cu < ex_res$mat)
+check("at 40 t and +5 % the EBITDA effect is -17 565 and the table ties out", identical(ex_res$dEbitda, -17565) && identical(ex_res$CA2 - ex_res$CA, ex_res$dRev) && identical(ex_res$ebitda2 - ex_res$ebitda, ex_res$dEbitda))
 own <- built
 own$config$company$name <- "Atelier Durand"
 ex_own <- fpa_copper_map(own)
 check("a user dossier still starts with no tonnage", is.na(ex_own$tonnes) && identical(ex_own$tonnes_src, "") && identical(ex_own$missing, "tonnes"))
-check("the example label names 58 t", identical(fpa_copper_txt("copper_tonnes_example", "fr", fpa_copper_example_tonnes), "58 t : exemple du site, \u00e0 remplacer par votre consommation."))
+check("the example label names 40 t and the scaling", identical(fpa_copper_txt("copper_tonnes_example", "fr", fpa_copper_example_tonnes), "40 t : exemple du site ramen\u00e9 \u00e0 une entreprise de 1,3 M\u20ac, \u00e0 remplacer par votre consommation."))
 csv_price <- tempfile(fileext = ".csv")
 fpa_copper_csv_write(csv_price, "2025", "copper", 12, 9000)
 ex_cfg <- built

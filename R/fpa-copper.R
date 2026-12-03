@@ -158,8 +158,9 @@ fpa_raw_material_price <- function(material = "copper", source = "csv", path = "
   )
 }
 
-#' The website example tonnage. Only the Exemple SAS sample dossier receives it, and the screen labels it.
-fpa_copper_example_tonnes <- 58
+#' The website example tonnage scaled down to Exemple SAS, so copper stays under its materials purchases.
+#' Only the Exemple SAS sample dossier receives it, and the screen labels it.
+fpa_copper_example_tonnes <- 40
 
 fpa_copper_is_example <- function(config) {
   name <- if (is.list(config) && is.list(config$company)) as.character(config$company$name %||% "") else ""
