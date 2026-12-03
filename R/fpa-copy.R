@@ -7653,12 +7653,12 @@ fpa_copy <- list(
   banner_runway_slot_already = c(fr = "déjà atteint", en = "already"),
   banner_runway_slot_never = c(fr = "non atteint", en = "not reached"),
   banner_note_already = c(
-    fr = "À noter : la trésorerie est déjà sous le seuil.",
-    en = "Note: cash is already below the floor."
+    fr = "À noter : déjà sous le seuil.",
+    en = "Note: already below the floor."
   ),
   banner_note_never = c(
-    fr = "À noter : à ce rythme, le solde ne passe pas sous le seuil.",
-    en = "Note: at this rate the balance does not fall below the floor."
+    fr = "À noter : pas de passage sous le seuil à ce rythme. Le flux mensuel est de %s. Aucune date n’est calculée.",
+    en = "Note: does not fall below the floor at this rate. The monthly flow is %s. No date is calculated."
   ),
   banner_note_past = c(
     fr = "À noter : ce mois est au-delà de l’axe du graphique.",
