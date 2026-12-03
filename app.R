@@ -24621,8 +24621,9 @@ server <- function(input, output, session) {
     p <- pack()
     fin <- p$finance
     open <- fpa_shiny_open_months(fin$pnl, fin$period_status)
-    if (!length(open) || is.null(fin$pnl) || !nrow(fin$pnl)) return(NULL)
-    year <- substr(open[[1]], 1, 4)
+    if (is.null(fin$pnl) || !nrow(fin$pnl)) return(NULL)
+    year <- fpa_pnl_cone_year(fin$pnl, open)
+    if (!nzchar(year)) return(NULL)
     hist <- fpa_shiny_hist_rev(p$config, p$paths)
     years <- sort(unique(c(names(hist), year)))
     shiny::div(
@@ -24692,9 +24693,17 @@ server <- function(input, output, session) {
     }
     end <- month_end(format(today, "%Y-%m"))
     v <- pnl_view()
+    year <- fpa_pnl_cone_year(v$base, v$open)
+    year_start <- as.Date(paste0(year, "-01-01"))
+    year_end <- if (is.na(year_start)) as.Date(NA) else seq(year_start, by = "year", length.out = 2L)[[2]]
+    today_in <- !is.na(year_start) && today >= year_start && today < year_end
+    caption <- if (today_in || !nzchar(year)) {
+      fpa_screen("pnl_cone_dates", fpa_shiny_date_fr(today), fpa_shiny_date_fr(end))
+    } else {
+      fpa_screen("pnl_cone_closed", year)
+    }
     gap_ui <- NULL
-    if (length(v$open)) {
-      year <- substr(v$open[[1]], 1, 4)
+    if (nzchar(year)) {
       gap <- fpa_shiny_budget_gap(v$budget, year)
       if (isTRUE(gap$has_rows) && !isTRUE(gap$covers)) {
         src <- fpa_shiny_role_source(pack()$config, "budget")
@@ -24719,7 +24728,7 @@ server <- function(input, output, session) {
     shiny::tagList(
       shiny::tags$p(
         style = "margin:4px 0 10px;line-height:1.4;color:#3d4c54;font-size:13px;",
-        fpa_screen("pnl_cone_dates", fpa_shiny_date_fr(today), fpa_shiny_date_fr(end))
+        caption
       ),
       local({
         p <- pack()
@@ -24759,9 +24768,10 @@ server <- function(input, output, session) {
   if (FPA_HAS_PLOTLY) {
     fig_pnl_cone <- shiny::reactive({
       v <- pnl_view()
-      if (is.null(v$base) || !nrow(v$base) || !length(v$open)) return(plotly::plotly_empty())
+      if (is.null(v$base) || !nrow(v$base)) return(plotly::plotly_empty())
       today <- Sys.Date()
-      year <- substr(v$open[[1]], 1, 4)
+      year <- fpa_pnl_cone_year(v$base, v$open)
+      if (!nzchar(year)) return(plotly::plotly_empty())
       months <- as.character(v$base$periode[startsWith(as.character(v$base$periode), year)])
       if (!length(months)) return(plotly::plotly_empty())
       month_end <- function(p) {
@@ -24996,6 +25006,7 @@ server <- function(input, output, session) {
           }
         }
       }
+      today_in <- today >= year_start && today < year_end
       month_end_today <- month_end(format(today, "%Y-%m"))
       shapes <- lapply(grid_bounds, function(b) {
         list(
@@ -25003,35 +25014,38 @@ server <- function(input, output, session) {
           line = list(color = "#e6edef", width = 1), layer = "below"
         )
       })
-      shapes <- c(shapes, list(
-        list(
-          type = "rect", x0 = today, x1 = month_end_today, y0 = 0, y1 = 1, yref = "paper",
-          fillcolor = "rgba(31,78,95,0.11)", line = list(width = 0), layer = "below"
-        ),
-        list(
-          type = "line", x0 = today, x1 = today, y0 = 0, y1 = 1, yref = "paper",
-          line = list(color = "#7f8c8d", width = 1.5, dash = "dot")
-        ),
-        list(
-          type = "line", x0 = month_end_today, x1 = month_end_today, y0 = 0, y1 = 1, yref = "paper",
-          line = list(color = "#1a2b32", width = 1.6, dash = "dot")
-        )
-      ))
       short_d <- function(d) paste(as.integer(format(d, "%d")), fpa_shiny_month_short(format(d, "%Y-%m")))
-      ann <- list(
-        list(
-          x = today, y = 0.90, yref = "paper",
-          xanchor = "right", yanchor = "top",
-          text = fpa_screen("pnl_cone_today", short_d(today)),
-          showarrow = FALSE, font = list(size = 11, color = "#7f8c8d")
-        ),
-        list(
-          x = month_end_today, y = 0.97, yref = "paper",
-          xanchor = "left", yanchor = "top",
-          text = paste0("<b>", fpa_screen("pnl_cone_eom", short_d(month_end_today)), "</b>"),
-          showarrow = FALSE, font = list(size = 11, color = "#1a2b32")
+      ann <- list()
+      if (today_in) {
+        shapes <- c(shapes, list(
+          list(
+            type = "rect", x0 = today, x1 = month_end_today, y0 = 0, y1 = 1, yref = "paper",
+            fillcolor = "rgba(31,78,95,0.11)", line = list(width = 0), layer = "below"
+          ),
+          list(
+            type = "line", x0 = today, x1 = today, y0 = 0, y1 = 1, yref = "paper",
+            line = list(color = "#7f8c8d", width = 1.5, dash = "dot")
+          ),
+          list(
+            type = "line", x0 = month_end_today, x1 = month_end_today, y0 = 0, y1 = 1, yref = "paper",
+            line = list(color = "#1a2b32", width = 1.6, dash = "dot")
+          )
+        ))
+        ann <- list(
+          list(
+            x = today, y = 0.90, yref = "paper",
+            xanchor = "right", yanchor = "top",
+            text = fpa_screen("pnl_cone_today", short_d(today)),
+            showarrow = FALSE, font = list(size = 11, color = "#7f8c8d")
+          ),
+          list(
+            x = month_end_today, y = 0.97, yref = "paper",
+            xanchor = "left", yanchor = "top",
+            text = paste0("<b>", fpa_screen("pnl_cone_eom", short_d(month_end_today)), "</b>"),
+            showarrow = FALSE, font = list(size = 11, color = "#1a2b32")
+          )
         )
-      )
+      }
       ticks <- vapply(format(grid_starts, "%Y-%m"), fpa_shiny_month_short, character(1))
       chart <- plotly::layout(
         chart,

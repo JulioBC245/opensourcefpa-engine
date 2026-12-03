@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-forecast.R — Extend the engine past the last actual.
-# LAST CHANGE: 2026-09-21
+# LAST CHANGE: 2026-12-03
 # Absent horizon_months means 0: a historical run stays historical.
 # "fy" fills the rest of the fiscal year. A positive integer is a month count.
 # A forecast line with neither a mechanism nor an assumption is refused.
@@ -111,6 +111,25 @@ fpa_period_status <- function(periods, actual_periods) {
     status = ifelse(as.character(periods) %in% as.character(actual_periods), "actual", "forecast"),
     stringsAsFactors = FALSE
   )
+}
+
+#' Year the income-statement cone draws.
+#' An open month in a year the statement contains wins.
+#' A closed history, or an open month past the last row, uses the last year on the frame.
+fpa_pnl_cone_year <- function(base, open = character()) {
+  periods <- if (is.null(base) || !nrow(base) || !("periode" %in% names(base))) {
+    character()
+  } else {
+    as.character(base$periode)
+  }
+  periods <- periods[grepl("^[0-9]{4}-[0-9]{2}", periods)]
+  if (!length(periods)) return("")
+  years <- sort(unique(substr(periods, 1, 4)))
+  if (length(open)) {
+    y <- substr(as.character(open[[1]]), 1, 4)
+    if (nzchar(y) && y %in% years) return(y)
+  }
+  years[[length(years)]]
 }
 
 #' Same calendar month last year, only on a forecast month that is still empty.
