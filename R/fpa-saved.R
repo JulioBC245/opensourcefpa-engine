@@ -154,10 +154,17 @@ fpa_saved_equip_res <- function(item) {
   res <- fpa_equipement_compute(
     price, loan, fpa_saved_num(item$rate), fpa_saved_num(item$term, 5),
     fpa_saved_num(item$delay, 8), margin, savings, none,
-    life_years = fpa_saved_num(item$life, 7), method = method
+    life_years = fpa_saved_num(item$life, 7), method = method,
+    start_ym = fpa_saved_start(item$start_ym)
   )
   res$start_ym <- as.character(item$start_ym %||% "")
   res
+}
+
+#' A saved start month when it reads YYYY-MM, otherwise the card default.
+fpa_saved_start <- function(x) {
+  s <- as.character(x %||% "")
+  if (length(s) && grepl("^[0-9]{4}-[0-9]{2}$", s[[1]])) s[[1]] else NULL
 }
 
 #' Monthly cash and operating-income change, in whole euros. Month 1 is the start month.
@@ -173,12 +180,19 @@ fpa_saved_series <- function(kind, item) {
     H <- as.integer(res$H)
     benefit <- res$margin_m[-1]
     out <- numeric(H)
+    da <- numeric(H)
     for (m in seq_len(H)) {
       inst <- if (m <= res$n) res$inst[[m + 1L]] else 0
       down_m <- if (m == 1L) res$down else 0
       out[[m]] <- down_m + inst
+      da[[m]] <- if (m + 1L <= length(res$da)) res$da[[m + 1L]] else 0
     }
-    list(res = res, cash = fpa_treso_euro_round(benefit - out), oi = fpa_treso_euro_round(benefit), H = H)
+    # Operating income is EBIT, as in the card's « Dans le compte de résultat »: margin less depreciation.
+    # Interest is financial and stays below it.
+    list(
+      res = res, cash = fpa_treso_euro_round(benefit - out),
+      oi = fpa_treso_euro_round(benefit - da), ebitda = fpa_treso_euro_round(benefit), da = da, H = H
+    )
   }
 }
 

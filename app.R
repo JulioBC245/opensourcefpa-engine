@@ -14138,6 +14138,7 @@ ui <- bslib::page_navbar(
               class = "eq-sec",
               shiny::tags$h3(fpa_screen("eqw_inputsTitle")),
               shiny::actionButton("equip_example", fpa_screen("eqw_shiny_example_btn"), class = "btn eq-example", icon = shiny::icon("rotate-left")),
+              shiny::uiOutput("equip_example_note"),
               equip_field("equip_price", "eqw_labPrice", 1000, "eqw_hintPrice"),
               equip_field("equip_loan", "eqw_labLoan", 1000, hint_out = "equip_loan_hint"),
               equip_field("equip_term", "eqw_labTerm", 1, "eqw_hintTerm"),
@@ -17011,7 +17012,7 @@ server <- function(input, output, session) {
     runway_take("dso_new", v)
   }, ignoreInit = TRUE)
   equip <- shiny::reactiveValues(
-    price = NA_real_, loan = NA_real_, rate = NA_real_, term = 5, life = 7, method = "lin", deg_dropped = FALSE,
+    price = NA_real_, loan = NA_real_, rate = NA_real_, term = 5, term_max = 10, life = 7, method = "lin", deg_dropped = FALSE,
     margin = NA_real_, savings = NA_real_, delay = 8L, start_idx = 0L, view = "cash",
     rev = FALSE, cost = FALSE, none = FALSE,
     echo = list(), hints = list(missing = c("price", "rate", "margin", "savings"))
@@ -17053,9 +17054,12 @@ server <- function(input, output, session) {
       return(invisible())
     }
     lim <- FPA_EQUIP_LIMITS[[key]]
-    v <- min(lim[[2]], max(lim[[1]], parsed))
+    # An item saved with the old 15-year slider keeps its term: its own ceiling, never below 10.
+    hi <- if (identical(key, "term")) max(lim[[2]], suppressWarnings(as.numeric(equip$term_max)), na.rm = TRUE) else lim[[2]]
+    v <- min(hi, max(lim[[1]], parsed))
     if (years) v <- round(v)
     if (identical(key, "loan") && is.finite(equip$price)) v <- min(v, equip$price)
+    if (key %in% c("price", "loan", "margin", "savings") && !identical(v, equip[[key]])) equip_example_on(FALSE)
     equip[[key]] <- v
     equip_push(key, v)
     if (identical(key, "price") && is.finite(equip$loan) && equip$loan > v) {
@@ -17194,12 +17198,20 @@ server <- function(input, output, session) {
     hit <- match(sug$month, equip_ticks())
     if (!is.na(hit)) equip$start_idx <- as.integer(hit - 1L)
   }, ignoreInit = TRUE)
-  shiny::observeEvent(input$equip_example, {
-    d <- FPA_EQUIP_DEFAULTS
+  # The website example scaled by the dossier revenue (last closed year, as on the Matières card).
+  equip_example <- shiny::reactiveVal(NULL)
+  equip_example_on <- shiny::reactiveVal(FALSE)
+  equip_prefilled <- FALSE
+  equip_apply_example <- function(p) {
+    ca <- tryCatch(fpa_copper_map(if (isTRUE(p$ok)) p else list())$ca, error = function(e) NA_real_)
+    d <- fpa_equipement_scaled_example(ca)
+    equip_example(d)
+    equip_example_on(TRUE)
     equip$price <- d$price
     equip$loan <- d$loan
     equip$rate <- d$rate
     equip$term <- d$term
+    equip$term_max <- FPA_EQUIP_LIMITS$term[[2]]
     equip$life <- d$life
     equip$method <- d$method
     equip$deg_dropped <- FALSE
@@ -17214,7 +17226,28 @@ server <- function(input, output, session) {
     shiny::updateCheckboxInput(session, "equip_rev", value = TRUE)
     shiny::updateCheckboxInput(session, "equip_cost", value = FALSE)
     shiny::updateCheckboxInput(session, "equip_none", value = FALSE)
+    invisible(d)
+  }
+  shiny::observeEvent(input$equip_example, {
+    equip_edit("")
+    shiny::updateTextInput(session, "equip_save_name", value = "")
+    equip_apply_example(pack())
   }, ignoreInit = TRUE)
+  # Open on the scaled example once the dossier is read, unless a saved item is already open.
+  shiny::observe({
+    if (equip_prefilled) return()
+    p <- pack()
+    if (!isTRUE(p$ok)) return()
+    equip_prefilled <<- TRUE
+    shiny::isolate({
+      if (!nzchar(equip_edit()) && !is.finite(equip$price)) equip_apply_example(p)
+    })
+  })
+  output$equip_example_note <- shiny::renderUI({
+    d <- equip_example()
+    if (is.null(d) || !isTRUE(equip_example_on())) return(NULL)
+    shiny::tags$p(class = "example", fpa_equipement_example_note(d, fpa_lang_current()))
+  })
   output$equip_saved_ui <- shiny::renderUI({
     saved_tick()
     saved_list_html("investments", fpa_saved_items(pack()$config, "investments"), equip_saved_note())
@@ -17257,6 +17290,7 @@ server <- function(input, output, session) {
     if (!length(hit)) return()
     it <- hit[[1]]
     equip_edit(as.character(it$id))
+    equip_example_on(FALSE)
     shiny::updateTextInput(session, "equip_save_name", value = as.character(it$name %||% ""))
     equip$price <- fpa_saved_num(it$price)
     loan <- fpa_saved_num(it$loan, NA_real_)
@@ -17264,6 +17298,7 @@ server <- function(input, output, session) {
     equip$loan <- loan
     equip$rate <- fpa_saved_num(it$rate)
     equip$term <- fpa_saved_num(it$term, 5)
+    equip$term_max <- max(FPA_EQUIP_LIMITS$term[[2]], equip$term)
     equip$life <- fpa_saved_num(it$life, 7)
     m <- as.character(it$method %||% "lin")
     equip$method <- if (m %in% c("lin", "deg", "none")) m else "lin"

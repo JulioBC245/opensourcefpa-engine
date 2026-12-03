@@ -18,6 +18,48 @@ FPA_EQUIP_LIMITS <- list(
   term = c(1, 10, 1), life = c(1, 20, 1), margin = c(0, 1000000, 500),
   savings = c(0, 1000000, 500), delay = c(0, 52, 1)
 )
+#' Annual revenue of the website example company (fpa-web lib/events/registry.ts, smeScaleTurnoverEur).
+FPA_EQUIP_WEB_TURNOVER <- 8000000
+
+#' The website example scaled to the dossier: factor = annual revenue / 8 000 000 €.
+#' Euro amounts scale (price, loan, monthly margin, monthly savings) and round to whole euros.
+#' Rate, loan term, life, method and time until operational do not scale.
+#' Without a positive revenue the factor is 1 and scaled is FALSE.
+fpa_equipement_scaled_example <- function(annual_revenue) {
+  d <- FPA_EQUIP_DEFAULTS
+  ca <- suppressWarnings(as.numeric(annual_revenue %||% NA_real_))
+  ok <- length(ca) == 1L && is.finite(ca) && ca > 0
+  f <- if (ok) ca / FPA_EQUIP_WEB_TURNOVER else 1
+  fit <- function(key, x) {
+    lim <- FPA_EQUIP_LIMITS[[key]]
+    v <- round(x)
+    list(v = min(lim[[2]], max(lim[[1]], v)), capped = v > lim[[2]] || v < lim[[1]])
+  }
+  price <- fit("price", d$price * f)
+  loan <- fit("loan", d$loan * f)
+  margin <- fit("margin", d$margin * f)
+  savings <- fit("savings", d$savings * f)
+  capped <- c(price = price$capped, loan = loan$capped, margin = margin$capped, savings = savings$capped)
+  list(
+    price = price$v, loan = min(loan$v, price$v), rate = d$rate, term = d$term, life = d$life,
+    margin = margin$v, savings = savings$v, delay = d$delay, method = d$method,
+    factor = f, revenue = if (ok) ca else NA_real_, scaled = ok,
+    capped = names(capped)[capped]
+  )
+}
+
+#' The label under the example button: the factor and both revenues, or why it is not scaled.
+fpa_equipement_example_note <- function(ex, lang = fpa_lang_current()) {
+  if (!isTRUE(ex$scaled)) return(fpa_screen("eqw_shiny_example_plain"))
+  txt <- fpa_screen(
+    "eqw_shiny_example_scaled",
+    fpa_eqw_num(ex$factor, 2L, 2L, lang),
+    fpa_treso_format_money(ex$revenue, lang),
+    fpa_treso_format_money(FPA_EQUIP_WEB_TURNOVER, lang)
+  )
+  if (length(ex$capped)) txt <- paste(txt, fpa_screen("eqw_shiny_example_capped"))
+  txt
+}
 
 fpa_equipement_deg_coef <- function(life_years) {
   if (life_years < 3) return(0)

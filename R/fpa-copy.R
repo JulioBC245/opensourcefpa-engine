@@ -8106,8 +8106,11 @@ fpa_copy <- list(
   eqw_ariaRes = c(fr = "Résultat cumulé au mois %s : %s.", en = "Cumulative result in month %s: %s."),
   eqw_ariaPayback = c(fr = "Équilibre atteint au mois %s, avec %s de sorties cumulées.", en = "Break-even in month %s, with %s of cumulative cash out."),
   eqw_ariaNever = c(fr = "Équilibre non atteint sur %s mois.", en = "No break-even within %s months."),
-  eqw_shiny_assumYours = c(fr = "Saisis par vous : prix, emprunt, taux, durées, délai de mise en service, marge ou économies et mois d’achat. Rien n’est rempli à votre place, sauf si vous reprenez l’exemple du site.", en = "Entered by you: price, loan, rate, periods, time until operational, margin or savings and purchase month. Nothing is filled in for you unless you load the website example."),
-  eqw_shiny_example_btn = c(fr = "Reprendre l’exemple du site", en = "Load the website example"),
+  eqw_shiny_assumYours = c(fr = "Saisis par vous : prix, emprunt, taux, durées, délai de mise en service, marge ou économies et mois d’achat. À l’ouverture, la fiche montre l’exemple du site adapté à la taille de l’entreprise.", en = "Entered by you: price, loan, rate, periods, time until operational, margin or savings and purchase month. On opening, the card shows the website example adapted to the size of the company."),
+  eqw_shiny_example_btn = c(fr = "Reprendre l’exemple", en = "Load the example again"),
+  eqw_shiny_example_scaled = c(fr = "Exemple adapté à la taille de l’entreprise : prix, emprunt, marge et économies du site × %s (chiffre d’affaires %s contre %s pour l’exemple du site). Taux et durées restent ceux du site. Remplacez-les par les vôtres.", en = "Example adapted to the size of the company: the website price, loan, margin and savings × %s (revenue %s against %s for the website example). Rate and periods stay as on the website. Replace them with your own."),
+  eqw_shiny_example_plain = c(fr = "Valeurs d’exemple du site : le chiffre d’affaires du dossier manque pour les adapter à la taille de l’entreprise. Remplacez-les par les vôtres.", en = "Website example values: the dossier revenue is missing, so they are not adapted to the size of the company. Replace them with your own."),
+  eqw_shiny_example_capped = c(fr = "Un montant dépassait la limite du champ : il est ramené à la limite.", en = "One amount went past the field limit: it is set to the limit."),
   eqw_shiny_rate_unset = c(fr = "à choisir", en = "to choose"),
   eqw_shiny_saved_title = c(fr = "Vos investissements enregistrés", en = "Your saved investments"),
   eqw_shiny_saved_hint = c(fr = "Chaque fiche enregistrée peut être ajoutée aux scénarios et choisie dans Impact.", en = "Each saved card can be added to the scenarios and chosen in Impact.")
