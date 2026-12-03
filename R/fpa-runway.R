@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-runway.R — Cash runway (Trésorerie): months until the floor, DSO lever.
-# LAST CHANGE: 2026-12-01
+# LAST CHANGE: 2026-12-03
 #
 # Same arithmetic as the website calculator: 30-day months, amounts to the cent.
 # This is not fpa_build_wc(). That function uses the calendar length of the month.
@@ -62,6 +62,50 @@ fpa_treso_compute <- function(bank, flow, floor, dso_cur, dso_new, sales) {
     already = start < floor_c,
     never = start >= floor_c && flow_c >= 0
   )
+}
+
+#' Website example inputs (fpa-web lib/events/tresoreriePage.ts, TRESORERIE_DEFAULTS).
+FPA_TRESO_DEFAULTS <- list(bank = 50000, flow = -8000, floor = 10000, dso_cur = 45, sales = 100000)
+#' Annual revenue of the website example company (fpa-web lib/events/registry.ts, smeScaleTurnoverEur).
+FPA_TRESO_WEB_TURNOVER <- 8000000
+
+#' The website example scaled to the dossier: factor = annual revenue / 8 000 000 €.
+#' Bank, monthly flow, floor and monthly revenue scale and round to whole euros, inside the field limits.
+#' Days do not scale: current DSO 45, the lever starts 5 days lower.
+#' Without a positive revenue the factor is 1 and scaled is FALSE.
+fpa_treso_scaled_example <- function(annual_revenue) {
+  d <- FPA_TRESO_DEFAULTS
+  ca <- suppressWarnings(as.numeric(annual_revenue %||% NA_real_))
+  ok <- length(ca) == 1L && is.finite(ca) && ca > 0
+  f <- if (ok) ca / FPA_TRESO_WEB_TURNOVER else 1
+  out <- list()
+  capped <- character()
+  for (key in c("bank", "flow", "floor", "sales")) {
+    v <- fpa_treso_euro_round(d[[key]] * f)
+    lim <- fpa_treso_clamp(key, v)
+    if (abs(lim - v) > 1e-9) capped <- c(capped, key)
+    out[[key]] <- lim
+  }
+  out$dso_cur <- d$dso_cur
+  out$dso_new <- fpa_treso_clamp("dso_new", d$dso_cur + FPA_TRESO_DSO_OFFSET)
+  out$factor <- f
+  out$revenue <- if (ok) ca else NA_real_
+  out$scaled <- ok
+  out$capped <- capped
+  out
+}
+
+#' The label under the example button: the factor and both revenues, or why it is not scaled.
+fpa_treso_example_note <- function(ex, lang = fpa_lang_current()) {
+  if (!isTRUE(ex$scaled)) return(fpa_screen("runway_example_plain"))
+  fac <- formatC(ex$factor, format = "f", digits = 2, big.mark = "", decimal.mark = if (identical(lang, "en")) "." else ",")
+  txt <- fpa_screen(
+    "runway_example_scaled", fac,
+    fpa_treso_format_money(ex$revenue, lang),
+    fpa_treso_format_money(FPA_TRESO_WEB_TURNOVER, lang)
+  )
+  if (length(ex$capped)) txt <- paste(txt, fpa_screen("runway_example_capped"))
+  txt
 }
 
 fpa_treso_nice_ceil <- function(v) {
@@ -521,6 +565,15 @@ fpa_treso_curve <- function(start_eur, floor, y_max, x_max) {
   data.frame(month = months, burn = burns, stringsAsFactors = FALSE)
 }
 
+#' Marker label side: right of the point in the left half of the axis, left of it in the right half,
+#' so « mois 8 · août 2027 » stays inside a narrow panel.
+fpa_treso_point_textpos <- function(px, x_max) {
+  px <- suppressWarnings(as.numeric(px))
+  x_max <- suppressWarnings(as.numeric(x_max))
+  if (!length(px) || !is.finite(px[[1]]) || !length(x_max) || !is.finite(x_max[[1]]) || x_max[[1]] <= 0) return("top right")
+  if (px[[1]] > x_max[[1]] / 2) "top left" else "top right"
+}
+
 fpa_treso_plotly <- function(res) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   g <- fpa_treso_chart_geom(res)
@@ -559,7 +612,7 @@ fpa_treso_plotly <- function(res) {
   }
   p <- plotly::add_trace(
     p, x = px, y = py, type = "scatter", mode = "markers+text",
-    name = point_lab, text = point_lab, textposition = "top right",
+    name = point_lab, text = point_lab, textposition = fpa_treso_point_textpos(px, g$x_max), cliponaxis = FALSE,
     marker = list(size = 11, color = if (isTRUE(res$already)) pal$outflow else pal$inflow),
     hoverinfo = "skip", showlegend = FALSE
   )

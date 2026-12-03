@@ -128,7 +128,7 @@ fpa_banner <- function(module, res) {
   if (isTRUE(res$already)) {
     addon <- fpa_screen("banner_note_already")
   } else if (isTRUE(res$never)) {
-    addon <- fpa_screen("banner_note_never")
+    addon <- fpa_screen("banner_note_never", fpa_treso_format_money(res$flow, lang, signed = TRUE))
     tone <- "pos"
   } else {
     cap <- suppressWarnings(as.numeric(res$axis_cap %||% NA_real_))

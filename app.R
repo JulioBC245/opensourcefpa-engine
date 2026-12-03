@@ -13548,6 +13548,19 @@ ui <- bslib::page_navbar(
       .fpa-runway .chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; font-size: 13px; font-weight: 700; background: #ece6da; color: #8a8175; }
       .fpa-runway .chip.free { background: #dcefe2; color: #1f4d3a; box-shadow: inset 0 0 0 1px #2f8a57; }
       .fpa-runway .chip.cost { background: #fbe3d4; color: #8a3a12; box-shadow: inset 0 0 0 1px #c45c26; }
+      .fpa-runway .tr-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-top: 10px; }
+      .fpa-runway .tr-col { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+      .fpa-runway .tr-sec { border: 1px solid #e6edef; border-radius: 10px; padding: 12px 14px; background: #fff; min-width: 0; }
+      .fpa-runway .tr-sec h3 { margin: 0 0 8px; font-size: 15px; color: #0f2f3a; line-height: 1.3; }
+      .fpa-runway .tr-sec .table-wrap { max-height: 360px; overflow: auto; }
+      .fpa-runway .tr-fields { grid-template-columns: 1fr; align-items: start; }
+      .fpa-runway .tr-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fpa-runway .tr-btns .btn.eq-example { margin: 0 0 8px; border-radius: 8px; }
+      .fpa-runway .tr-btns .btn.eq-example:hover, .fpa-runway .tr-btns .btn.eq-example:focus { background: #1f4e5f; color: #fff; }
+      .fpa-runway p.example { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #f2f7f8; color: #0f2f3a; font-size: 12.5px; line-height: 1.4; }
+      .fpa-runway .tr-field .field { margin: 2px 0 6px; }
+      .fpa-runway .tr-field .field .hint { margin: 2px 0 0; }
+      .fpa-runway .tr-sec .table-wrap th { position: sticky; top: 0; }
       .fpa-eq { --eq-in: #1f4e5f; --eq-out: #c45c26; --eq-ink: #0f2f3a; --eq-muted: #3d4c54; --eq-line: #e6edef; --eq-neg: #8c3a3a; }
       .fpa-eq .eq-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
       .fpa-eq .eq-col { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -14195,73 +14208,105 @@ ui <- bslib::page_navbar(
         class = "fpa-runway",
         shiny::tags$h2(fpa_screen("runway_h1")),
         shiny::tags$p(class = "lead", fpa_screen("runway_lead")),
+        # Website order: the banner on top, then the chart and the lever, then the inputs, the table and the assumptions.
+        shiny::uiOutput("runway_head"),
         shiny::div(
-          class = "fields",
-          runway_field("runway_bank", "runway_lab_bank", 1000),
-          runway_field("runway_flow", "runway_lab_flow", 500),
-          runway_field("runway_floor", "runway_lab_floor", 1000),
-          runway_field("runway_dso_cur", "runway_lab_dso_cur", 1),
-          runway_field("runway_sales", "runway_lab_sales", 1000)
-        ),
-        shiny::uiOutput("runway_field_notes"),
-        shiny::div(
-          class = "pick",
-          shiny::radioButtons(
-            "runway_flow_mode", fpa_screen("runway_flow_pick"),
-            choices = stats::setNames(
-              c("last", "m3", "m6", "own"),
-              c(
-                fpa_screen("runway_flow_last"),
-                fpa_screen("runway_flow_3"),
-                fpa_screen("runway_flow_6"),
-                fpa_screen("runway_flow_own")
-              )
+          class = "tr-grid",
+          shiny::div(
+            class = "tr-col",
+            shiny::div(
+              class = "tr-sec",
+              shiny::tags$h3(fpa_screen("runway_chart_title")),
+              shiny::tags$p(class = "note", fpa_screen("runway_axis_burn")),
+              if (FPA_HAS_PLOTLY) plotly::plotlyOutput("runway_plot", height = "260px") else shiny::plotOutput("runway_plot", height = "260px"),
+              shiny::tags$p(class = "note", fpa_screen("runway_caption"))
             ),
-            selected = "last",
-            inline = FALSE
-          ),
-          shiny::uiOutput("runway_flow_caps")
-        ),
-        shiny::uiOutput("runway_bank_opts"),
-        shiny::div(
-          class = "pick",
-          shiny::uiOutput("runway_dso_src"),
-          shiny::textInput("runway_dso_month", fpa_screen("runway_dso_month"), value = "", width = "140px"),
-          shiny::actionButton("runway_dso_save", fpa_screen("runway_dso_save"))
-        ),
-        shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_lever")),
-        shiny::tags$p(class = "hint", fpa_screen("runway_hint_dso")),
-        shiny::tags$div(class = "lever-head", shiny::tags$output(id = "runwayDsoVal", class = "val", `for` = "runwayDsoRange")),
-        shiny::div(
-          class = "num-row",
-          shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "-1", `aria-label` = fpa_screen("runway_dec", fpa_screen("runway_lab_dso")), "\u2212"),
-          shiny::tags$div(
-            class = "range-wrap dso-wrap", id = "runwayDsoWrap", style = "flex:1 1 auto;",
-            shiny::tags$input(type = "range", id = "runwayDsoRange", min = "0", max = "120", step = "1", value = "0"),
-            shiny::tags$div(
-              class = "ref-band",
-              shiny::tags$span(class = "ref-tick", id = "runwayDsoTick"),
-              shiny::tags$span(class = "ref-lab", id = "runwayDsoRef")
+            shiny::div(
+              class = "tr-sec",
+              shiny::tags$h3(fpa_screen("runway_lever")),
+              shiny::tags$div(class = "lever-head", shiny::tags$output(id = "runwayDsoVal", class = "val", `for` = "runwayDsoRange")),
+              shiny::div(
+                class = "num-row",
+                shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "-1", `aria-label` = fpa_screen("runway_dec", fpa_screen("runway_lab_dso")), "\u2212"),
+                shiny::tags$div(
+                  class = "range-wrap dso-wrap", id = "runwayDsoWrap", style = "flex:1 1 auto;",
+                  shiny::tags$input(type = "range", id = "runwayDsoRange", min = "0", max = "120", step = "1", value = "0"),
+                  shiny::tags$div(
+                    class = "ref-band",
+                    shiny::tags$span(class = "ref-tick", id = "runwayDsoTick"),
+                    shiny::tags$span(class = "ref-lab", id = "runwayDsoRef")
+                  )
+                ),
+                shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "1", `aria-label` = fpa_screen("runway_inc", fpa_screen("runway_lab_dso")), "+")
+              ),
+              shiny::uiOutput("runway_release"),
+              shiny::tags$p(class = "hint", fpa_screen("runway_hint_dso"))
             )
           ),
-          shiny::tags$button(type = "button", class = "fpa-step fpa-runway-dso-step", `data-dir` = "1", `aria-label` = fpa_screen("runway_inc", fpa_screen("runway_lab_dso")), "+")
-        ),
-        shiny::uiOutput("runway_release"),
-        shiny::uiOutput("runway_head"),
-        shiny::tags$p(class = "note", fpa_screen("runway_axis_burn")),
-        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("runway_plot", height = "230px") else shiny::plotOutput("runway_plot", height = "230px"),
-        shiny::tags$p(class = "note", fpa_screen("runway_caption")),
-        shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_table_title")),
-        shiny::tags$p(class = "note", fpa_screen("runway_table_note")),
-        shiny::uiOutput("runway_table"),
-        shiny::tags$h3(style = "margin:12px 0 4px;font-size:15px;color:#0f2f3a;", fpa_screen("runway_assum_title")),
-        shiny::tags$ul(
-          style = "margin:0;padding-left:18px;color:#3d4c54;font-size:13px;line-height:1.45;",
-          shiny::tags$li(fpa_screen("runway_assum_yours")),
-          shiny::tags$li(fpa_screen("runway_assum_flow")),
-          shiny::tags$li(fpa_screen("runway_assum_dso")),
-          shiny::tags$li(fpa_screen("runway_assum_months")),
-          shiny::tags$li(fpa_screen("runway_assum_excl"))
+          shiny::div(
+            class = "tr-col",
+            shiny::div(
+              class = "tr-sec",
+              shiny::tags$h3(fpa_screen("runway_inputs")),
+              shiny::div(
+                class = "tr-btns",
+                shiny::actionButton("runway_example", fpa_screen("runway_example_btn"), class = "btn eq-example", icon = shiny::icon("file-lines")),
+                shiny::actionButton("runway_dossier", fpa_screen("runway_dossier_btn"), class = "btn eq-example", icon = shiny::icon("rotate-left"))
+              ),
+              shiny::uiOutput("runway_example_note"),
+              shiny::div(
+                class = "fields tr-fields",
+                shiny::div(class = "tr-field", runway_field("runway_bank", "runway_lab_bank", 1000), shiny::uiOutput("runway_note_bank")),
+                shiny::div(class = "tr-field", runway_field("runway_flow", "runway_lab_flow", 500), shiny::uiOutput("runway_note_flow")),
+                shiny::div(class = "tr-field", runway_field("runway_floor", "runway_lab_floor", 1000), shiny::uiOutput("runway_note_floor")),
+                shiny::div(class = "tr-field", runway_field("runway_dso_cur", "runway_lab_dso_cur", 1), shiny::uiOutput("runway_note_dso_cur")),
+                shiny::div(class = "tr-field", runway_field("runway_sales", "runway_lab_sales", 1000), shiny::uiOutput("runway_note_sales"))
+              ),
+              shiny::div(
+                class = "pick",
+                shiny::radioButtons(
+                  "runway_flow_mode", fpa_screen("runway_flow_pick"),
+                  choices = stats::setNames(
+                    c("last", "m3", "m6", "own"),
+                    c(
+                      fpa_screen("runway_flow_last"),
+                      fpa_screen("runway_flow_3"),
+                      fpa_screen("runway_flow_6"),
+                      fpa_screen("runway_flow_own")
+                    )
+                  ),
+                  selected = "last",
+                  inline = FALSE
+                ),
+                shiny::uiOutput("runway_flow_caps")
+              ),
+              shiny::uiOutput("runway_bank_opts"),
+              shiny::div(
+                class = "pick",
+                shiny::uiOutput("runway_dso_src"),
+                shiny::textInput("runway_dso_month", fpa_screen("runway_dso_month"), value = "", width = "140px"),
+                shiny::actionButton("runway_dso_save", fpa_screen("runway_dso_save"))
+              )
+            ),
+            shiny::div(
+              class = "tr-sec",
+              shiny::tags$h3(fpa_screen("runway_table_title")),
+              shiny::uiOutput("runway_table"),
+              shiny::tags$p(class = "note", fpa_screen("runway_table_note"))
+            ),
+            shiny::div(
+              class = "tr-sec",
+              shiny::tags$h3(fpa_screen("runway_assum_title")),
+              shiny::tags$ul(
+                style = "margin:0;padding-left:18px;color:#3d4c54;font-size:13px;line-height:1.45;",
+                shiny::tags$li(fpa_screen("runway_assum_yours")),
+                shiny::tags$li(fpa_screen("runway_assum_flow")),
+                shiny::tags$li(fpa_screen("runway_assum_dso")),
+                shiny::tags$li(fpa_screen("runway_assum_months")),
+                shiny::tags$li(fpa_screen("runway_assum_excl"))
+              )
+            )
+          )
         ),
         shiny::tags$script(HTML("
           $(document).on('click', '.fpa-runway-step', function() {
@@ -16849,6 +16894,8 @@ server <- function(input, output, session) {
     flow_mode = "last", bank_pick = "", dso_origin = "",
     src = list(period = "", bank_from = "", missing = character())
   )
+  runway_example <- shiny::reactiveVal(NULL)
+  runway_example_on <- shiny::reactiveVal(FALSE)
   runway_fmt <- function(key, value) {
     if (!is.finite(value)) return("")
     if (key %in% c("dso_cur", "dso_new")) return(as.character(as.integer(round(value))))
@@ -16865,6 +16912,7 @@ server <- function(input, output, session) {
     if (!is.null(id)) shiny::updateTextInput(session, id, value = txt)
   }
   runway_take <- function(key, raw) {
+    if (!identical(key, "dso_new")) runway_example_on(FALSE)
     days <- key %in% c("dso_cur", "dso_new")
     parsed <- fpa_treso_parse(key, raw)
     if (is.null(parsed)) {
@@ -16957,6 +17005,39 @@ server <- function(input, output, session) {
     runway$bank_pick <- "declared"
     runway$touched <- setdiff(runway$touched, "bank")
   }, ignoreInit = TRUE)
+  # The website example scaled by the dossier revenue (last closed year, as on the Équipement card).
+  # The card opens on the dossier figures; this button replaces them with the example. The stored floor is not written.
+  shiny::observeEvent(input$runway_example, {
+    p <- pack()
+    ca <- tryCatch(fpa_copper_map(if (isTRUE(p$ok)) p else list())$ca, error = function(e) NA_real_)
+    d <- fpa_treso_scaled_example(ca)
+    runway_example(d)
+    runway_example_on(TRUE)
+    runway$err <- list()
+    runway$dso_touched <- FALSE
+    runway$touched <- c("bank", "flow", "floor", "dso_cur", "sales")
+    for (k in c("bank", "flow", "floor", "dso_cur", "sales")) {
+      runway[[k]] <- d[[k]]
+      runway_push(k, d[[k]])
+    }
+    runway$dso_new <- d$dso_new
+    runway$flow_mode <- "own"
+    shiny::updateRadioButtons(session, "runway_flow_mode", selected = "own")
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_dossier, {
+    runway_example_on(FALSE)
+    runway$err <- list()
+    runway$dso_touched <- FALSE
+    runway$bank_pick <- ""
+    runway$touched <- character()
+    runway$flow_mode <- "last"
+    shiny::updateRadioButtons(session, "runway_flow_mode", selected = "last")
+  }, ignoreInit = TRUE)
+  output$runway_example_note <- shiny::renderUI({
+    d <- runway_example()
+    if (is.null(d) || !isTRUE(runway_example_on())) return(NULL)
+    shiny::tags$p(class = "example", fpa_treso_example_note(d, fpa_lang_current()))
+  })
   shiny::observeEvent(input$runway_bank, {
     if (identical(input$runway_bank %||% "", runway$echo$bank %||% "")) return()
     runway_take("bank", input$runway_bank)
@@ -17555,12 +17636,16 @@ server <- function(input, output, session) {
     }
     shiny::tagList(shiny::tags$p(class = "hint src", label), est)
   })
-  output$runway_field_notes <- shiny::renderUI({
+  # One hint block under each field, as on the website.
+  runway_note_ui <- function(key, hint_key, miss_key) {
     src <- runway$src
     err <- runway$err
+    example_on <- isTRUE(runway_example_on())
     note_for <- function(key, hint_key, miss_key) {
       bits <- list(shiny::tags$p(class = "hint", fpa_screen(hint_key)))
-      if (identical(key, "floor")) {
+      if (example_on) {
+        # Example values: no dossier source line under the field.
+      } else if (identical(key, "floor")) {
         from <- src$floor_from %||% ""
         if ("floor" %in% (runway$touched %||% character()) || identical(from, "stored")) {
           bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_stored"))
@@ -17579,15 +17664,13 @@ server <- function(input, output, session) {
       }
       shiny::div(class = "field", bits)
     }
-    shiny::div(
-      class = "fields",
-      note_for("bank", "runway_hint_bank", "runway_miss_bank"),
-      note_for("flow", "runway_hint_flow", "runway_miss_flow"),
-      note_for("floor", "runway_hint_floor", "runway_miss_bank"),
-      note_for("dso_cur", "runway_hint_dso_cur", "runway_miss_dso"),
-      note_for("sales", "runway_hint_sales", "runway_miss_sales")
-    )
-  })
+    note_for(key, hint_key, miss_key)
+  }
+  output$runway_note_bank <- shiny::renderUI(runway_note_ui("bank", "runway_hint_bank", "runway_miss_bank"))
+  output$runway_note_flow <- shiny::renderUI(runway_note_ui("flow", "runway_hint_flow", "runway_miss_flow"))
+  output$runway_note_floor <- shiny::renderUI(runway_note_ui("floor", "runway_hint_floor", "runway_miss_bank"))
+  output$runway_note_dso_cur <- shiny::renderUI(runway_note_ui("dso_cur", "runway_hint_dso_cur", "runway_miss_dso"))
+  output$runway_note_sales <- shiny::renderUI(runway_note_ui("sales", "runway_hint_sales", "runway_miss_sales"))
   output$runway_release <- shiny::renderUI({
     res <- runway_res()
     if (is.null(res)) return(NULL)

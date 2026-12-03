@@ -7625,6 +7625,11 @@ fpa_copy <- list(
   ),
   runway_err_clamp = c(fr = "Valeur ramenée à %s, la limite de ce champ.", en = "Value set to %s, the limit for this field."),
   runway_inputs = c(fr = "Votre trésorerie", en = "Your cash"),
+  runway_example_btn = c(fr = "Charger l’exemple", en = "Load the example"),
+  runway_dossier_btn = c(fr = "Reprendre les chiffres du dossier", en = "Back to the dossier figures"),
+  runway_example_scaled = c(fr = "Exemple adapté à la taille de l’entreprise : trésorerie, flux, seuil et chiffre d’affaires du site × %s (chiffre d’affaires %s contre %s pour l’exemple du site). Les délais en jours restent ceux du site. Remplacez-les par les vôtres.", en = "Example adapted to the size of the company: the website cash, flow, floor and revenue × %s (revenue %s against %s for the website example). Days stay as on the website. Replace them with your own."),
+  runway_example_plain = c(fr = "Valeurs d’exemple du site : le chiffre d’affaires du dossier manque pour les adapter à la taille de l’entreprise. Remplacez-les par les vôtres.", en = "Website example values: the dossier revenue is missing, so they are not adapted to the size of the company. Replace them with your own."),
+  runway_example_capped = c(fr = "Un montant dépassait la limite du champ : il est ramené à la limite.", en = "One amount went past the field limit: it is set to the limit."),
   runway_lab_bank = c(fr = "Trésorerie en banque aujourd’hui", en = "Cash in the bank today"),
   runway_hint_bank = c(fr = "Solde de vos comptes bancaires.", en = "Balance of your bank accounts."),
   runway_lab_flow = c(fr = "Flux de trésorerie par mois", en = "Cash flow per month"),
@@ -7654,12 +7659,12 @@ fpa_copy <- list(
   banner_runway_slot_already = c(fr = "déjà atteint", en = "already"),
   banner_runway_slot_never = c(fr = "non atteint", en = "not reached"),
   banner_note_already = c(
-    fr = "À noter : la trésorerie est déjà sous le seuil.",
-    en = "Note: cash is already below the floor."
+    fr = "À noter : déjà sous le seuil.",
+    en = "Note: already below the floor."
   ),
   banner_note_never = c(
-    fr = "À noter : à ce rythme, le solde ne passe pas sous le seuil.",
-    en = "Note: at this rate the balance does not fall below the floor."
+    fr = "À noter : pas de passage sous le seuil à ce rythme. Le flux mensuel est de %s. Aucune date n’est calculée.",
+    en = "Note: does not fall below the floor at this rate. The monthly flow is %s. No date is calculated."
   ),
   banner_note_past = c(
     fr = "À noter : ce mois est au-delà de l’axe du graphique.",
