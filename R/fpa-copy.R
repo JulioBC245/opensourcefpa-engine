@@ -4052,6 +4052,10 @@ fpa_copy <- list(
   saved_empty = c(fr = "Aucune fiche enregistrée.", en = "No saved card yet."),
   saved_need = c(fr = "Donnez un nom à la fiche.", en = "Give the card a name."),
   saved_scn = c(fr = "Fiches dans ce scénario", en = "Cards in this scenario"),
+  saved_after_window = c(
+    fr = "À noter : « %s » démarre en %s, après la période simulée (jusqu’à %s) : effet 0 sur cette période.",
+    en = "Note: « %s » starts in %s, after the simulated period (up to %s): no effect on this period."
+  ),
   obj_mixes_ready = c(
     fr = "%s mixes pour %s en %s. Le plus proche atteint %s EUR (écart %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
     en = "%s mixes for %s in %s. The closest reaches %s EUR (gap %s). Add a mix to the scenarios to set it on the dials."
