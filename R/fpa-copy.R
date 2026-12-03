@@ -3074,6 +3074,20 @@ fpa_copy <- list(
   synth_queue_none = c(fr = "Rien en attente.", en = "Nothing waiting."),
   synth_hero_oi = c(fr = "Résultat mensuel", en = "Monthly result"),
   synth_hero_cash = c(fr = "Trajectoire de trésorerie", en = "Cash path"),
+  synth_oi_series = c(fr = "Résultat d'exploitation", en = "Operating result"),
+  synth_oi_margin = c(fr = "Marge d'exploitation", en = "Operating margin"),
+  synth_oi_span = c(
+    fr = "De %s à %s, le résultat passe de %s € à %s € (%s €). L'axe part du plus bas du graphique, pas de zéro. La ligne ocre est la marge d'exploitation.",
+    en = "From %s to %s, the result moves from %s EUR to %s EUR (%s EUR). The axis starts at the low point of the chart, not at zero. The ochre line is the operating margin."
+  ),
+  synth_drivers_title_ly = c(
+    fr = "Ce qui explique l'évolution (par rapport à l'an dernier)",
+    en = "What explains the move (against last year)"
+  ),
+  synth_driver_ly = c(
+    fr = "Écart avec l'an dernier",
+    en = "Gap versus last year"
+  ),
   synth_yscale_fit = c(fr = "Axe Y : ajusté aux données", en = "Y-axis: fitted to data"),
   synth_yscale_zero = c(fr = "Axe Y : départ à zéro", en = "Y-axis: starts at zero"),
   bridge_win_1 = c(fr = "Un mois", en = "One month"),

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-synthese.R — What the summary page is allowed to say.
-# LAST CHANGE: 2026-10-11
+# LAST CHANGE: 2026-12-03
 # Realized months and forecast months stay apart. Unknown status stays unknown.
 # One presentation model feeds the decision page: finding, cards, cash, evidence.
 
@@ -1001,19 +1001,88 @@ fpa_synth_cash_breaches <- function(cash, status = NULL, floor = 0) {
   )
 }
 
+#' Axis that starts at the low point of the series, never forced through zero.
+fpa_synth_oi_axis <- function(values) {
+  v <- suppressWarnings(as.numeric(values))
+  v <- v[is.finite(v)]
+  if (!length(v)) return(c(0, 1))
+  lo <- min(v)
+  hi <- max(v)
+  span <- hi - lo
+  pad <- if (span < 1) max(1, abs(hi) * 0.05) else span * 0.12
+  c(lo - pad, hi + pad)
+}
+
+#' Same lines as the open-month bridge, measured against the same months one year earlier.
+fpa_synth_driver_vs_ly <- function(full, slice) {
+  empty <- data.frame(
+    line = character(), label = character(), effect = numeric(),
+    kind = character(), stringsAsFactors = FALSE
+  )
+  if (is.null(full) || !nrow(full) || is.null(slice) || !nrow(slice)) return(empty)
+  prior_p <- vapply(as.character(slice$periode), fpa_synthese_month_back, character(1))
+  hit <- prior_p %in% as.character(full$periode)
+  if (!any(hit)) return(empty)
+  lines <- intersect(c("REV", "COGS", "PAYROLL", "OPEX_OTHER", "OI"), names(slice))
+  out <- list()
+  for (ln in lines) {
+    now <- suppressWarnings(as.numeric(slice[[ln]][hit]))
+    pri <- suppressWarnings(as.numeric(full[[ln]][match(prior_p[hit], as.character(full$periode))]))
+    ok <- is.finite(now) & is.finite(pri)
+    if (!any(ok)) next
+    delta <- sum(now[ok]) - sum(pri[ok])
+    sign_ni <- tryCatch(fpa_pnl_ni_sign(ln), error = function(e) 1)
+    if (!is.finite(sign_ni) || sign_ni == 0) sign_ni <- if (identical(ln, "OI")) 1 else 0
+    effect <- delta * sign_ni
+    if (!is.finite(effect) || abs(effect) < 500) next
+    out[[length(out) + 1L]] <- data.frame(
+      line = ln,
+      label = if (identical(ln, "OI")) fpa_txt("synth_oi_series") else tryCatch(fpa_line_fr(ln), error = function(e) ln),
+      effect = effect,
+      kind = fpa_txt("synth_driver_ly"),
+      stringsAsFactors = FALSE
+    )
+  }
+  if (!length(out)) return(empty)
+  df <- do.call(rbind, out)
+  df <- df[order(-abs(df$effect)), , drop = FALSE]
+  top <- head(df, 3L)
+  oi_now <- suppressWarnings(as.numeric(slice$OI[hit]))
+  oi_pri <- suppressWarnings(as.numeric(full$OI[match(prior_p[hit], as.character(full$periode))]))
+  ok <- is.finite(oi_now) & is.finite(oi_pri)
+  if (any(ok)) {
+    total_move <- sum(oi_now[ok]) - sum(oi_pri[ok])
+    explained <- sum(top$effect[top$line != "OI"])
+    if ("OI" %in% top$line) explained <- sum(top$effect[top$line != "OI"])
+    resid <- total_move - explained
+    if (is.finite(resid) && abs(resid) >= 1 && !"OI" %in% top$line) {
+      top <- rbind(top, data.frame(
+        line = "RESIDUAL",
+        label = fpa_txt("loc_residual_unallocated"),
+        effect = resid,
+        kind = fpa_txt("synth_driver_ly"),
+        stringsAsFactors = FALSE
+      ))
+    }
+  }
+  top
+}
+
 #' Material P&L contributors on open months (top 3 by absolute signed move vs closed average).
+#' When that comparison has nothing to say, the same block uses last year.
 fpa_synth_driver_rows <- function(pnl, status = NULL, fy_months = character()) {
   empty <- data.frame(
     line = character(), label = character(), effect = numeric(),
     kind = character(), stringsAsFactors = FALSE
   )
   if (is.null(pnl) || !nrow(pnl)) return(empty)
-  frame <- fpa_synthese_frame(pnl, status, NULL)
+  frame_all <- fpa_synthese_frame(pnl, status, NULL)
+  frame <- frame_all
   if (length(fy_months)) frame <- frame[frame$periode %in% fy_months, , drop = FALSE]
   if (!nrow(frame)) return(empty)
   actual <- frame$etat == "réalisé"
   forecast <- frame$etat == "prévision"
-  if (!any(actual) || !any(forecast)) return(empty)
+  if (!any(actual) || !any(forecast)) return(fpa_synth_driver_vs_ly(frame_all, frame))
   lines <- intersect(c("REV", "COGS", "PAYROLL", "OPEX_OTHER", "OI"), names(frame))
   out <- list()
   for (ln in lines) {
@@ -1035,7 +1104,7 @@ fpa_synth_driver_rows <- function(pnl, status = NULL, fy_months = character()) {
       stringsAsFactors = FALSE
     )
   }
-  if (!length(out)) return(empty)
+  if (!length(out)) return(fpa_synth_driver_vs_ly(frame_all, frame))
   df <- do.call(rbind, out)
   df <- df[order(-abs(df$effect)), , drop = FALSE]
   top <- head(df, 3L)
