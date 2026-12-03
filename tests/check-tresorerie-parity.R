@@ -99,5 +99,15 @@ check("huge revenue: capped at the field limits and flagged", identical(sort(ex$
 ex <- fpa_treso_scaled_example(13380000)
 check("scaled note names the factor and both revenues", grepl("× 1,67 (chiffre d’affaires 13\u202f380\u202f000 € contre 8\u202f000\u202f000 €", fpa_treso_example_note(ex, "fr"), fixed = TRUE))
 
+# Marker label stays inside the panel: left of the point past the middle of the axis.
+check("marker label sits left of a point past mid-axis", identical(fpa_treso_point_textpos(8, 12), "top left") && identical(fpa_treso_point_textpos(12, 12), "top left"))
+check("marker label sits right of a point before mid-axis", identical(fpa_treso_point_textpos(0, 12), "top right") && identical(fpa_treso_point_textpos(6, 12), "top right"))
+if (requireNamespace("plotly", quietly = TRUE)) {
+  pb <- plotly::plotly_build(fpa_treso_plotly(utils::modifyList(site, list(as_of = "2026-12"))))
+  marker <- Filter(function(tr) identical(tr$mode, "markers+text"), pb$x$data)
+  check("site chart: the month label is drawn left of the point and not clipped",
+    length(marker) == 1L && identical(marker[[1]]$textposition, "top left") && identical(marker[[1]]$cliponaxis, FALSE))
+}
+
 cat(sprintf("\ncheck-tresorerie-parity: %d passed, %d failed\n", pass, fail))
 if (fail > 0L) quit(status = 1L)

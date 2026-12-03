@@ -565,6 +565,15 @@ fpa_treso_curve <- function(start_eur, floor, y_max, x_max) {
   data.frame(month = months, burn = burns, stringsAsFactors = FALSE)
 }
 
+#' Marker label side: right of the point in the left half of the axis, left of it in the right half,
+#' so « mois 8 · août 2027 » stays inside a narrow panel.
+fpa_treso_point_textpos <- function(px, x_max) {
+  px <- suppressWarnings(as.numeric(px))
+  x_max <- suppressWarnings(as.numeric(x_max))
+  if (!length(px) || !is.finite(px[[1]]) || !length(x_max) || !is.finite(x_max[[1]]) || x_max[[1]] <= 0) return("top right")
+  if (px[[1]] > x_max[[1]] / 2) "top left" else "top right"
+}
+
 fpa_treso_plotly <- function(res) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   g <- fpa_treso_chart_geom(res)
@@ -603,7 +612,7 @@ fpa_treso_plotly <- function(res) {
   }
   p <- plotly::add_trace(
     p, x = px, y = py, type = "scatter", mode = "markers+text",
-    name = point_lab, text = point_lab, textposition = "top right",
+    name = point_lab, text = point_lab, textposition = fpa_treso_point_textpos(px, g$x_max), cliponaxis = FALSE,
     marker = list(size = 11, color = if (isTRUE(res$already)) pal$outflow else pal$inflow),
     hoverinfo = "skip", showlegend = FALSE
   )
