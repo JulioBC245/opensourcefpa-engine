@@ -11308,9 +11308,10 @@ ui <- bslib::page_navbar(
         }
         .fpa-menu-btn {
           grid-area:menu;
-          display:inline-flex; align-items:center; gap:9px; align-self:center; flex:0 0 auto;
-          height:36px; margin:0 !important; padding:0 14px 0 10px; min-width:0;
-          max-width:220px;
+          display:inline-flex; align-items:center; gap:0; align-self:center; flex:0 0 auto;
+          flex-wrap:wrap; justify-content:center; align-content:flex-start;
+          height:36px; margin:0 !important; padding:0; min-width:36px;
+          max-width:220px; overflow:hidden; box-sizing:border-box;
           border:1px solid rgba(255,255,255,0.55); border-radius:8px;
           background:rgba(255,255,255,0.07); color:#fff; cursor:pointer; text-align:left;
         }
@@ -11318,8 +11319,15 @@ ui <- bslib::page_navbar(
         .fpa-menu-btn[aria-expanded=true] { background:#fff; color:#0f2f3a; border-color:#fff; }
         body.fpa-params-mode .fpa-menu-btn { display:none; }
       }
-      .fpa-menu-btn svg { flex:0 0 auto; }
-      .fpa-menu-txt { display:flex; flex-direction:column; min-width:0; line-height:1.1; }
+      /* The icon fills a 34 px square (36 px button less its border). The
+         label never shrinks: when it does not fit beside the icon it wraps
+         to a second line that the button clips, so a narrow button shows
+         the icon alone, centred, with no sliver of text. */
+      .fpa-menu-btn svg { flex:0 0 auto; display:block; margin:7px; }
+      .fpa-menu-txt {
+        display:flex; flex-direction:column; flex:0 0 auto; min-width:0; max-width:172px;
+        line-height:1.1; padding-right:12px;
+      }
       .fpa-menu-grp {
         font-size:9.5px; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; opacity:0.62;
         white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
