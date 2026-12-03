@@ -43,8 +43,15 @@ fpa_banner <- function(module, res) {
     addon <- ""
     tone <- if (is.null(res$payback)) "neg" else "pos"
     if (isTRUE(res$kind_unset)) addon <- fpa_screen("banner_hire_note_kind")
-    else if (is.null(res$payback)) addon <- fpa_screen("banner_hire_note_never")
+    else if (isTRUE(res$kind_other)) addon <- fpa_screen("banner_hire_note_other")
     lang <- fpa_lang_current()
+    if (!nzchar(addon) && is.null(res$payback)) {
+      addon <- if (is.finite(res$end_balance %||% NA_real_)) {
+        fpa_screen("emw_noteGap", fpa_treso_format_money(res$end_balance, lang))
+      } else {
+        fpa_screen("banner_hire_note_never")
+      }
+    }
     return(list(
       headline = fpa_screen("hire_main", slot),
       subline = fpa_screen("hire_sub", fpa_treso_format_money(res$annual_cost, lang), fpa_treso_format_money(res$monthly_cost, lang)),

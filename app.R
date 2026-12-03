@@ -13601,6 +13601,15 @@ ui <- bslib::page_navbar(
       .fpa-eq .fpa-equip-kind .checkbox input[type=checkbox] { position: absolute; left: 10px; top: 10px; margin: 0; }
       .fpa-eq .fpa-equip-kind .kind-t { display: block; font-weight: 700; color: #0f2f3a; }
       .fpa-eq .fpa-equip-kind .kind-e { display: block; font-weight: 400; color: #3d4c54; font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+      .fpa-eq #hire_kind { width: 100%; margin: 10px 0 8px; }
+      .fpa-eq #hire_kind > .control-label { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: #0f2f3a; }
+      .fpa-eq #hire_kind .radio { margin: 0 0 6px; }
+      .fpa-eq #hire_kind .radio label { display: block; border: 1px solid #c5ced3; border-radius: 8px; padding: 8px 10px 8px 32px; position: relative; cursor: pointer; }
+      .fpa-eq #hire_kind .radio label:has(input:checked) { border-color: #1f4e5f; background: #eef5f6; box-shadow: inset 0 0 0 1px #1f4e5f; }
+      .fpa-eq #hire_kind input[type=radio] { position: absolute; left: 10px; top: 10px; margin: 0; accent-color: #1f4e5f; }
+      .fpa-eq #hire_kind .kind-t { display: block; font-weight: 700; color: #0f2f3a; }
+      .fpa-eq #hire_kind .kind-e { display: block; font-weight: 400; color: #3d4c54; font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+      .fpa-eq .hint.sources a { color: #1f4e5f; }
       .fpa-eq .range-ends { display: flex; justify-content: space-between; font-size: 12px; color: #3d4c54; margin: 11px 40px 6px; }
       .fpa-eq .delay-line { margin: 8px 0 6px; font-weight: 600; color: #0f2f3a; font-size: 13px; line-height: 1.4; }
       .fpa-eq .suggest { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: #f2f7f8; }
@@ -14050,40 +14059,104 @@ ui <- bslib::page_navbar(
       fpaCopperPaint();
     ')),
     shiny::div(
-      id = "hireCard", class = "fpa-runway", style = "display:none;",
+      id = "hireCard", class = "fpa-runway fpa-eq", style = "display:none;",
+      shiny::tags$h2(fpa_screen("emw_h1")),
+      shiny::tags$p(class = "lead", fpa_screen("emw_lead")),
       shiny::uiOutput("hire_banner"),
       shiny::div(
-        class = "fields",
-        shiny::textInput("hire_gross", fpa_screen("hire_lab_gross"), value = ""),
-        shiny::textInput("hire_rate", fpa_screen("hire_lab_rate"), value = "")
-      ),
-      shiny::uiOutput("hire_hints"),
-      shiny::radioButtons(
-        "hire_kind", fpa_screen("hire_kind_q"),
-        choices = stats::setNames(
-          c("unset", "rev", "cost", "none"),
-          c(fpa_screen("hire_kind_unset"), fpa_screen("hire_kind_rev"), fpa_screen("hire_kind_cost"), fpa_screen("hire_kind_none"))
+        class = "eq-grid",
+        shiny::div(
+          class = "eq-col",
+          shiny::div(
+            class = "eq-sec",
+            shiny::tags$h3(fpa_screen("emw_chartTitle")),
+            shiny::uiOutput("hire_chart")
+          ),
+          shiny::conditionalPanel(
+            "input.hire_kind == 'rev' || input.hire_kind == 'cost'",
+            shiny::div(
+              class = "eq-sec",
+              shiny::tags$h3(fpa_screen("emw_rampTitle")),
+              equip_slider("hireRampRange", "hire_ramp_in", "emw_labRamp", "hireRampVal", 1, 12, 1, 4),
+              shiny::uiOutput("hire_ramp_hint")
+            )
+          ),
+          shiny::div(
+            class = "eq-sec",
+            shiny::tags$h3(fpa_screen("emw_startTitle")),
+            equip_slider(
+              "hireStartRange", "hire_start_in", "emw_labStart", "hireStartVal", 0, 17, 1, 0,
+              inside = shiny::tags$span(class = "sugg-mark", id = "hireSuggMark", `aria-hidden` = "true")
+            ),
+            shiny::div(class = "range-ends", shiny::tags$span(id = "hireStartMin"), shiny::tags$span(id = "hireStartMax")),
+            shiny::tags$p(class = "hint", fpa_screen("emw_hintStart")),
+            shiny::div(
+              class = "suggest",
+              shiny::uiOutput("hire_suggest"),
+              shiny::actionButton("hire_apply", fpa_screen("emw_suggestApply"), class = "btn", icon = shiny::icon("calendar-check")),
+              shiny::tags$p(class = "hint", fpa_screen("emw_suggestAi"))
+            ),
+            shiny::tags$h4(fpa_screen("emw_stripTitle")),
+            shiny::uiOutput("hire_strip_fy")
+          )
         ),
-        selected = "unset", inline = TRUE
-      ),
-      shiny::conditionalPanel(
-        "input.hire_kind == 'rev'",
-        shiny::textInput("hire_margin", fpa_screen("hire_lab_margin"), value = "")
-      ),
-      shiny::conditionalPanel(
-        "input.hire_kind == 'cost'",
-        shiny::textInput("hire_savings", fpa_screen("hire_lab_savings"), value = "")
-      ),
-      shiny::sliderInput("hire_ramp", fpa_screen("hire_lab_ramp"), min = 1, max = 12, value = 4, step = 1, width = "100%"),
-      shiny::tags$p(class = "hint", fpa_screen("hire_ramp_hint")),
-      shiny::sliderInput("hire_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
-      shiny::uiOutput("hire_suggest"),
-      shiny::actionButton("hire_apply", fpa_screen("hire_apply"), class = "btn"),
-      shiny::textInput("hire_save_name", fpa_screen("saved_name"), value = ""),
-      shiny::actionButton("hire_save", fpa_screen("saved_save"), class = "btn"),
-      shiny::uiOutput("hire_saved_ui"),
-      if (FPA_HAS_PLOTLY) plotly::plotlyOutput("hire_plot", height = "230px") else shiny::plotOutput("hire_plot", height = "230px"),
-      shiny::uiOutput("hire_fy")
+        shiny::div(
+          class = "eq-col",
+          shiny::div(
+            class = "eq-sec",
+            shiny::tags$h3(fpa_screen("emw_inputsTitle")),
+            shiny::actionButton("hire_example", fpa_screen("emw_shiny_example_btn"), class = "btn eq-example", icon = shiny::icon("rotate-left")),
+            shiny::uiOutput("hire_example_note"),
+            equip_field("hire_gross", "emw_labGross", 1000, hint_out = "hire_hint_gross"),
+            shiny::div(
+              class = "eq-field",
+              runway_field("hire_rate", "emw_labRate", 0.5),
+              shiny::tags$p(class = "hint", fpa_screen("emw_hintRate")),
+              shiny::tags$p(class = "hint", fpa_screen("emw_rgdu")),
+              shiny::tags$p(
+                class = "hint sources", shiny::tags$span(fpa_screen("emw_sourcesLabel")), " ",
+                shiny::tags$a(href = "https://www.urssaf.fr/accueil/outils-documentation/taux-baremes/taux-cotisations-secteur-prive.html", target = "_blank", rel = "noopener noreferrer", fpa_screen("emw_srcUrssaf")), " \u00b7 ",
+                shiny::tags$a(href = "https://www.agirc-arrco.fr/entreprises/declarer-et-payer/comprendre-et-calculer/calculer-les-cotisations-de-retraite-complementaire/", target = "_blank", rel = "noopener noreferrer", fpa_screen("emw_srcAgirc")), " \u00b7 ",
+                shiny::tags$a(href = "https://www.urssaf.fr/accueil/employeur/beneficier-exonerations/reduction-generale-cotisation.html", target = "_blank", rel = "noopener noreferrer", fpa_screen("emw_srcRgdu"))
+              )
+            ),
+            shiny::radioButtons(
+              "hire_kind", fpa_screen("emw_kindQ"),
+              choiceNames = lapply(c("Rev", "Cost", "None"), function(k) shiny::tagList(
+                shiny::tags$span(class = "kind-t", fpa_screen(paste0("emw_kind", k))),
+                shiny::tags$span(class = "kind-e", fpa_screen(paste0("emw_kind", k, "Ex")))
+              )),
+              choiceValues = c("rev", "cost", "none"),
+              selected = character(0), width = "100%"
+            ),
+            shiny::conditionalPanel("input.hire_kind == 'rev'", equip_field("hire_margin", "emw_labMargin", 500, "emw_hintMargin"), shiny::uiOutput("hire_hint_margin")),
+            shiny::conditionalPanel("input.hire_kind == 'cost'", equip_field("hire_savings", "emw_labMarginSav", 500, "emw_hintMarginSav"))
+          ),
+          shiny::div(
+            class = "eq-sec",
+            shiny::tags$h3(fpa_screen("emw_pnlTitle")),
+            shiny::uiOutput("hire_pnl"),
+            shiny::tags$p(class = "caption", fpa_screen("emw_pnlCaption")),
+            shiny::tags$h4(fpa_screen("emw_fyImpTitle")),
+            shiny::uiOutput("hire_fy_imp"),
+            shiny::tags$p(class = "caption", fpa_screen("emw_fyImpNote"))
+          ),
+          shiny::div(class = "eq-sec eq-assum", shiny::tags$h3(fpa_screen("emw_assumTitle")), shiny::uiOutput("hire_assum")),
+          shiny::tags$details(
+            class = "eq-sec",
+            shiny::tags$summary(fpa_screen("emw_detailSummary")),
+            shiny::uiOutput("hire_detail")
+          ),
+          shiny::div(
+            class = "eq-sec",
+            shiny::tags$h3(fpa_screen("emw_shiny_saved_title")),
+            shiny::tags$p(class = "hint", fpa_screen("emw_shiny_saved_hint")),
+            shiny::textInput("hire_save_name", fpa_screen("saved_name"), value = ""),
+            shiny::actionButton("hire_save", fpa_screen("saved_save"), class = "btn", icon = shiny::icon("floppy-disk")),
+            shiny::uiOutput("hire_saved_ui")
+          )
+        )
+      )
     ),
       shiny::div(
         id = "equipCard", class = "fpa-runway fpa-eq", style = "display:none;",
@@ -14452,6 +14525,46 @@ ui <- bslib::page_navbar(
           }
           $(document).on('shiny:connected', fpaEquipBind);
           fpaEquipBind();
+          window.fpaHireFit = function() {
+            var lbl = document.getElementById('hirePayLab');
+            if (!lbl || !lbl.getComputedTextLength) return;
+            var w = lbl.getComputedTextLength();
+            var x0 = lbl.getAttribute('text-anchor') === 'end' ? +lbl.getAttribute('x') - w : +lbl.getAttribute('x');
+            var x1 = Math.min(Math.max(x0, 2), 360 - 2 - w);
+            lbl.setAttribute('text-anchor', 'start');
+            lbl.setAttribute('x', x1.toFixed(1));
+          };
+          $(document).on('shiny:value', function(e) {
+            if (e.name === 'hire_chart') setTimeout(fpaHireFit, 30);
+          });
+          function fpaHireBind() {
+            if (window.__fpaHireBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
+            window.__fpaHireBound = true;
+            Shiny.addCustomMessageHandler('fpa-hire-paint', function(m) {
+              function set(id, v) { var el = document.getElementById(id); if (el) el.textContent = v || ''; }
+              var ramp = document.getElementById('hireRampRange');
+              if (ramp && document.activeElement !== ramp) ramp.value = String(m.ramp);
+              if (ramp) ramp.setAttribute('aria-valuetext', m.ramp_txt || '');
+              set('hireRampVal', m.ramp_txt);
+              var rl = document.querySelector('label[for=hireRampRange]');
+              if (rl && m.ramp_label) rl.textContent = m.ramp_label;
+              var start = document.getElementById('hireStartRange');
+              if (start && document.activeElement !== start) start.value = String(m.start);
+              if (start) start.setAttribute('aria-valuetext', m.start_txt || '');
+              set('hireStartVal', m.start_txt);
+              set('hireStartMin', m.start_min);
+              set('hireStartMax', m.start_max);
+              var mark = document.getElementById('hireSuggMark');
+              if (mark) {
+                mark.style.display = m.sugg >= 0 ? 'block' : 'none';
+                if (m.sugg >= 0) mark.style.left = 'calc(8px + (100% - 16px) * ' + Number(m.sugg).toFixed(4) + ')';
+              }
+              var apply = document.getElementById('hire_apply');
+              if (apply) apply.style.display = m.show_apply ? '' : 'none';
+            });
+          }
+          $(document).on('shiny:connected', fpaHireBind);
+          fpaHireBind();
           window.fpaRunwayToggle = function() {
             var card = document.getElementById('runwayCard');
             if (!card) return;
@@ -16283,14 +16396,13 @@ server <- function(input, output, session) {
   p_boot <- fpa_shiny_load(init_cfg)
   pack <- shiny::reactiveVal(p_boot)
   hire <- shiny::reactiveValues(
-    gross = NA_real_, rate = NA_real_, margin = NA_real_, savings = NA_real_,
+    gross = NA_real_, rate = NA_real_, margin = NA_real_, savings = NA_real_, ramp = 4L, start_idx = 0L,
     echo = list(), err = list(), hints = list(missing = c("gross", "rate"))
   )
-  hire_lim <- function(key) {
-    switch(key, gross = c(1000, 500000), rate = c(0, 80), margin = c(0, 1000000), savings = c(0, 1000000), c(NA_real_, NA_real_))
-  }
+  hire_example_on <- shiny::reactiveVal(FALSE)
+  hire_lim <- function(key) FPA_EMBAUCHE_LIMITS[[key]] %||% c(NA_real_, NA_real_)
   hire_push <- function(key, value) {
-    txt <- if (!is.finite(value)) "" else if (identical(key, "rate")) paste0(value, " %") else fpa_treso_format_money(value, fpa_lang_current())
+    txt <- if (!is.finite(value)) "" else if (identical(key, "rate")) fpa_eqw_pct(value, fpa_lang_current()) else fpa_treso_format_money(value, fpa_lang_current())
     hire$echo[[key]] <- txt
     shiny::updateTextInput(session, paste0("hire_", key), value = txt)
   }
@@ -16317,6 +16429,7 @@ server <- function(input, output, session) {
     lim <- hire_lim(key)
     clamped <- min(lim[[2]], max(lim[[1]], parsed))
     hire$err[[key]] <- if (abs(clamped - parsed) > 1e-6) "clamp" else NULL
+    if (!identical(clamped, hire[[key]])) hire_example_on(FALSE)
     hire[[key]] <- clamped
     hire_push(key, clamped)
   }
@@ -16334,32 +16447,97 @@ server <- function(input, output, session) {
     hire$gross <- h
     hire_push("gross", h)
   }, ignoreInit = TRUE)
+  hire_kind_now <- function() {
+    k <- as.character(input$hire_kind %||% "")
+    if (length(k) == 1L && k %in% c("rev", "cost", "none")) k else "unset"
+  }
   hire_margin_now <- function() {
-    kind <- input$hire_kind %||% "unset"
+    kind <- hire_kind_now()
     if (identical(kind, "rev")) hire$margin else if (identical(kind, "cost")) hire$savings else 0
   }
   hire_ready <- function() {
-    kind <- input$hire_kind %||% "unset"
+    kind <- hire_kind_now()
     is.finite(hire$gross) && is.finite(hire$rate) && !identical(kind, "unset") &&
       (identical(kind, "none") || (identical(kind, "rev") && is.finite(hire$margin)) || (identical(kind, "cost") && is.finite(hire$savings)))
   }
+  # The kind the page draws: margin or savings only when the value is entered.
+  hire_view_kind <- function() if (hire_ready()) hire_kind_now() else "unset"
+  hire_today <- function() fpa_embauche_default_start()
+  hire_ticks <- function() fpa_embauche_slider_months(hire_today(), 18L)
+  hire_start_ym <- function() {
+    ticks <- hire_ticks()
+    idx <- as.integer(hire$start_idx) + 1L
+    if (!length(idx) || !is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
+    ticks[[idx]]
+  }
+  hire_value <- function() {
+    v <- hire_margin_now()
+    if (hire_ready() && is.finite(v)) v else 0
+  }
   hire_res <- shiny::reactive({
     if (!is.finite(hire$gross) || !is.finite(hire$rate)) return(NULL)
-    kind <- input$hire_kind %||% "unset"
-    value <- hire_margin_now()
-    if (!is.finite(value)) value <- 0
-    res <- fpa_embauche_compute(hire$gross, hire$rate, input$hire_ramp %||% 4, if (hire_ready()) value else 0)
-    today <- fpa_embauche_default_start()
-    ticks <- fpa_embauche_slider_months(today, 18L)
-    idx <- suppressWarnings(as.integer(input$hire_start %||% 0)) + 1L
-    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
-    res$start_ym <- ticks[[idx]]
-    res$kind_unset <- !hire_ready()
-    if (!hire_ready()) {
-      res$payback <- NULL
-      res$suppress_curve <- TRUE
-    }
+    kind <- hire_view_kind()
+    res <- fpa_embauche_compute(hire$gross, hire$rate, hire$ramp, hire_value())
+    res$start_ym <- hire_start_ym()
+    res$kind <- kind
+    res$kind_unset <- identical(kind, "unset")
+    res$kind_other <- identical(kind, "none")
+    if (!fpa_emw_has_value(kind)) res$payback <- NULL
     res
+  })
+  hire_sug <- shiny::reactive({
+    if (!fpa_emw_has_value(hire_view_kind())) return(NULL)
+    fpa_embauche_suggest(hire$gross, hire$rate, hire$ramp, hire_value(), hire_today())
+  })
+  shiny::observeEvent(input$hire_ramp_in, {
+    v <- suppressWarnings(as.integer(input$hire_ramp_in))
+    if (length(v) && is.finite(v)) hire$ramp <- min(12L, max(1L, v))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$hire_start_in, {
+    v <- suppressWarnings(as.integer(input$hire_start_in))
+    if (length(v) && is.finite(v)) hire$start_idx <- min(17L, max(0L, v))
+  }, ignoreInit = TRUE)
+  shiny::observe({
+    lang <- fpa_lang_current()
+    ticks <- hire_ticks()
+    start <- hire_start_ym()
+    sug <- hire_sug()
+    kind <- hire_kind_now()
+    session$sendCustomMessage("fpa-hire-paint", list(
+      ramp = hire$ramp, ramp_txt = fpa_emw_months_txt(hire$ramp), ramp_label = fpa_emw_tk("labRamp", kind),
+      start = hire$start_idx, start_txt = fpa_eqw_month(start, FALSE, lang),
+      start_min = fpa_eqw_month(ticks[[1]], TRUE, lang), start_max = fpa_eqw_month(ticks[[length(ticks)]], TRUE, lang),
+      sugg = if (is.null(sug)) -1 else (match(sug$month, ticks) - 1) / (length(ticks) - 1),
+      show_apply = !is.null(sug) && !identical(sug$month, start)
+    ))
+  })
+  # Open on the website example: one person at the average gross salary, never scaled to the company.
+  hire_prefilled <- FALSE
+  hire_apply_example <- function() {
+    d <- FPA_EMBAUCHE_EXAMPLE
+    hire$gross <- d$gross
+    hire$rate <- d$rate
+    hire$margin <- d$margin
+    hire$savings <- d$savings
+    hire$ramp <- as.integer(d$ramp)
+    hire$start_idx <- 0L
+    for (k in c("gross", "rate", "margin", "savings")) hire_push(k, hire[[k]])
+    shiny::updateRadioButtons(session, "hire_kind", selected = d$kind)
+    hire_example_on(TRUE)
+  }
+  shiny::observeEvent(input$hire_example, {
+    hire_edit("")
+    shiny::updateTextInput(session, "hire_save_name", value = "")
+    hire_apply_example()
+  }, ignoreInit = TRUE)
+  shiny::observe({
+    if (hire_prefilled) return()
+    p <- pack()
+    if (!isTRUE(p$ok)) return()
+    hire_prefilled <<- TRUE
+    shiny::isolate({
+      if (!nzchar(hire_edit()) && !is.finite(hire$gross)) hire_apply_example()
+    })
   })
   saved_tick <- shiny::reactiveVal(0L)
   hire_edit <- shiny::reactiveVal("")
@@ -16421,8 +16599,8 @@ server <- function(input, output, session) {
     if (!is.finite(hire$gross) || !is.finite(hire$rate)) return()
     item <- list(
       name = name, gross = hire$gross, rate = hire$rate,
-      ramp = input$hire_ramp %||% 4, kind = input$hire_kind %||% "unset",
-      margin = hire$margin, savings = hire$savings, start_ym = saved_start_ym(input$hire_start)
+      ramp = hire$ramp, kind = hire_kind_now(),
+      margin = hire$margin, savings = hire$savings, start_ym = hire_start_ym()
     )
     if (nzchar(hire_edit())) item$id <- hire_edit()
     put <- fpa_saved_put(pack()$config, "hires", item)
@@ -16445,6 +16623,7 @@ server <- function(input, output, session) {
     if (!length(hit)) return()
     it <- hit[[1]]
     hire_edit(as.character(it$id))
+    hire_example_on(FALSE)
     shiny::updateTextInput(session, "hire_save_name", value = as.character(it$name %||% ""))
     hire$gross <- fpa_saved_num(it$gross)
     hire$rate <- fpa_saved_num(it$rate)
@@ -16454,9 +16633,10 @@ server <- function(input, output, session) {
     hire_push("rate", hire$rate)
     if (is.finite(hire$margin)) hire_push("margin", hire$margin)
     if (is.finite(hire$savings)) hire_push("savings", hire$savings)
-    shiny::updateRadioButtons(session, "hire_kind", selected = as.character(it$kind %||% "unset"))
-    shiny::updateSliderInput(session, "hire_ramp", value = fpa_saved_num(it$ramp, 4))
-    shiny::updateSliderInput(session, "hire_start", value = saved_start_idx(it$start_ym))
+    kind <- as.character(it$kind %||% "")
+    shiny::updateRadioButtons(session, "hire_kind", selected = if (kind %in% c("rev", "cost", "none")) kind else character(0))
+    hire$ramp <- as.integer(min(12, max(1, round(fpa_saved_num(it$ramp, 4)))))
+    hire$start_idx <- saved_start_idx(it$start_ym)
   }, ignoreInit = TRUE)
   output$saved_scn_ui <- shiny::renderUI({
     saved_tick()
@@ -16797,96 +16977,108 @@ server <- function(input, output, session) {
       )
     )
   })
+  hire_miss_line <- function() {
+    miss <- character(0)
+    if (!is.finite(hire$gross)) miss <- c(miss, fpa_screen("emw_labGross"))
+    if (!is.finite(hire$rate)) miss <- c(miss, fpa_screen("emw_labRate"))
+    kind <- hire_kind_now()
+    if (identical(kind, "rev") && !is.finite(hire$margin)) miss <- c(miss, fpa_screen("emw_labMargin"))
+    if (identical(kind, "cost") && !is.finite(hire$savings)) miss <- c(miss, fpa_screen("emw_labMarginSav"))
+    fpa_screen("hire_miss", paste(miss, collapse = ", "))
+  }
   output$hire_banner <- shiny::renderUI({
     res <- hire_res()
-    if (is.null(res)) return(shiny::tags$p(class = "main", fpa_screen("hire_miss", paste(c(fpa_screen("hire_lab_gross"), fpa_screen("hire_lab_rate")), collapse = ", "))))
+    if (is.null(res)) return(shiny::tags$p(class = "main", hire_miss_line()))
     b <- fpa_banner("embauche", res)
     shiny::tagList(
       shiny::tags$p(class = paste("main", b$tone), b$headline),
       shiny::tags$p(class = "sub", b$subline),
+      shiny::tags$p(class = "sub", fpa_emw_fy_line(res, res$start_ym)),
       if (nzchar(b$addon)) shiny::tags$p(class = "flag", b$addon)
     )
   })
-  output$hire_hints <- shiny::renderUI({
-    h <- hire$hints
-    bits <- list()
-    if (is.finite(h$hint_payroll)) {
-      bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint", fpa_screen("hire_hint_pay", fpa_treso_format_money(h$hint_payroll, fpa_lang_current()), h$hint_year))
-      bits[[length(bits) + 1L]] <- shiny::actionButton("hire_use_pay", fpa_screen("hire_use_hint", fpa_treso_format_money(h$hint_payroll, fpa_lang_current())), class = "btn")
-    }
-    if (is.finite(h$hint_margin_rate)) {
-      pct <- paste0(format(round(h$hint_margin_rate * 100, 2), decimal.mark = if (identical(fpa_lang_current(), "en")) "." else ",", nsmall = 2), " %")
-      bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint", fpa_screen("hire_hint_margin", pct, h$hint_year))
-    }
-    shiny::tagList(bits)
-  })
-  output$hire_suggest <- shiny::renderUI({
-    if (!is.finite(hire$gross) || !is.finite(hire$rate)) return(NULL)
-    today <- fpa_embauche_default_start()
-    value <- hire_margin_now()
-    if (!is.finite(value)) value <- 0
-    sug <- fpa_embauche_suggest(hire$gross, hire$rate, input$hire_ramp %||% 4, value, today)
-    ticks <- fpa_embauche_slider_months(today, 18L)
-    idx <- suppressWarnings(as.integer(input$hire_start %||% 0)) + 1L
-    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
-    shiny::tags$p(class = "hint", paste(ticks[[idx]], "·", fpa_screen("hire_apply"), sug$month))
-  })
-  shiny::observeEvent(input$hire_apply, {
-    if (!is.finite(hire$gross) || !is.finite(hire$rate)) return()
-    today <- fpa_embauche_default_start()
-    value <- hire_margin_now()
-    if (!is.finite(value)) value <- 0
-    sug <- fpa_embauche_suggest(hire$gross, hire$rate, input$hire_ramp %||% 4, value, today)
-    idx <- match(sug$month, sug$ticks)
-    if (is.na(idx)) return()
-    shiny::updateSliderInput(session, "hire_start", value = idx - 1L)
-  }, ignoreInit = TRUE)
-  output$hire_fy <- shiny::renderUI({
+  output$hire_chart <- shiny::renderUI({
     res <- hire_res()
-    if (is.null(res)) return(NULL)
-    today <- fpa_embauche_default_start()
-    ticks <- fpa_embauche_slider_months(today, 18L)
-    idx <- suppressWarnings(as.integer(input$hire_start %||% 0)) + 1L
-    if (!is.finite(idx) || idx < 1L) idx <- 1L
-    fy <- fpa_embauche_fy_impact(res, ticks[[idx]])
-    rows <- lapply(list(fy$cur, fy[["next"]], fy$rest), function(f) {
-      shiny::tags$tr(
-        shiny::tags$td(f$year),
-        shiny::tags$td(f$months),
-        shiny::tags$td(fpa_treso_format_money(f$cost)),
-        shiny::tags$td(fpa_treso_format_money(f$margin)),
-        shiny::tags$td(class = if (f$net < 0) "neg" else NULL, fpa_treso_format_money(f$net))
-      )
-    })
-    shiny::tags$table(
-      shiny::tags$thead(shiny::tags$tr(
-        shiny::tags$th(fpa_screen("hire_lab_start")),
-        shiny::tags$th("M"),
-        shiny::tags$th(fpa_screen("hire_line_641")),
-        shiny::tags$th(fpa_screen("hire_legend_margin")),
-        shiny::tags$th("Net")
-      )),
-      shiny::tags$tbody(rows),
-      shiny::tags$caption(paste(
-        fpa_screen("hire_line_641"), fpa_treso_format_money(res$salary_month),
-        fpa_screen("hire_line_645"), fpa_treso_format_money(res$charges_month)
-      ))
+    if (is.null(res)) return(shiny::tags$p(class = "hint", hire_miss_line()))
+    kind <- res$kind
+    item <- function(cls, txt) shiny::tags$li(shiny::tags$span(class = paste("sw", cls), `aria-hidden` = "true"), shiny::tags$span(txt))
+    shiny::tagList(
+      shiny::HTML(fpa_emw_chart(res, res$start_ym, kind)),
+      shiny::tags$ul(
+        class = "legend",
+        item("sw-out", fpa_screen("emw_legendCost")),
+        if (fpa_emw_has_value(kind)) item("sw-in", fpa_emw_tk("legendMargin", kind))
+      ),
+      shiny::tags$p(class = "caption", fpa_screen("emw_chartAxes")),
+      shiny::tags$p(class = "caption", fpa_emw_tk("chartCaption", kind))
     )
   })
-  if (FPA_HAS_PLOTLY) {
-    output$hire_plot <- plotly::renderPlotly({
-      res <- hire_res()
-      if (is.null(res) || isTRUE(res$suppress_curve)) return(NULL)
-      fpa_embauche_plotly(res)
-    })
-  } else {
-    output$hire_plot <- shiny::renderPlot({
-      res <- hire_res()
-      if (is.null(res) || isTRUE(res$suppress_curve)) return(invisible())
-      graphics::plot(0:res$horizon, res$cum_cost, type = "l", col = "#8c3a3a", xlab = fpa_screen("hire_axis_month"), ylab = "")
-      graphics::lines(0:res$horizon, res$cum_margin, col = "#1f4e5f")
-    })
-  }
+  output$hire_ramp_hint <- shiny::renderUI({
+    shiny::tags$p(class = "hint", fpa_emw_tk("hintRamp", hire_kind_now()))
+  })
+  output$hire_example_note <- shiny::renderUI({
+    if (!isTRUE(hire_example_on())) return(NULL)
+    shiny::tags$p(class = "example", fpa_screen("emw_shiny_example"))
+  })
+  output$hire_hint_gross <- shiny::renderUI({
+    h <- hire$hints
+    if (!is.finite(h$hint_payroll %||% NA_real_)) return(NULL)
+    lang <- fpa_lang_current()
+    shiny::tagList(
+      shiny::tags$p(class = "hint", fpa_screen("hire_hint_pay", fpa_treso_format_money(h$hint_payroll, lang), h$hint_year)),
+      shiny::actionButton("hire_use_pay", fpa_screen("hire_use_hint", fpa_treso_format_money(h$hint_payroll, lang)), class = "btn eq-example")
+    )
+  })
+  output$hire_hint_margin <- shiny::renderUI({
+    h <- hire$hints
+    if (!is.finite(h$hint_margin_rate %||% NA_real_)) return(NULL)
+    shiny::tags$p(class = "hint", fpa_screen("hire_hint_margin", fpa_eqw_pct(round(h$hint_margin_rate * 100, 2)), h$hint_year))
+  })
+  output$hire_suggest <- shiny::renderUI({
+    if (!is.finite(hire$gross) || !is.finite(hire$rate)) return(shiny::tags$p(hire_miss_line()))
+    sug <- hire_sug()
+    if (is.null(sug)) return(shiny::tags$p(fpa_screen("emw_shiny_kind_missing")))
+    shiny::tags$p(fpa_emw_suggest_line(sug, hire_start_ym(), hire_view_kind())$text)
+  })
+  shiny::observeEvent(input$hire_apply, {
+    sug <- hire_sug()
+    if (is.null(sug)) return()
+    hit <- match(sug$month, hire_ticks())
+    if (!is.na(hit)) hire$start_idx <- as.integer(hit - 1L)
+  }, ignoreInit = TRUE)
+  output$hire_strip_fy <- shiny::renderUI({
+    if (!is.finite(hire$gross) || !is.finite(hire$rate)) return(NULL)
+    kind <- hire_view_kind()
+    inp <- list(gross = hire$gross, rate = hire$rate, ramp = hire$ramp, margin = hire_value())
+    start <- hire_start_ym()
+    st <- fpa_emw_strip(fpa_embauche_window(inp, start, hire_today()), start, kind)
+    shiny::tagList(shiny::HTML(st$svg), shiny::HTML(st$table), shiny::tags$p(class = "caption", st$note))
+  })
+  output$hire_pnl <- shiny::renderUI({
+    res <- hire_res()
+    if (is.null(res)) return(shiny::tags$p(class = "hint", hire_miss_line()))
+    p <- fpa_emw_pnl(res, res$start_ym)
+    shiny::tagList(shiny::tags$p(class = "hint", p$from), shiny::HTML(p$table))
+  })
+  output$hire_fy_imp <- shiny::renderUI({
+    res <- hire_res()
+    if (is.null(res)) return(NULL)
+    shiny::HTML(fpa_emw_fy_impact(res, res$start_ym, res$kind))
+  })
+  output$hire_assum <- shiny::renderUI({
+    kind <- hire_kind_now()
+    shiny::tags$ul(
+      shiny::tags$li(fpa_emw_tk("assumYours", kind)),
+      shiny::tags$li(fpa_emw_tk("assumEstimate", kind)),
+      shiny::tags$li(fpa_screen("emw_assumRamp")),
+      shiny::tags$li(fpa_screen("emw_assumExcl"))
+    )
+  })
+  output$hire_detail <- shiny::renderUI({
+    res <- hire_res()
+    if (is.null(res)) return(NULL)
+    shiny::div(class = "detail-scroll", shiny::HTML(fpa_emw_detail(res, res$start_ym, res$kind)))
+  })
   runway <- shiny::reactiveValues(
     bank = NA_real_, flow = NA_real_, floor = NA_real_,
     dso_cur = NA_real_, dso_new = NA_real_, sales = NA_real_,
