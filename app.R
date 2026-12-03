@@ -23028,6 +23028,7 @@ server <- function(input, output, session) {
         chart <- plotly::add_ribbons(
           chart, data = cash_ribbon, x = ~xday, ymin = ~ymin, ymax = ~ymax,
           name = fpa_screen("cone_legend_band"),
+          showlegend = TRUE,
           line = list(width = 0),
           fillcolor = "rgba(31,78,95,0.16)",
           hoverinfo = "skip"
