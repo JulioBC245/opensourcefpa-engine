@@ -12721,14 +12721,26 @@ ui <- bslib::page_navbar(
       .fpa-synth-yscale .fpa-yscale-btn:focus {
         background:#e7eef1; border-color:#1f4e5f; color:#0f2f3a;
       }
+      .fpa-synth-queue { list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; }
+      .fpa-synth-queue li {
+        display:flex; align-items:center; justify-content:space-between; gap:16px;
+        margin:0; padding:10px 12px; background:#f6f9fa; border-radius:8px;
+      }
+      .fpa-synth-queue .fpa-synth-q-txt { flex:1 1 auto; min-width:12em; line-height:1.45; }
+      .fpa-synth-queue .fpa-go-btn { flex:0 0 auto; margin:0; }
+      @media (max-width: 720px) {
+        .fpa-synth-queue li { flex-wrap:wrap; align-items:flex-start; }
+        .fpa-synth-queue .fpa-go-btn { margin-top:8px; }
+      }
     ")),
     shiny::uiOutput("synth_hero_mode_ui"),
     shiny::conditionalPanel(
-      "input.synth_hero_mode == 'oi' || input.synth_hero_mode == null",
-      fpa_scn_host("trend", plot = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_trend", height = "380px") else shiny::plotOutput("plot_trend", height = "380px"))
+      "input.synth_hero_mode == 'oi'",
+      fpa_scn_host("trend", plot = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_trend", height = "380px") else shiny::plotOutput("plot_trend", height = "380px")),
+      shiny::uiOutput("synth_oi_caption")
     ),
     shiny::conditionalPanel(
-      "input.synth_hero_mode == 'cash'",
+      "input.synth_hero_mode == 'cash' || input.synth_hero_mode == null",
       fpa_scn_host("cashline", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_cash_line", height = "480px") else shiny::plotOutput("plot_cash_line", height = "480px")),
       shiny::tags$p(class = "fpa-bs-cmp-note", fpa_screen("synth_cash_marks")),
       shiny::div(
@@ -22145,18 +22157,43 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
 
   output$synth_hero_mode_ui <- shiny::renderUI({
-    m <- synthese_model()
-    default <- if (!is.null(m) && (m$finding$id %||% "") %in% c("need_balance", "balance_only", "cash_gap", "cash_gap_quiet", "cash_floor")) {
-      "cash"
-    } else {
-      "oi"
-    }
+    default <- "cash"
     cur <- shiny::isolate(input$synth_hero_mode)
     if (!is.null(cur) && cur %in% c("oi", "cash")) default <- cur
     shiny::radioButtons(
       "synth_hero_mode", NULL,
-      choices = stats::setNames(c("oi", "cash"), c(fpa_screen("synth_hero_oi"), fpa_screen("synth_hero_cash"))),
+      choices = stats::setNames(c("cash", "oi"), c(fpa_screen("synth_hero_cash"), fpa_screen("synth_hero_oi"))),
       selected = default, inline = TRUE
+    )
+  })
+
+  output$synth_oi_caption <- shiny::renderUI({
+    p <- pack()
+    v <- pnl_view()
+    m <- synthese_model()
+    pnl_show <- if (isTRUE(v$ready)) v$pnl else p$finance$pnl
+    frame <- if (!is.null(m) && !is.null(m$frame) && nrow(m$frame)) m$frame else fpa_synthese_frame(pnl_show, p$finance$period_status, variance_view())
+    if (is.null(frame) || !nrow(frame)) return(NULL)
+    fy <- if (!is.null(m)) m$context$fy_months %||% character() else character()
+    if (length(fy)) frame <- frame[frame$periode %in% fy, , drop = FALSE]
+    if (!nrow(frame)) return(NULL)
+    oi <- suppressWarnings(as.numeric(frame$OI))
+    ok <- which(is.finite(oi))
+    if (!length(ok)) return(NULL)
+    a <- ok[[1]]
+    b <- ok[[length(ok)]]
+    delta <- oi[[b]] - oi[[a]]
+    sign <- if (delta > 0.5) "+" else if (delta < -0.5) "\u2212" else ""
+    shiny::tags$p(
+      class = "fpa-bs-cmp-note",
+      fpa_screen(
+        "synth_oi_span",
+        fpa_ym_fr(frame$periode[[a]]),
+        fpa_ym_fr(frame$periode[[b]]),
+        fpa_synthese_eur(oi[[a]]),
+        fpa_synthese_eur(oi[[b]]),
+        paste0(sign, fpa_synthese_eur(abs(delta)))
+      )
     )
   })
 
@@ -22171,9 +22208,14 @@ server <- function(input, output, session) {
         jsonlite::toJSON(line %||% "", auto_unbox = TRUE)
       )
     }
+    title <- if (!is.null(rows) && nrow(rows) && all(rows$kind == fpa_screen("synth_driver_ly"))) {
+      fpa_screen("synth_drivers_title_ly")
+    } else {
+      fpa_screen("synth_drivers_title")
+    }
     shiny::tags$section(
       class = "fpa-synth-sec",
-      shiny::tags$h3(fpa_screen("synth_drivers_title")),
+      shiny::tags$h3(title),
       if (is.null(rows) || !nrow(rows)) {
         shiny::tags$p(fpa_screen("synth_drivers_none"))
       } else {
@@ -22213,21 +22255,27 @@ server <- function(input, output, session) {
       if (!length(flat)) {
         shiny::tags$p(fpa_screen("synth_queue_none"))
       } else {
-        shiny::tags$ul(lapply(utils::head(flat, 3L), function(it) {
-          tab <- as.character(it$tab %||% "Journal")
-          shiny::tags$li(
-            shiny::tags$strong(it$title %||% ""),
-            " · ", it$sentence %||% "",
-            shiny::tags$button(
-              type = "button", class = "fpa-go-btn", style = "margin-left:8px;",
-              onclick = sprintf(
-                "Shiny.setInputValue('fpa_go',{tab:%s,line:'',open:''},{priority:'event'})",
-                jsonlite::toJSON(tab, auto_unbox = TRUE)
+        shiny::tags$ul(
+          class = "fpa-synth-queue",
+          lapply(utils::head(flat, 3L), function(it) {
+            tab <- as.character(it$tab %||% "Journal")
+            shiny::tags$li(
+              shiny::tags$span(
+                class = "fpa-synth-q-txt",
+                shiny::tags$strong(it$title %||% ""),
+                " · ", it$sentence %||% ""
               ),
-              sprintf(fpa_screen("home_open_tab"), tab)
+              shiny::tags$button(
+                type = "button", class = "fpa-go-btn",
+                onclick = sprintf(
+                  "Shiny.setInputValue('fpa_go',{tab:%s,line:'',open:''},{priority:'event'})",
+                  jsonlite::toJSON(tab, auto_unbox = TRUE)
+                ),
+                sprintf(fpa_screen("home_open_tab"), tab)
+              )
             )
-          )
-        }))
+          })
+        )
       }
     )
   })
@@ -22695,58 +22743,97 @@ server <- function(input, output, session) {
       fy <- m$context$fy_months %||% character()
       if (length(fy)) frame <- frame[frame$periode %in% fy, , drop = FALSE]
       if (!nrow(frame)) return(plotly::plotly_empty())
+      oi <- suppressWarnings(as.numeric(frame$OI))
+      rev <- suppressWarnings(as.numeric(frame$REV))
+      margin <- ifelse(is.finite(rev) & abs(rev) > 0.5 & is.finite(oi), 100 * oi / rev, NA_real_)
+      band <- NULL
+      if (isTRUE(v$ready) && !is.null(v$low) && !is.null(v$high) && length(v$open)) {
+        lo <- suppressWarnings(as.numeric(v$low$OI[match(as.character(frame$periode), as.character(v$low$periode))]))
+        hi <- suppressWarnings(as.numeric(v$high$OI[match(as.character(frame$periode), as.character(v$high$periode))]))
+        band <- fpa_synth_oi_band(frame$periode, oi, lo, hi, actual = frame$etat != "prévision")
+      }
+      if (is.null(band) || nrow(band) < 2L) {
+        case_r <- fpa_shiny_case_ribbon(p$finance$scenarios, p$finance$period_status, "OI")
+        if (!is.null(case_r) && nrow(case_r)) {
+          case_r <- case_r[as.character(case_r$periode) %in% as.character(frame$periode), , drop = FALSE]
+          if (nrow(case_r) > 1L) band <- case_r
+        }
+      }
+      axis <- fpa_synth_oi_axis(c(oi, if (!is.null(band)) c(band$ymin, band$ymax)))
+      m_axis <- fpa_synth_oi_axis(margin)
       hover <- paste0(
         frame$periode, " · ", frame$etat, "<br>",
-        fpa_screen("loc_oi_sp"), fpa_synthese_eur(frame$OI), " EUR"
+        fpa_screen("synth_oi_series"), " ", fpa_synthese_eur(oi), " €"
+      )
+      has_m <- is.finite(margin)
+      hover[has_m] <- paste0(
+        hover[has_m], "<br>", fpa_screen("synth_oi_margin"), " ",
+        format(round(margin[has_m], 1), nsmall = 1), " %"
       )
       act <- frame$etat == "réalisé"
       fc <- frame$etat == "prévision"
-      chart <- plotly::plot_ly()
-      ribbon <- if (isTRUE(v$ready)) {
-        fpa_shiny_oi_ribbon(v$low, v$high, frame)
-      } else {
-        NULL
+      if (!is.null(band) && nrow(band)) {
+        for (i in seq_len(nrow(frame))) {
+          j <- match(as.character(frame$periode[[i]]), as.character(band$periode))
+          if (is.na(j)) next
+          lo <- band$ymin[[j]]
+          hi <- band$ymax[[j]]
+          if (!is.finite(lo) || !is.finite(hi) || abs(lo - hi) < 0.5) next
+          hover[[i]] <- paste0(
+            hover[[i]], "<br>",
+            fpa_screen("synth_hover_edge", fpa_synthese_eur(lo), fpa_synthese_eur(hi))
+          )
+        }
       }
-      if (!is.null(ribbon) && nrow(ribbon) > 1L) {
+      chart <- plotly::plot_ly()
+      if (!is.null(band) && nrow(band) > 1L) {
         chart <- plotly::add_ribbons(
-          chart, data = ribbon, x = ~periode, ymin = ~ymin, ymax = ~ymax,
-          name = fpa_screen("synth_band_shocks"),
+          chart, data = band, x = ~periode, ymin = ~ymin, ymax = ~ymax,
+          name = fpa_screen("cone_legend_band"),
           line = list(width = 0),
-          fillcolor = "rgba(196,123,43,0.22)",
+          fillcolor = "rgba(31,78,95,0.16)",
           hoverinfo = "skip"
         )
       }
-      cols <- ifelse(frame$OI >= 0, "#1f4e5f", "#8c3a3a")
+      chart <- plotly::add_trace(
+        chart, x = frame$periode, y = oi, type = "scatter", mode = "lines",
+        name = fpa_screen("synth_oi_series"), showlegend = FALSE,
+        line = list(color = "#0f2f3a", width = 2.4),
+        hovertext = hover, hoverinfo = "text"
+      )
       if (any(act)) {
         chart <- plotly::add_trace(
           chart, data = frame[act, , drop = FALSE], x = ~periode, y = ~OI,
-          type = "bar", name = fpa_synth_origin("actual"),
-          marker = list(color = cols[act]),
-          hovertext = hover[act], hoverinfo = "text"
+          type = "scatter", mode = "markers", name = fpa_synth_origin("actual"),
+          marker = list(color = "#1f4e5f", size = 8),
+          hoverinfo = "skip"
         )
       }
       if (any(fc)) {
         chart <- plotly::add_trace(
           chart, data = frame[fc, , drop = FALSE], x = ~periode, y = ~OI,
-          type = "bar", name = fpa_synth_origin("forecast"),
-          marker = list(color = cols[fc], pattern = list(shape = "/")),
-          hovertext = hover[fc], hoverinfo = "text"
-        )
-        bridge_i <- if (any(act)) c(max(which(act)), which(fc)) else which(fc)
-        chart <- plotly::add_trace(
-          chart,
-          x = frame$periode[bridge_i], y = frame$OI[bridge_i],
-          type = "scatter", mode = "lines",
-          name = fpa_synth_origin("forecast"),
-          showlegend = FALSE,
-          line = list(color = "#0f2f3a", width = 2.2, dash = "dot"),
+          type = "scatter", mode = "markers", name = fpa_synth_origin("forecast"),
+          marker = list(color = "#1f4e5f", size = 8, symbol = "circle-open", line = list(width = 2)),
           hoverinfo = "skip"
         )
       }
-      shapes <- list(list(
-        type = "line", x0 = -0.5, x1 = nrow(frame) - 0.5, y0 = 0, y1 = 0,
-        line = list(color = "#0f2f3a", width = 1)
-      ))
+      if (any(has_m)) {
+        chart <- plotly::add_trace(
+          chart, x = frame$periode, y = margin, type = "scatter", mode = "lines",
+          name = fpa_screen("synth_oi_margin"), yaxis = "y2",
+          line = list(color = "#8a5a00", width = 2, dash = "dot"),
+          hoverinfo = "skip"
+        )
+      }
+      first_i <- which(is.finite(oi))
+      shapes <- list()
+      if (length(first_i)) {
+        shapes <- list(list(
+          type = "line", x0 = -0.5, x1 = nrow(frame) - 0.5,
+          y0 = oi[[first_i[[1]]]], y1 = oi[[first_i[[1]]]],
+          line = list(color = "#b7c9d0", width = 1, dash = "dot")
+        ))
+      }
       if (any(fc) && any(act)) {
         xcut <- frame$periode[which(fc)[1]]
         shapes <- c(shapes, list(list(
@@ -22756,16 +22843,22 @@ server <- function(input, output, session) {
       }
       chart <- plotly::layout(
         chart,
-        barmode = "relative",
         hovermode = "x",
         shapes = shapes,
-        yaxis = list(title = "EUR / mois", gridcolor = "#e6edef", tickformat = ",d", zeroline = TRUE),
+        yaxis = list(
+          title = "EUR / mois", gridcolor = "#e6edef", tickformat = ",d",
+          range = axis, zeroline = FALSE
+        ),
+        yaxis2 = list(
+          overlaying = "y", side = "right", tickformat = ".1f", ticksuffix = " %",
+          range = m_axis, showgrid = FALSE, title = ""
+        ),
         xaxis = list(title = "", tickangle = -45, type = "category", automargin = TRUE),
         legend = list(
           orientation = "h", x = 0, y = 1.14, xanchor = "left", yanchor = "bottom",
           bgcolor = "rgba(255,255,255,0.92)", borderwidth = 0, font = list(size = 13, color = "#0f2f3a")
         ),
-        margin = list(t = 60, b = 72, l = 56, r = 16)
+        margin = list(t = 60, b = 72, l = 64, r = 56)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
