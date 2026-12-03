@@ -145,9 +145,16 @@ fpa_saved_equip_res <- function(item) {
   }
   margin <- if (rev) fpa_saved_num(item$margin, 0) else 0
   savings <- if (cost) fpa_saved_num(item$savings, 0) else 0
+  # Items saved before the loan field carry only the down payment.
+  loan <- fpa_saved_num(item$loan, NA_real_)
+  if (!is.finite(loan)) loan <- price - down
+  loan <- min(max(0, loan), price)
+  method <- as.character(item$method %||% "lin")
+  if (!method %in% c("lin", "deg", "none")) method <- "lin"
   res <- fpa_equipement_compute(
-    price, price - down, fpa_saved_num(item$rate), fpa_saved_num(item$term, 5),
-    fpa_saved_num(item$delay, 8), margin, savings, none
+    price, loan, fpa_saved_num(item$rate), fpa_saved_num(item$term, 5),
+    fpa_saved_num(item$delay, 8), margin, savings, none,
+    life_years = fpa_saved_num(item$life, 7), method = method
   )
   res$start_ym <- as.character(item$start_ym %||% "")
   res
@@ -167,7 +174,7 @@ fpa_saved_series <- function(kind, item) {
     benefit <- res$margin_m[-1]
     out <- numeric(H)
     for (m in seq_len(H)) {
-      inst <- if (m <= res$n) res$instalment else 0
+      inst <- if (m <= res$n) res$inst[[m + 1L]] else 0
       down_m <- if (m == 1L) res$down else 0
       out[[m]] <- down_m + inst
     }
