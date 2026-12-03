@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-saved.R — Up to five saved hires and five saved investments.
-# LAST CHANGE: 2026-12-02
+# LAST CHANGE: 2026-12-03
 
 FPA_SAVED_CAP <- 5L
 
@@ -234,6 +234,26 @@ fpa_saved_apply_result <- function(res, hires = list(), investments = list()) {
   res$saved_cash <- d_cash
   res$saved_oi <- d_oi
   res
+}
+
+#' One « À noter » line per card whose start month falls after the last month of the
+#' scenario window. Those cards add nothing to the period, so the reader sees why.
+#' Rules only: the start month and the calculation are left as they are.
+fpa_saved_window_notes <- function(items, periods, lang = fpa_lang_current()) {
+  periods <- as.character(periods %||% character(0))
+  periods <- periods[grepl("^[0-9]{4}-[0-9]{2}$", periods)]
+  if (!length(items) || !length(periods)) return(character(0))
+  last <- max(periods)
+  out <- character(0)
+  for (it in items) {
+    start <- fpa_saved_start(it$start_ym)
+    if (is.null(start) || start <= last) next
+    out <- c(out, fpa_screen(
+      "saved_after_window", as.character(it$name %||% ""),
+      fpa_eqw_month(start, TRUE, lang), fpa_eqw_month(last, TRUE, lang)
+    ))
+  }
+  out
 }
 
 fpa_saved_line <- function(item, headline, amount) {

@@ -13491,6 +13491,7 @@ ui <- bslib::page_navbar(
       .fpa-runway .cu-fields { align-items: start; }
       .fpa-runway .cu-field .hint { margin: 2px 0 6px; }
       .fpa-runway .btn.fpa-cu-edit { padding: 3px 10px; font-size: 12.5px; }
+      #copper_save { margin: 6px 0 18px; }
       .fpa-runway .btn, .fpa-uc-card { font-family: inherit; }
       .fpa-runway .btn { background: #1f4e5f; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; }
       .fpa-runway .field { flex: 1 1 180px; min-width: 0; }
@@ -16696,10 +16697,15 @@ server <- function(input, output, session) {
         if (nzchar(b$addon %||% "")) shiny::tags$p(style = "margin:0;white-space:pre-line;", b$addon)
       )
     }
-    shiny::tagList(
-      show(fpa_saved_banner("hires", fpa_saved_pick(p$config, "hires", saved_scn_ids("hires")))),
-      show(fpa_saved_banner("investments", fpa_saved_pick(p$config, "investments", saved_scn_ids("investments"))))
-    )
+    periods <- if (!is.null(p$finance$cash)) p$finance$cash$periode else character(0)
+    card <- function(kind) {
+      items <- fpa_saved_pick(p$config, kind, saved_scn_ids(kind))
+      b <- fpa_saved_banner(kind, items)
+      late <- fpa_saved_window_notes(items, periods)
+      if (length(late)) b$addon <- paste(c(if (nzchar(b$addon %||% "")) b$addon, late), collapse = "\n")
+      show(b)
+    }
+    shiny::tagList(card("hires"), card("investments"))
   })
   shiny::observeEvent(input$saved_scn_hires, {
     fpa_saved_on_write(pack()$config, saved_scn_ids("hires"), saved_scn_ids("investments"))
