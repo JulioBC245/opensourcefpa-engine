@@ -158,9 +158,32 @@ fpa_raw_material_price <- function(material = "copper", source = "csv", path = "
   )
 }
 
-#' The website example tonnage scaled down to Exemple SAS, so copper stays under its materials purchases.
+#' Website example company (fpa-web lib/events/registry.ts, pnlDefaults): 58 t of copper a year on 8 000 000 € of revenue.
+FPA_COPPER_WEB_TONNES <- 58
+FPA_COPPER_WEB_TURNOVER <- 8000000
+
+#' The website tonnage scaled to the dossier: 58 t × annual revenue / 8 000 000 €, whole tonnes.
+#' Copper must stay under the materials line: when tonnes × price reaches materials purchases,
+#' the tonnage drops to the largest whole number below it and capped is TRUE.
 #' Only the Exemple SAS sample dossier receives it, and the screen labels it.
-fpa_copper_example_tonnes <- 40
+fpa_copper_scaled_tonnes <- function(ca, mat_pct, price) {
+  ca <- suppressWarnings(as.numeric(ca %||% NA_real_))
+  mat_pct <- suppressWarnings(as.numeric(mat_pct %||% NA_real_))
+  price <- suppressWarnings(as.numeric(price %||% NA_real_))
+  if (!length(ca) || !is.finite(ca[[1]]) || ca[[1]] <= 0) {
+    return(list(tonnes = NA_real_, factor = NA_real_, capped = FALSE, scaled = NA_real_))
+  }
+  f <- ca[[1]] / FPA_COPPER_WEB_TURNOVER
+  t <- max(0, fpa_copper_round_euro(FPA_COPPER_WEB_TONNES * f))
+  scaled <- t
+  mat <- if (length(mat_pct) && is.finite(mat_pct[[1]])) ca[[1]] * mat_pct[[1]] / 100 else NA_real_
+  capped <- FALSE
+  if (is.finite(mat) && length(price) && is.finite(price[[1]]) && price[[1]] > 0 && t * price[[1]] >= mat) {
+    t <- max(0, ceiling(mat / price[[1]]) - 1)
+    capped <- TRUE
+  }
+  list(tonnes = t, factor = f, capped = capped, scaled = scaled)
+}
 
 fpa_copper_is_example <- function(config) {
   name <- if (is.list(config) && is.list(config$company)) as.character(config$company$name %||% "") else ""
@@ -227,23 +250,28 @@ fpa_copper_map <- function(source) {
   missing <- character()
   if (!is.finite(rev) || rev == 0) missing <- c(missing, "ca")
   if (!is.finite(mat_pct)) missing <- c(missing, "mat")
-  tonnes <- hit$tonnes
-  tonnes_src <- if (is.finite(tonnes)) "csv" else ""
-  if (!is.finite(tonnes) && fpa_copper_is_example(config)) {
-    tonnes <- fpa_copper_example_tonnes
-    tonnes_src <- "example"
-  }
-  if (!is.finite(tonnes)) missing <- c(missing, "tonnes")
   price <- hit$price
   price_src <- "csv"
   if (!is.finite(price)) {
     price <- fpa_copper_snapshot_raw$latest$cash_eur_t
     price_src <- "snapshot"
   }
+  tonnes <- hit$tonnes
+  tonnes_src <- if (is.finite(tonnes)) "csv" else ""
+  example <- NULL
+  if (!is.finite(tonnes) && fpa_copper_is_example(config)) {
+    example <- fpa_copper_scaled_tonnes(rev, mat_pct, price)
+    tonnes <- example$tonnes
+    tonnes_src <- if (is.finite(tonnes)) "example" else ""
+  }
+  if (!is.finite(tonnes)) missing <- c(missing, "tonnes")
   list(
     ca = rev, mat_pct = mat_pct, opex_pct = opex_pct, other_pct = NA_real_,
     tonnes = tonnes, tonnes_src = tonnes_src, price = price, price_src = price_src, year = year, kind = kind,
-    path = empty$path, missing = missing
+    path = empty$path, missing = missing,
+    tonnes_factor = if (is.null(example)) NA_real_ else example$factor,
+    tonnes_capped = isTRUE(example$capped),
+    tonnes_scaled = if (is.null(example)) NA_real_ else example$scaled
   )
 }
 
@@ -310,6 +338,32 @@ fpa_copper_txt <- function(key, lang = "fr", ...) {
   txt <- unname(item[[if (identical(lang, "en")) "en" else "fr"]])
   if (!length(list(...))) return(txt)
   sprintf(txt, ...)
+}
+
+#' Tonnes as the screen shows them: "9 t".
+fpa_copper_tonnes_text <- function(t, lang = "fr") {
+  t <- suppressWarnings(as.numeric(t))
+  if (!length(t) || !is.finite(t[[1]])) return("")
+  paste0(fpa_treso_group_digits(fpa_copper_round_euro(t[[1]]), if (identical(lang, "en")) "," else "\u202f"), "\u00a0t")
+}
+
+#' Label and optional « À noter » for the scaled example tonnage. Empty when the tonnage is not the example.
+fpa_copper_example_lines <- function(mapped, tonnes, lang = "fr") {
+  out <- list(label = "", note = "")
+  if (!isTRUE(mapped$tonnes_src == "example") || !is.finite(tonnes) || !isTRUE(abs(tonnes - mapped$tonnes) < 1e-9)) return(out)
+  fac <- formatC(mapped$tonnes_factor, format = "f", digits = 2, decimal.mark = if (identical(lang, "en")) "." else ",")
+  t_txt <- fpa_treso_group_digits(fpa_copper_round_euro(tonnes), if (identical(lang, "en")) "," else "\u202f")
+  out$label <- fpa_copper_txt(
+    "copper_tonnes_example", lang, t_txt, fac,
+    fpa_treso_format_money(mapped$ca, lang), fpa_treso_format_money(FPA_COPPER_WEB_TURNOVER, lang)
+  )
+  if (isTRUE(mapped$tonnes_capped)) {
+    out$note <- fpa_copper_txt(
+      "copper_tonnes_capped", lang, t_txt,
+      fpa_treso_group_digits(fpa_copper_round_euro(mapped$tonnes_scaled), if (identical(lang, "en")) "," else "\u202f")
+    )
+  }
+  out
 }
 
 #' Price block lines, same wording as the website renderPrice.

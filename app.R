@@ -13479,6 +13479,9 @@ ui <- bslib::page_navbar(
       .fpa-cu-company .fpa-cu-h { flex: 1 1 100%; }
       .fpa-cu-company .fpa-cu-sum { margin: 0; flex: 1 1 auto; color: #1c2430; }
       .fpa-cu-example { margin: 4px 0 0; padding: 2px 8px; display: inline-block; border-radius: 8px; background: #fdf6ea; color: #0f2f3a; font-size: 12.5px; }
+      .fpa-cu-example.fpa-cu-note { display: block; background: #fbe3d4; color: #8a3a12; font-weight: 600; }
+      .fpa-runway .cu-fields { align-items: start; }
+      .fpa-runway .cu-field .hint { margin: 2px 0 6px; }
       .fpa-runway .btn.fpa-cu-edit { padding: 3px 10px; font-size: 12.5px; }
       .fpa-runway .btn, .fpa-uc-card { font-family: inherit; }
       .fpa-runway .btn { background: #1f4e5f; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; }
@@ -13962,18 +13965,18 @@ ui <- bslib::page_navbar(
       ),
       shiny::div(
         id = "copperFields",
+        # One help block under each field, as on the website.
         shiny::div(
-          class = "fields",
-          shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""),
-          shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""),
-          shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""),
-          shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = "")
+          class = "fields cu-fields",
+          shiny::div(class = "cu-field", shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""), shiny::uiOutput("copper_hint_ca")),
+          shiny::div(class = "cu-field", shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""), shiny::uiOutput("copper_hint_mat")),
+          shiny::div(class = "cu-field", shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""), shiny::uiOutput("copper_hint_tonnes")),
+          shiny::div(class = "cu-field", shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = ""), shiny::uiOutput("copper_hint_price"))
         ),
-        shiny::uiOutput("copper_hints"),
         shiny::tags$details(
           shiny::tags$summary(fpa_screen("copper_adv")),
-          shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""),
-          shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = "")
+          shiny::div(class = "cu-field", shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""), shiny::uiOutput("copper_hint_other")),
+          shiny::div(class = "cu-field", shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = ""), shiny::uiOutput("copper_hint_opex"))
         )
       ),
       shiny::actionButton("copper_save", fpa_screen("copper_save"), class = "btn"),
@@ -16583,12 +16586,13 @@ server <- function(input, output, session) {
       return(shiny::tags$p(class = "fpa-cu-sum", fpa_screen("hire_miss", paste(miss, collapse = ", "))))
     }
     tonnes <- paste0(fpa_treso_group_digits(round(copper$tonnes), if (identical(lang, "en")) "," else "\u202f"), "\u00a0", fpa_screen("copper_unit_t"))
-    example <- isTRUE(copper$hints$tonnes_src == "example") && isTRUE(copper$tonnes == fpa_copper_example_tonnes)
+    ex <- fpa_copper_example_lines(copper$hints, copper$tonnes, lang)
     shiny::tagList(
       shiny::tags$p(class = "fpa-cu-sum", fpa_screen(
         "copper_summary", fpa_treso_format_money(copper$ca, lang), fpa_copper_int_pct(copper$mat, lang), tonnes
       )),
-      if (example) shiny::tags$p(class = "fpa-cu-example", fpa_screen("copper_tonnes_example", fpa_copper_example_tonnes))
+      if (nzchar(ex$label)) shiny::tags$p(class = "fpa-cu-example", ex$label),
+      if (nzchar(ex$note)) shiny::tags$p(class = "fpa-cu-example fpa-cu-note", ex$note)
     )
   })
   shiny::observeEvent(input$copper_ca, copper_take("ca", input$copper_ca), ignoreInit = TRUE)
@@ -16652,27 +16656,37 @@ server <- function(input, output, session) {
     if (is.null(res) || !isTRUE(res$warn)) return(NULL)
     shiny::tags$p(class = "err", fpa_screen("copper_warn"))
   })
-  output$copper_hints <- shiny::renderUI({
+  copper_src_line <- function() {
     h <- copper$hints
-    lang <- fpa_lang_current()
-    src <- if (isTRUE(h$kind == "year") && nzchar(h$year %||% "")) {
+    txt <- if (isTRUE(h$kind == "year") && nzchar(h$year %||% "")) {
       fpa_screen("copper_src_year", h$year)
     } else if (nzchar(h$year %||% "")) {
       fpa_screen("copper_src_span", h$year)
     } else {
       ""
     }
-    share <- NULL
+    if (nzchar(txt)) shiny::tags$p(class = "hint src", txt) else NULL
+  }
+  output$copper_hint_ca <- shiny::renderUI(copper_src_line())
+  output$copper_hint_mat <- shiny::renderUI(copper_src_line())
+  output$copper_hint_opex <- shiny::renderUI(copper_src_line())
+  output$copper_hint_tonnes <- shiny::renderUI({
+    lang <- fpa_lang_current()
     res <- copper_res()
-    if (!is.null(res)) share <- shiny::tags$p(class = "hint", fpa_screen("copper_share", fpa_copper_format_pct(res$cuShare, lang)))
-    snap_px <- isTRUE(h$price_src == "snapshot") && isTRUE(abs(copper$price - copper_snap$latest$cash_eur_t) < 0.005)
     shiny::tagList(
-      if (nzchar(src)) shiny::tags$p(class = "hint src", src),
       shiny::tags$p(class = "hint", fpa_screen("copper_hint_tonnes")),
-      if (snap_px) shiny::tags$p(class = "hint", fpa_screen("copper_price_snap", fpa_copper_date_long(copper_snap$latest$date, lang))),
-      if (!is.finite(copper$other)) shiny::tags$p(class = "hint", fpa_screen("copper_other_empty")),
-      share
+      if (!is.null(res)) shiny::tags$p(class = "hint", fpa_screen("copper_share", fpa_copper_format_pct(res$cuShare, lang)))
     )
+  })
+  output$copper_hint_price <- shiny::renderUI({
+    h <- copper$hints
+    snap_px <- isTRUE(h$price_src == "snapshot") && isTRUE(abs(copper$price - copper_snap$latest$cash_eur_t) < 0.005)
+    if (!snap_px) return(NULL)
+    shiny::tags$p(class = "hint", fpa_screen("copper_price_snap", fpa_copper_date_long(copper_snap$latest$date, fpa_lang_current())))
+  })
+  output$copper_hint_other <- shiny::renderUI({
+    if (is.finite(copper$other)) return(NULL)
+    shiny::tags$p(class = "hint", fpa_screen("copper_other_empty"))
   })
   output$copper_saved <- shiny::renderUI({
     if (!isTRUE(copper$saved)) return(NULL)
