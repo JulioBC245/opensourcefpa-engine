@@ -7725,6 +7725,7 @@ fpa_copy <- list(
   sim_group_projects = c(fr = "Projets", en = "Projects"),
   sim_group_levers = c(fr = "Marge et trésorerie", en = "Margin and cash"),
   sim_link = c(fr = "Simulations : équipement, embauche, cuivre et délai client", en = "Simulations: equipment, hiring, copper and customer payment terms"),
+  copper_tonnes_example = c(fr = "%s t : exemple du site ramené à une entreprise de 1,3 M€, à remplacer par votre consommation.", en = "%s t: the website example scaled to a €1.3M company, replace it with your own consumption."),
   copper_price_snap = c(fr = "Cours LME cash du %s, modifiable.", en = "LME cash price of %s, you can change it."),
   equip_strip_title = c(fr = "Équipement : mois d’équilibre", en = "Equipment: break-even month"),
   equip_main = c(fr = "Équilibre : %s", en = "Break-even: %s"),

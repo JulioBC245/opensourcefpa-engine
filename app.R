@@ -13439,6 +13439,7 @@ ui <- bslib::page_navbar(
       .fpa-cu-company { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
       .fpa-cu-company .fpa-cu-h { flex: 1 1 100%; }
       .fpa-cu-company .fpa-cu-sum { margin: 0; flex: 1 1 auto; color: #1c2430; }
+      .fpa-cu-example { margin: 4px 0 0; padding: 2px 8px; display: inline-block; border-radius: 8px; background: #fdf6ea; color: #0f2f3a; font-size: 12.5px; }
       .fpa-runway .btn.fpa-cu-edit { padding: 3px 10px; font-size: 12.5px; }
       .fpa-runway .btn, .fpa-uc-card { font-family: inherit; }
       .fpa-runway .btn { background: #1f4e5f; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; }
@@ -16334,9 +16335,13 @@ server <- function(input, output, session) {
       return(shiny::tags$p(class = "fpa-cu-sum", fpa_screen("hire_miss", paste(miss, collapse = ", "))))
     }
     tonnes <- paste0(fpa_treso_group_digits(round(copper$tonnes), if (identical(lang, "en")) "," else "\u202f"), "\u00a0", fpa_screen("copper_unit_t"))
-    shiny::tags$p(class = "fpa-cu-sum", fpa_screen(
-      "copper_summary", fpa_treso_format_money(copper$ca, lang), fpa_copper_int_pct(copper$mat, lang), tonnes
-    ))
+    example <- isTRUE(copper$hints$tonnes_src == "example") && isTRUE(copper$tonnes == fpa_copper_example_tonnes)
+    shiny::tagList(
+      shiny::tags$p(class = "fpa-cu-sum", fpa_screen(
+        "copper_summary", fpa_treso_format_money(copper$ca, lang), fpa_copper_int_pct(copper$mat, lang), tonnes
+      )),
+      if (example) shiny::tags$p(class = "fpa-cu-example", fpa_screen("copper_tonnes_example", fpa_copper_example_tonnes))
+    )
   })
   shiny::observeEvent(input$copper_ca, copper_take("ca", input$copper_ca), ignoreInit = TRUE)
   shiny::observeEvent(input$copper_mat, copper_take("mat", input$copper_mat), ignoreInit = TRUE)
