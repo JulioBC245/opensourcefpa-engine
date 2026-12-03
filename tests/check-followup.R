@@ -96,6 +96,22 @@ say(
     !grepl("d[eé]caiss", fpa_txt("out_balance_only"), ignore.case = TRUE),
   "help text has no decaissement"
 )
+say(identical(fpa_txt("out_save_btn"), "Enregistrer le solde"), "balance has its own save button")
+say(grepl("Solde du %s enregistré", fpa_txt("out_balance_ack")), "balance confirmation names the date and the amount")
+say(identical(fpa_txt("out_moves_n1"), "1 mouvement attendu actif"), "one active movement")
+say(identical(fpa_txt("out_moves_n"), "%s mouvements attendus actifs"), "several active movements")
+say(grepl("2 %%", fpa_txt("out_moves_use"), fixed = TRUE), "movement lead keeps the 2 percent threshold")
+say(grepl("8 600", fpa_screen("out_moves_use", "8 600"), fixed = TRUE) && grepl("2 %", fpa_screen("out_moves_use", "8 600"), fixed = TRUE), "movement lead renders the amount and the percent")
+app_src <- paste(readLines(file.path(root, "app.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+say(grepl("out_save_btn", app_src, fixed = TRUE), "save button is on the page")
+say(!grepl("observeEvent(input$out_open, out_save_balance", app_src, fixed = TRUE), "typing the balance does not write")
+say(grepl('id = "fpa-out-moves"', app_src, fixed = TRUE), "movements sit behind a disclosure")
+say(identical(fpa_txt("synth_find_update_t"), "Mettez à jour le solde bancaire"), "stale banner names the bank balance")
+say(grepl("Solde à jour", fpa_txt("synth_find_fresh_t"), fixed = TRUE), "fresh banner confirms the balance")
+say(grepl("sous le seuil", fpa_txt("out_gap_under"), fixed = TRUE), "a small gap stays under the threshold")
+say(grepl("À noter", fpa_txt("out_gap_note"), fixed = TRUE), "a material gap is the marked note")
+say(!grepl("color:#8c3a3a", substr(app_src, regexpr("output\\$out_gap", app_src), regexpr("output\\$out_gap", app_src) + 1800L), fixed = TRUE),
+    "the gap line under the balance is not red")
 
 if (fail > 0L) stop(fail, " follow-up check(s) failed", call. = FALSE)
 cat("ALL CHECKS PASSED\n")

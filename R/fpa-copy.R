@@ -3104,6 +3104,71 @@ fpa_copy <- list(
     fr = "Solde hypothétique du compte bancaire de la société à cette date. Il s'enregistre dès la saisie. Ce n'est ni un encaissement ni un paiement.",
     en = "Hypothetical balance of the company bank account on this date. It is saved as you type. It is neither a receipt nor a payment."
   ),
+  out_balance_one = c(
+    fr = "Solde du compte à cette date. Il montre l\u2019écart avec le modèle et ne change pas la clôture.",
+    en = "Account balance on this date. It shows the gap with the model and does not change the close."
+  ),
+  out_save_btn = c(fr = "Enregistrer le solde", en = "Save the balance"),
+  out_balance_ack = c(
+    fr = "Solde du %s enregistré : %s EUR",
+    en = "Balance of %s saved: %s EUR"
+  ),
+  out_moves_toggle = c(
+    fr = "+ Ajouter un mouvement attendu (facultatif)",
+    en = "+ Add an expected movement (optional)"
+  ),
+  out_moves_n1 = c(
+    fr = "1 mouvement attendu actif",
+    en = "1 expected movement active"
+  ),
+  out_moves_n = c(
+    fr = "%s mouvements attendus actifs",
+    en = "%s expected movements active"
+  ),
+  out_moves_use = c(
+    fr = "Pour un flux que le modèle n\u2019a pas, à partir de %s €, soit environ 2 %% de la trésorerie de l\u2019année.",
+    en = "For a flow the model does not have, from %s €, about 2%% of the cash for the year."
+  ),
+  out_balance_line = c(
+    fr = "Solde du %s enregistré : %s EUR. Écart avec le modèle : %s EUR, sous le seuil.",
+    en = "Balance of %s saved: %s EUR. Gap with the model: %s EUR, under the threshold."
+  ),
+  out_gap_under = c(
+    fr = "Écart avec le modèle : %s EUR, sous le seuil.",
+    en = "Gap with the model: %s EUR, under the threshold."
+  ),
+  out_gap_note = c(
+    fr = "À noter : écart de %s EUR avec le modèle.",
+    en = "Note: gap of %s EUR with the model."
+  ),
+  out_gap_note_link = c(
+    fr = "Ajouter un mouvement",
+    en = "Add a movement"
+  ),
+  out_journal_keep = c(
+    fr = "Noter ce solde dans le journal",
+    en = "Record this balance in the journal"
+  ),
+  out_journal_keep_title = c(
+    fr = "Note de journal",
+    en = "Journal note"
+  ),
+  synth_find_update_t = c(
+    fr = "Mettez à jour le solde bancaire",
+    en = "Update the bank balance"
+  ),
+  synth_find_fresh_t = c(
+    fr = "Solde à jour : %s EUR au %s",
+    en = "Balance up to date: %s EUR on %s"
+  ),
+  synth_find_fresh_a = c(
+    fr = "Voir le solde",
+    en = "See the balance"
+  ),
+  synth_out_fresh_s = c(
+    fr = "Solde au %s.",
+    en = "Balance on %s."
+  ),
   out_balance_fy = c(
     fr = "Ce solde aide à voir l'écart avec le modèle. Il ne change pas la clôture de fin d'exercice.",
     en = "This balance helps you see the gap with the model. It does not change the year-end close."
