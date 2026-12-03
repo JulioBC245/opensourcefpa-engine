@@ -1733,6 +1733,10 @@ fpa_copy <- list(
     fr = "Le trait en pointillés est le %s. La colonne teintée va jusqu'au %s. Le budget voté est en orange.",
     en = "The dotted line is %s. The tinted column runs to %s. The voted budget is in orange."
   ),
+  pnl_cone_closed = c(
+    fr = "Exercice %s clos. La courbe est le chiffre d'affaires cumulé réalisé. Le budget voté est en orange.",
+    en = "Fiscal year %s is closed. The line is cumulative actual revenue. The voted budget is in orange."
+  ),
   pnl_cone_budget_gap = c(
     fr = "Le fichier %s s'arrête en %s. Ce graphique est l'exercice %s, donc la ligne orange n'a aucun mois à tracer.",
     en = "The file %s stops in %s. This chart is fiscal year %s, so the orange line has no month to plot."
