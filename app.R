@@ -13554,6 +13554,10 @@ ui <- bslib::page_navbar(
       .fpa-runway .tr-sec h3 { margin: 0 0 8px; font-size: 15px; color: #0f2f3a; line-height: 1.3; }
       .fpa-runway .tr-sec .table-wrap { max-height: 360px; overflow: auto; }
       .fpa-runway .tr-fields { grid-template-columns: 1fr; align-items: start; }
+      .fpa-runway .tr-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+      .fpa-runway .tr-btns .btn.eq-example { margin: 0 0 8px; border-radius: 8px; }
+      .fpa-runway .tr-btns .btn.eq-example:hover, .fpa-runway .tr-btns .btn.eq-example:focus { background: #1f4e5f; color: #fff; }
+      .fpa-runway p.example { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #f2f7f8; color: #0f2f3a; font-size: 12.5px; line-height: 1.4; }
       .fpa-runway .tr-field .field { margin: 2px 0 6px; }
       .fpa-runway .tr-field .field .hint { margin: 2px 0 0; }
       .fpa-runway .tr-sec .table-wrap th { position: sticky; top: 0; }
@@ -14244,6 +14248,12 @@ ui <- bslib::page_navbar(
             shiny::div(
               class = "tr-sec",
               shiny::tags$h3(fpa_screen("runway_inputs")),
+              shiny::div(
+                class = "tr-btns",
+                shiny::actionButton("runway_example", fpa_screen("runway_example_btn"), class = "btn eq-example", icon = shiny::icon("file-lines")),
+                shiny::actionButton("runway_dossier", fpa_screen("runway_dossier_btn"), class = "btn eq-example", icon = shiny::icon("rotate-left"))
+              ),
+              shiny::uiOutput("runway_example_note"),
               shiny::div(
                 class = "fields tr-fields",
                 shiny::div(class = "tr-field", runway_field("runway_bank", "runway_lab_bank", 1000), shiny::uiOutput("runway_note_bank")),
@@ -16877,6 +16887,8 @@ server <- function(input, output, session) {
       graphics::lines(0:res$horizon, res$cum_margin, col = "#1f4e5f")
     })
   }
+  runway_example <- shiny::reactiveVal(NULL)
+  runway_example_on <- shiny::reactiveVal(FALSE)
   runway <- shiny::reactiveValues(
     bank = NA_real_, flow = NA_real_, floor = NA_real_,
     dso_cur = NA_real_, dso_new = NA_real_, sales = NA_real_,
@@ -16900,6 +16912,7 @@ server <- function(input, output, session) {
     if (!is.null(id)) shiny::updateTextInput(session, id, value = txt)
   }
   runway_take <- function(key, raw) {
+    if (!identical(key, "dso_new")) runway_example_on(FALSE)
     days <- key %in% c("dso_cur", "dso_new")
     parsed <- fpa_treso_parse(key, raw)
     if (is.null(parsed)) {
@@ -16992,6 +17005,39 @@ server <- function(input, output, session) {
     runway$bank_pick <- "declared"
     runway$touched <- setdiff(runway$touched, "bank")
   }, ignoreInit = TRUE)
+  # The website example scaled by the dossier revenue (last closed year, as on the Équipement card).
+  # The card opens on the dossier figures; this button replaces them with the example. The stored floor is not written.
+  shiny::observeEvent(input$runway_example, {
+    p <- pack()
+    ca <- tryCatch(fpa_copper_map(if (isTRUE(p$ok)) p else list())$ca, error = function(e) NA_real_)
+    d <- fpa_treso_scaled_example(ca)
+    runway_example(d)
+    runway_example_on(TRUE)
+    runway$err <- list()
+    runway$dso_touched <- FALSE
+    runway$touched <- c("bank", "flow", "floor", "dso_cur", "sales")
+    for (k in c("bank", "flow", "floor", "dso_cur", "sales")) {
+      runway[[k]] <- d[[k]]
+      runway_push(k, d[[k]])
+    }
+    runway$dso_new <- d$dso_new
+    runway$flow_mode <- "own"
+    shiny::updateRadioButtons(session, "runway_flow_mode", selected = "own")
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$runway_dossier, {
+    runway_example_on(FALSE)
+    runway$err <- list()
+    runway$dso_touched <- FALSE
+    runway$bank_pick <- ""
+    runway$touched <- character()
+    runway$flow_mode <- "last"
+    shiny::updateRadioButtons(session, "runway_flow_mode", selected = "last")
+  }, ignoreInit = TRUE)
+  output$runway_example_note <- shiny::renderUI({
+    d <- runway_example()
+    if (is.null(d) || !isTRUE(runway_example_on())) return(NULL)
+    shiny::tags$p(class = "example", fpa_treso_example_note(d, fpa_lang_current()))
+  })
   shiny::observeEvent(input$runway_bank, {
     if (identical(input$runway_bank %||% "", runway$echo$bank %||% "")) return()
     runway_take("bank", input$runway_bank)
@@ -17594,9 +17640,12 @@ server <- function(input, output, session) {
   runway_note_ui <- function(key, hint_key, miss_key) {
     src <- runway$src
     err <- runway$err
+    example_on <- isTRUE(runway_example_on())
     note_for <- function(key, hint_key, miss_key) {
       bits <- list(shiny::tags$p(class = "hint", fpa_screen(hint_key)))
-      if (identical(key, "floor")) {
+      if (example_on) {
+        # Example values: no dossier source line under the field.
+      } else if (identical(key, "floor")) {
         from <- src$floor_from %||% ""
         if ("floor" %in% (runway$touched %||% character()) || identical(from, "stored")) {
           bits[[length(bits) + 1L]] <- shiny::tags$p(class = "hint src", fpa_screen("runway_floor_stored"))

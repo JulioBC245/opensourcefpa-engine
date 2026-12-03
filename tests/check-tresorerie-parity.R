@@ -78,5 +78,26 @@ check("banner already below the floor",
   identical(b$addon, "\u00c0 noter : d\u00e9j\u00e0 sous le seuil.") && identical(b$tone, "neg"))
 check("release line in whole euros", identical(fpa_treso_format_money(site$release, "fr", signed = TRUE), "+16\u202f667 \u20ac"))
 
+# Scaled example: euro amounts × revenue / 8 000 000, days unchanged.
+ex <- fpa_treso_scaled_example(8000000)
+check("example at 8 M€ is the website example", same(c(ex$bank, ex$flow, ex$floor, ex$sales, ex$dso_cur, ex$dso_new), c(50000, -8000, 10000, 100000, 45, 40)) && isTRUE(ex$scaled))
+ex <- fpa_treso_scaled_example(13380000)
+check("example at 13,38 M€: factor 1,6725, whole euros", same(c(ex$bank, ex$flow, ex$floor, ex$sales), c(83625, -13380, 16725, 167250)) && same(ex$factor, 1.6725, 1e-9))
+check("example keeps the days", same(c(ex$dso_cur, ex$dso_new), c(45, 40)))
+check("example scaled: the same fit as the website example", {
+  r <- fpa_treso_compute(ex$bank, ex$flow, ex$floor, ex$dso_cur, ex$dso_new, ex$sales)
+  identical(int_or_na(r$month), 8L) && identical(int_or_na(r$before), 6L)
+})
+ex <- fpa_treso_scaled_example(1234567)
+check("example rounds to whole euros", all(c(ex$bank, ex$flow, ex$floor, ex$sales) == round(c(ex$bank, ex$flow, ex$floor, ex$sales))))
+ex <- fpa_treso_scaled_example(NA)
+check("no revenue: website values, not scaled", same(c(ex$bank, ex$flow, ex$floor, ex$sales), c(50000, -8000, 10000, 100000)) && identical(ex$scaled, FALSE))
+check("no revenue note", identical(fpa_treso_example_note(ex, "fr"), fpa_screen("runway_example_plain")))
+ex <- fpa_treso_scaled_example(2e10)
+check("huge revenue: capped at the field limits and flagged", identical(sort(ex$capped), c("bank", "flow", "sales")) && same(ex$floor, 25000000) &&
+  same(c(ex$bank, ex$flow, ex$sales), c(100000000, -10000000, 100000000)))
+ex <- fpa_treso_scaled_example(13380000)
+check("scaled note names the factor and both revenues", grepl("× 1,67 (chiffre d’affaires 13\u202f380\u202f000 € contre 8\u202f000\u202f000 €", fpa_treso_example_note(ex, "fr"), fixed = TRUE))
+
 cat(sprintf("\ncheck-tresorerie-parity: %d passed, %d failed\n", pass, fail))
 if (fail > 0L) quit(status = 1L)
