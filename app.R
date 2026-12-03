@@ -10969,6 +10969,45 @@ runway_field <- function(id, label_key, step) {
   )
 }
 
+# Équipement: a number field with -/+ and the website hint under it (or an output id for a live hint).
+equip_field <- function(id, label_key, step, hint_key = NULL, hint_out = NULL) {
+  shiny::div(
+    class = "eq-field",
+    runway_field(id, label_key, step),
+    if (!is.null(hint_out)) shiny::uiOutput(hint_out) else shiny::tags$p(class = "hint", fpa_screen(hint_key))
+  )
+}
+
+# Équipement: a website slider, -/+ buttons around a native range that reports to input[[key]].
+equip_slider <- function(range_id, key, label_key, out_id, min, max, step, value, wrap_class = "range-wrap", inside = NULL) {
+  step_btn <- function(dir, sign, aria_key) {
+    shiny::tags$button(
+      type = "button", class = "fpa-step fpa-eq-step", `data-target` = range_id, `data-dir` = dir,
+      `aria-label` = fpa_screen(aria_key, fpa_screen(label_key)), sign
+    )
+  }
+  shiny::tagList(
+    shiny::div(
+      class = "eq-val-head",
+      shiny::tags$label(`for` = range_id, fpa_screen(label_key)),
+      shiny::tags$output(id = out_id, class = "eq-val", `for` = range_id)
+    ),
+    shiny::div(
+      class = "eq-slider",
+      step_btn("-1", "\u2212", "eqw_decLabel"),
+      shiny::div(
+        class = wrap_class,
+        shiny::tags$input(
+          type = "range", id = range_id, class = "fpa-eq-range", `data-key` = key,
+          min = as.character(min), max = as.character(max), step = as.character(step), value = as.character(value)
+        ),
+        inside
+      ),
+      step_btn("1", "+", "eqw_incLabel")
+    )
+  )
+}
+
 fpa_app_dir <- function() {
   args <- commandArgs(trailingOnly = FALSE)
   file_arg <- grep("^--file=", args, value = TRUE)
@@ -13518,6 +13557,68 @@ ui <- bslib::page_navbar(
       .fpa-runway .tr-field .field { margin: 2px 0 6px; }
       .fpa-runway .tr-field .field .hint { margin: 2px 0 0; }
       .fpa-runway .tr-sec .table-wrap th { position: sticky; top: 0; }
+      .fpa-eq { --eq-in: #1f4e5f; --eq-out: #c45c26; --eq-ink: #0f2f3a; --eq-muted: #3d4c54; --eq-line: #e6edef; --eq-neg: #8c3a3a; }
+      .fpa-eq .eq-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+      .fpa-eq .eq-col { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+      .fpa-eq .eq-sec { border: 1px solid #e6edef; border-radius: 10px; padding: 12px 14px; background: #fff; min-width: 0; }
+      .fpa-eq .eq-sec h3 { margin: 0 0 8px; font-size: 15px; color: #0f2f3a; line-height: 1.3; }
+      .fpa-eq .eq-sec h4 { margin: 14px 0 4px; font-size: 13.5px; color: #0f2f3a; }
+      .fpa-eq .eq-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 6px; }
+      .fpa-eq .eq-head h3 { margin: 0; }
+      .fpa-eq .eq-toggle { display: inline-flex; border: 1px solid #1f4e5f; border-radius: 8px; overflow: hidden; flex: 0 0 auto; }
+      .fpa-eq .eq-toggle button { border: 0; background: #fff; color: #1f4e5f; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+      .fpa-eq .eq-toggle button.is-on { background: #1f4e5f; color: #fff; }
+      .fpa-eq svg.fpa-eq-svg, .fpa-eq svg.fpa-eq-strip { display: block; width: 100%; height: auto; margin-top: 6px; }
+      .fpa-eq .caption { margin: 6px 0 0; color: #3d4c54; font-size: 12.5px; line-height: 1.4; }
+      .fpa-eq ul.legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: #0f2f3a; }
+      .fpa-eq ul.legend li { display: inline-flex; align-items: center; gap: 6px; }
+      .fpa-eq .sw { display: inline-block; width: 18px; flex: 0 0 18px; }
+      .fpa-eq .sw-out { background: var(--eq-out); height: 2px; }
+      .fpa-eq .sw-in { background: var(--eq-in); height: 3px; }
+      .fpa-eq .sw-cash { background: repeating-linear-gradient(90deg, var(--eq-out) 0 4px, transparent 4px 7px); height: 2px; opacity: 0.8; }
+      .fpa-eq .sw-res { background: repeating-linear-gradient(90deg, var(--eq-ink) 0 2px, transparent 2px 5px); height: 3px; }
+      .fpa-eq .eq-val-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+      .fpa-eq .eq-val-head label { font-size: 13px; color: #0f2f3a; font-weight: 600; margin: 0; }
+      .fpa-eq .eq-val { font-weight: 700; color: #0f2f3a; font-variant-numeric: tabular-nums; }
+      .fpa-eq .eq-slider { display: flex; gap: 6px; align-items: flex-start; }
+      .fpa-eq .eq-slider .range-wrap { position: relative; flex: 1 1 auto; min-width: 0; padding-top: 8px; }
+      .fpa-eq input.fpa-eq-range { width: 100%; margin: 0; accent-color: #1f4e5f; }
+      .fpa-eq .delay-wrap.cost input.fpa-eq-range { accent-color: #c45c26; }
+      .fpa-eq .eq-ref { font-size: 12px; color: #3d4c54; margin-top: 2px; }
+      .fpa-eq .sugg-mark { position: absolute; bottom: -9px; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid #c45c26; transform: translateX(-5px); pointer-events: none; }
+      .fpa-eq .eq-field > .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+      .fpa-eq .eq-field > .field > label { flex: 1 1 140px; margin: 0; font-weight: 600; font-size: 13.5px; }
+      .fpa-eq .eq-field > .field > .num-row { flex: 0 1 230px; }
+      .fpa-eq .eq-field > .field .form-group { margin: 0; }
+      .fpa-eq .eq-field > .field .num-row input { text-align: right; }
+      .fpa-eq .fpa-equip-kind .checkbox { margin: 0 0 6px; }
+      .fpa-eq .fpa-equip-kind .checkbox label { display: block; border: 1px solid #c5ced3; border-radius: 8px; padding: 8px 10px 8px 32px; position: relative; cursor: pointer; }
+      .fpa-eq .fpa-equip-kind .checkbox label:has(input:checked) { border-color: #1f4e5f; background: #eef5f6; box-shadow: inset 0 0 0 1px #1f4e5f; }
+      .fpa-eq .fpa-equip-kind .checkbox input[type=checkbox] { position: absolute; left: 10px; top: 10px; margin: 0; }
+      .fpa-eq .fpa-equip-kind .kind-t { display: block; font-weight: 700; color: #0f2f3a; }
+      .fpa-eq .fpa-equip-kind .kind-e { display: block; font-weight: 400; color: #3d4c54; font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+      .fpa-eq .range-ends { display: flex; justify-content: space-between; font-size: 12px; color: #3d4c54; margin: 11px 40px 6px; }
+      .fpa-eq .delay-line { margin: 8px 0 6px; font-weight: 600; color: #0f2f3a; font-size: 13px; line-height: 1.4; }
+      .fpa-eq .suggest { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: #f2f7f8; }
+      .fpa-eq .suggest p { margin: 0 0 6px; font-size: 13px; color: #0f2f3a; line-height: 1.4; }
+      .fpa-eq .suggest .hint { color: #3d4c54; margin: 6px 0 0; }
+      .fpa-eq .eq-field { margin: 0 0 8px; }
+      .fpa-eq .eq-field .hint { margin: 4px 0 0; }
+      .fpa-eq .eq-field select.form-control, .fpa-eq .eq-field select { height: 34px; border: 1px solid #1f4e5f; border-radius: 8px; color: #0f2f3a; }
+      .fpa-eq .eq-field .control-label { font-size: 13px; color: #0f2f3a; font-weight: 400; }
+      .fpa-runway .btn.eq-example { background: #fff; color: #1f4e5f; border: 1px solid #1f4e5f; margin: 0 0 10px; }
+      .fpa-eq dl.fpa-eq-kf { margin: 0; }
+      .fpa-eq .kf-row { padding: 8px 0; border-bottom: 1px solid #e6edef; }
+      .fpa-eq .kf-row:last-child { border-bottom: 0; }
+      .fpa-eq .kf-row dt { display: flex; gap: 10px; font-weight: 600; color: #0f2f3a; font-size: 13.5px; }
+      .fpa-eq .kf-row dt span:last-child { margin-left: auto; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+      .fpa-eq .kf-row dd { margin: 2px 0 0; color: #3d4c54; font-size: 12.5px; line-height: 1.4; }
+      .fpa-eq table tr.total td { font-weight: 700; border-top: 2px solid #0f2f3a; color: #0f2f3a; }
+      .fpa-eq table.fpa-eq-fy { margin-top: 8px; }
+      .fpa-eq details.eq-sec summary { cursor: pointer; font-weight: 700; color: #1f4e5f; }
+      .fpa-eq .detail-scroll { max-height: 320px; overflow: auto; border: 1px solid #e6edef; border-radius: 8px; margin-top: 8px; }
+      .fpa-eq .detail-scroll th { position: sticky; top: 0; }
+      .fpa-eq .eq-assum ul { margin: 0; padding-left: 18px; color: #3d4c54; font-size: 13px; line-height: 1.45; }
       .fpa-step {
         display:inline-flex; align-items:center; justify-content:center;
         width:34px; height:34px; border-radius:8px; border:1px solid #1f4e5f;
@@ -13981,43 +14082,120 @@ ui <- bslib::page_navbar(
       shiny::uiOutput("hire_fy")
     ),
       shiny::div(
-        id = "equipCard", class = "fpa-runway", style = "display:none;",
+        id = "equipCard", class = "fpa-runway fpa-eq", style = "display:none;",
+        shiny::tags$h2(fpa_screen("eqw_h1")),
+        shiny::tags$p(class = "lead", fpa_screen("eqw_lead")),
         shiny::uiOutput("equip_banner"),
         shiny::div(
-          class = "fields",
-          shiny::textInput("equip_price", fpa_screen("equip_lab_price"), value = ""),
-          shiny::textInput("equip_down", fpa_screen("equip_lab_down"), value = ""),
-          shiny::textInput("equip_rate", fpa_screen("equip_lab_rate"), value = "")
-        ),
-        shiny::tags$p(class = "fpa-equip-q", fpa_screen("equip_kind_q")),
-        shiny::div(
-          class = "fpa-equip-kind",
-          shiny::checkboxInput("equip_rev", fpa_screen("equip_kind_rev"), FALSE),
-          shiny::tags$p(class = "hint", fpa_screen("equip_kind_rev_ex")),
-          shiny::checkboxInput("equip_cost", fpa_screen("equip_kind_cost"), FALSE),
-          shiny::tags$p(class = "hint", fpa_screen("equip_kind_cost_ex")),
-          shiny::checkboxInput("equip_none", fpa_screen("equip_kind_none"), FALSE),
-          shiny::tags$p(class = "hint", fpa_screen("equip_kind_none_ex"))
-        ),
-        shiny::conditionalPanel(
-          "input.equip_rev == true",
-          shiny::textInput("equip_margin", fpa_screen("equip_lab_margin"), value = ""),
-          shiny::tags$p(class = "hint", fpa_screen("equip_hint_margin"))
-        ),
-        shiny::conditionalPanel(
-          "input.equip_cost == true",
-          shiny::textInput("equip_savings", fpa_screen("equip_lab_savings"), value = ""),
-          shiny::tags$p(class = "hint", fpa_screen("equip_hint_savings"))
-        ),
-        shiny::uiOutput("equip_hints"),
-        shiny::sliderInput("equip_term", fpa_screen("equip_lab_term"), min = 1, max = 15, value = 5, step = 1, width = "100%"),
-        shiny::sliderInput("equip_delay", fpa_screen("equip_lab_delay"), min = 0, max = 52, value = 8, step = 1, width = "100%"),
-        shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
-        shiny::sliderInput("equip_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
-        shiny::textInput("equip_save_name", fpa_screen("saved_name"), value = ""),
-        shiny::actionButton("equip_save", fpa_screen("saved_save"), class = "btn"),
-        shiny::uiOutput("equip_saved_ui"),
-        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("equip_plot", height = "280px") else shiny::plotOutput("equip_plot", height = "280px")
+          class = "eq-grid",
+          shiny::div(
+            class = "eq-col",
+            shiny::div(
+              class = "eq-sec",
+              shiny::div(
+                class = "eq-head",
+                shiny::uiOutput("equip_chart_title"),
+                shiny::div(
+                  class = "eq-toggle", role = "group", `aria-label` = fpa_screen("eqw_viewGroup"),
+                  shiny::tags$button(type = "button", class = "is-on", `data-view` = "cash", `aria-pressed` = "true", fpa_screen("eqw_viewCash")),
+                  shiny::tags$button(type = "button", `data-view` = "res", `aria-pressed` = "false", fpa_screen("eqw_viewRes"))
+                )
+              ),
+              shiny::uiOutput("equip_chart")
+            ),
+            shiny::div(
+              class = "eq-sec",
+              shiny::tags$h3(fpa_screen("eqw_rateTitle")),
+              equip_slider("equipRateRange", "equip_rate_in", "eqw_labRate", "equipRateVal", 0, 12, 0.05, 0),
+              shiny::uiOutput("equip_rate_cost"),
+              shiny::tags$p(class = "hint", fpa_screen("eqw_hintRate")),
+              shiny::uiOutput("equip_hints")
+            ),
+            shiny::div(
+              class = "eq-sec",
+              shiny::tags$h3(fpa_screen("eqw_delayTitle")),
+              equip_slider(
+                "equipDelayRange", "equip_delay_in", "eqw_labDelay", "equipDelayVal", 0, 52, 1, 8,
+                wrap_class = "range-wrap delay-wrap cost",
+                inside = shiny::tags$div(class = "eq-ref", fpa_screen("eqw_delayRef"))
+              ),
+              shiny::uiOutput("equip_delay_line"),
+              shiny::tags$p(class = "hint", fpa_screen("eqw_hintDelay"))
+            ),
+            shiny::div(
+              class = "eq-sec",
+              shiny::tags$h3(fpa_screen("eqw_startTitle")),
+              equip_slider(
+                "equipStartRange", "equip_start_in", "eqw_labStart", "equipStartVal", 0, 17, 1, 0,
+                inside = shiny::tags$span(class = "sugg-mark", id = "equipSuggMark", `aria-hidden` = "true")
+              ),
+              shiny::div(class = "range-ends", shiny::tags$span(id = "equipStartMin"), shiny::tags$span(id = "equipStartMax")),
+              shiny::tags$p(class = "hint", fpa_screen("eqw_hintStart")),
+              shiny::div(
+                class = "suggest",
+                shiny::uiOutput("equip_suggest"),
+                shiny::actionButton("equip_apply", fpa_screen("eqw_suggestApply"), class = "btn", icon = shiny::icon("calendar-check")),
+                shiny::tags$p(class = "hint", fpa_screen("eqw_suggestAi"))
+              ),
+              shiny::tags$h4(fpa_screen("eqw_stripTitle")),
+              shiny::uiOutput("equip_strip_fy")
+            )
+          ),
+          shiny::div(
+            class = "eq-col",
+            shiny::div(
+              class = "eq-sec",
+              shiny::tags$h3(fpa_screen("eqw_inputsTitle")),
+              shiny::actionButton("equip_example", fpa_screen("eqw_shiny_example_btn"), class = "btn eq-example", icon = shiny::icon("rotate-left")),
+              shiny::uiOutput("equip_example_note"),
+              equip_field("equip_price", "eqw_labPrice", 1000, "eqw_hintPrice"),
+              equip_field("equip_loan", "eqw_labLoan", 1000, hint_out = "equip_loan_hint"),
+              equip_field("equip_term", "eqw_labTerm", 1, "eqw_hintTerm"),
+              equip_field("equip_life", "eqw_labLife", 1, "eqw_hintLife"),
+              shiny::div(
+                class = "eq-field",
+                shiny::selectInput(
+                  "equip_method", fpa_screen("eqw_labDaMethod"),
+                  choices = stats::setNames(c("lin", "deg", "none"), c(fpa_screen("eqw_optLin"), fpa_screen("eqw_optDeg"), fpa_screen("eqw_optNone"))),
+                  selected = "lin", selectize = FALSE, width = "100%"
+                ),
+                shiny::uiOutput("equip_da_hint")
+              ),
+              shiny::tags$p(class = "fpa-equip-q", fpa_screen("eqw_kindQ")),
+              shiny::div(
+                class = "fpa-equip-kind",
+                lapply(c("Rev", "Cost", "None"), function(k) {
+                  shiny::checkboxInput(
+                    paste0("equip_", tolower(k)),
+                    shiny::tagList(
+                      shiny::tags$span(class = "kind-t", fpa_screen(paste0("eqw_kind", k))),
+                      shiny::tags$span(class = "kind-e", fpa_screen(paste0("eqw_kind", k, "Ex")))
+                    ),
+                    FALSE
+                  )
+                })
+              ),
+              shiny::conditionalPanel("input.equip_rev == true", equip_field("equip_margin", "eqw_labMargin", 500, "eqw_hintMargin")),
+              shiny::conditionalPanel("input.equip_cost == true", equip_field("equip_savings", "eqw_labMarginSav", 500, "eqw_hintMarginSav"))
+            ),
+            shiny::div(class = "eq-sec", shiny::tags$h3(fpa_screen("eqw_kfTitle")), shiny::uiOutput("equip_kf")),
+            shiny::div(class = "eq-sec", shiny::tags$h3(fpa_screen("eqw_pnlTitle")), shiny::uiOutput("equip_pnl")),
+            shiny::div(class = "eq-sec eq-assum", shiny::tags$h3(fpa_screen("eqw_assumTitle")), shiny::uiOutput("equip_assum")),
+            shiny::tags$details(
+              class = "eq-sec",
+              shiny::tags$summary(fpa_screen("eqw_detailSummary")),
+              shiny::uiOutput("equip_detail")
+            ),
+            shiny::div(
+              class = "eq-sec",
+              shiny::tags$h3(fpa_screen("eqw_shiny_saved_title")),
+              shiny::tags$p(class = "hint", fpa_screen("eqw_shiny_saved_hint")),
+              shiny::textInput("equip_save_name", fpa_screen("saved_name"), value = ""),
+              shiny::actionButton("equip_save", fpa_screen("saved_save"), class = "btn", icon = shiny::icon("floppy-disk")),
+              shiny::uiOutput("equip_saved_ui")
+            )
+          )
+        )
       ),
       shiny::div(
         id = "runwayCard",
@@ -14186,14 +14364,84 @@ ui <- bslib::page_navbar(
             if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
             if (open) {
               window.dispatchEvent(new Event('resize'));
-              var fit = function() {
-                var gd = document.querySelector('#equip_plot.js-plotly-plot, #equip_plot .js-plotly-plot');
-                if (gd && window.Plotly) Plotly.Plots.resize(gd);
-              };
-              fit();
-              setTimeout(fit, 300);
+              setTimeout(fpaEquipFit, 50);
             }
           };
+          window.fpaEquipFit = function() {
+            var svg = document.querySelector('#equip_chart svg.fpa-eq-svg');
+            if (!svg) return;
+            var pay = svg.querySelector('#eqPayLab'), cash = svg.querySelector('#eqCashLab');
+            var padL = 48, padT = 28, W = 360;
+            function box(el) { return el.getBBox(); }
+            function clampX(el) {
+              var b = box(el), dx = 0;
+              if (!b.width) return;
+              if (b.x < padL + 2) dx = padL + 2 - b.x;
+              else if (b.x + b.width > W - 2) dx = W - 2 - b.x - b.width;
+              if (dx) el.setAttribute('x', (parseFloat(el.getAttribute('x')) + dx).toFixed(1));
+            }
+            function hit(a, b) { return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height; }
+            [pay, cash].forEach(function(el) { if (el) clampX(el); });
+            if (!pay || !cash || !hit(box(pay), box(cash))) return;
+            var cy = parseFloat(cash.getAttribute('y'));
+            cash.setAttribute('y', (cy + 21).toFixed(1));
+            if (hit(box(pay), box(cash))) cash.setAttribute('y', Math.max(padT + 10, box(pay).y - 4).toFixed(1));
+          };
+          $(document).on('shiny:value', function(e) {
+            if (e.name === 'equip_chart') setTimeout(fpaEquipFit, 30);
+          });
+          $(document).on('input', '.fpa-eq-range', function() {
+            if (window.Shiny) Shiny.setInputValue(this.getAttribute('data-key'), +this.value, { priority: 'event' });
+          });
+          $(document).on('click', '.fpa-eq-step', function() {
+            var el = document.getElementById(this.getAttribute('data-target'));
+            if (!el) return;
+            var st = +el.step || 1;
+            var v = Math.round(((+el.value || 0) + (+this.getAttribute('data-dir')) * st) / st) * st;
+            v = Math.min(+el.max, Math.max(+el.min, v));
+            el.value = String(+v.toFixed(2));
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          $(document).on('click', '.fpa-eq .eq-toggle button', function() {
+            var v = this.getAttribute('data-view');
+            $('.fpa-eq .eq-toggle button').each(function() {
+              var on = this.getAttribute('data-view') === v;
+              this.className = on ? 'is-on' : '';
+              this.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            if (window.Shiny) Shiny.setInputValue('equip_view', v, { priority: 'event' });
+          });
+          function fpaEquipBind() {
+            if (window.__fpaEquipBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
+            window.__fpaEquipBound = true;
+            Shiny.addCustomMessageHandler('fpa-equip-paint', function(m) {
+              function set(id, prop, v) { var el = document.getElementById(id); if (el) el[prop] = v; }
+              var rate = document.getElementById('equipRateRange');
+              if (rate && document.activeElement !== rate && m.rate >= 0) rate.value = String(m.rate);
+              set('equipRateVal', 'textContent', m.rate_txt || '');
+              var delay = document.getElementById('equipDelayRange');
+              if (delay && document.activeElement !== delay) delay.value = String(m.delay);
+              if (delay) delay.setAttribute('aria-valuetext', m.delay_aria || '');
+              set('equipDelayVal', 'innerHTML', m.delay_html || '');
+              var wrap = delay ? delay.parentNode : null;
+              if (wrap) wrap.className = 'range-wrap delay-wrap' + (m.delay > 0 ? ' cost' : '');
+              var start = document.getElementById('equipStartRange');
+              if (start && document.activeElement !== start) start.value = String(m.start);
+              if (start) start.setAttribute('aria-valuetext', m.start_txt || '');
+              set('equipStartVal', 'textContent', m.start_txt || '');
+              set('equipStartMin', 'textContent', m.start_min || '');
+              set('equipStartMax', 'textContent', m.start_max || '');
+              var mark = document.getElementById('equipSuggMark');
+              if (mark) {
+                mark.style.display = m.sugg >= 0 ? 'block' : 'none';
+                if (m.sugg >= 0) mark.style.left = 'calc(8px + (100% - 16px) * ' + Number(m.sugg).toFixed(4) + ')';
+              }
+              var apply = document.getElementById('equip_apply');
+              if (apply) apply.style.display = m.show_apply ? '' : 'none';
+            });
+          }
+          $(document).on('shiny:connected', fpaEquipBind);
+          fpaEquipBind();
           window.fpaRunwayToggle = function() {
             var card = document.getElementById('runwayCard');
             if (!card) return;
@@ -16799,41 +17047,116 @@ server <- function(input, output, session) {
     runway_take("dso_new", v)
   }, ignoreInit = TRUE)
   equip <- shiny::reactiveValues(
-    price = NA_real_, down = 0, rate = NA_real_, margin = NA_real_, savings = NA_real_,
+    price = NA_real_, loan = NA_real_, rate = NA_real_, term = 5, term_max = 10, life = 7, method = "lin", deg_dropped = FALSE,
+    margin = NA_real_, savings = NA_real_, delay = 8L, start_idx = 0L, view = "cash",
     rev = FALSE, cost = FALSE, none = FALSE,
     echo = list(), hints = list(missing = c("price", "rate", "margin", "savings"))
   )
+  equip_today <- function() fpa_embauche_default_start()
+  equip_ticks <- function() fpa_embauche_slider_months(equip_today(), FPA_EQUIP_SLIDER_MONTHS)
+  equip_start_ym <- function() {
+    ticks <- equip_ticks()
+    idx <- as.integer(equip$start_idx) + 1L
+    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
+    ticks[[idx]]
+  }
   equip_push <- function(key, value) {
-    txt <- if (!is.finite(value)) "" else if (identical(key, "rate")) paste0(value, " %") else fpa_treso_format_money(value, fpa_lang_current())
+    txt <- if (!is.finite(value)) "" else if (key %in% c("term", "life")) fpa_eqw_years(value) else fpa_treso_format_money(value, fpa_lang_current())
     equip$echo[[key]] <- txt
     shiny::updateTextInput(session, paste0("equip_", key), value = txt)
   }
   equip_take <- function(key, raw) {
-    raw <- gsub("%", "", trimws(as.character(raw %||% "")), fixed = TRUE)
-    if (identical(raw, gsub("%", "", equip$echo[[key]] %||% "", fixed = TRUE))) return(invisible())
+    raw <- trimws(as.character(raw %||% ""))
+    if (identical(raw, equip$echo[[key]] %||% "")) return(invisible())
+    years <- key %in% c("term", "life")
     if (!nzchar(raw)) {
-      equip[[key]] <- if (identical(key, "down")) 0 else NA_real_
-      equip$echo[[key]] <- ""
+      if (years) {
+        equip_push(key, equip[[key]])
+      } else {
+        equip[[key]] <- NA_real_
+        equip$echo[[key]] <- ""
+      }
       return(invisible())
     }
-    parsed <- fpa_treso_parse("sales", raw)
+    parsed <- if (years) {
+      d <- suppressWarnings(as.numeric(sub(",", ".", gsub("[^0-9,.]", "", raw), fixed = TRUE)))
+      if (length(d) && is.finite(d)) d else NULL
+    } else {
+      fpa_treso_parse("sales", raw)
+    }
     if (is.null(parsed)) {
       equip_push(key, equip[[key]])
       return(invisible())
     }
-    lim <- switch(key, price = c(1, 50000000), down = c(0, 50000000), rate = c(0, 30), margin = c(0, 1000000), savings = c(0, 1000000), c(0, 1))
-    equip[[key]] <- min(lim[[2]], max(lim[[1]], parsed))
-    equip_push(key, equip[[key]])
+    lim <- FPA_EQUIP_LIMITS[[key]]
+    # An item saved with the old 15-year slider keeps its term: its own ceiling, never below 10.
+    hi <- if (identical(key, "term")) max(lim[[2]], suppressWarnings(as.numeric(equip$term_max)), na.rm = TRUE) else lim[[2]]
+    v <- min(hi, max(lim[[1]], parsed))
+    if (years) v <- round(v)
+    if (identical(key, "loan") && is.finite(equip$price)) v <- min(v, equip$price)
+    if (key %in% c("price", "loan", "margin", "savings") && !identical(v, equip[[key]])) equip_example_on(FALSE)
+    equip[[key]] <- v
+    equip_push(key, v)
+    if (identical(key, "price") && is.finite(equip$loan) && equip$loan > v) {
+      equip$loan <- v
+      equip_push("loan", v)
+    }
+    if (identical(key, "life") && identical(equip$method, "deg") && fpa_equipement_deg_coef(v) == 0) {
+      equip$method <- "lin"
+      equip$deg_dropped <- TRUE
+    }
   }
   shiny::observe({
     p <- pack()
     equip$hints <- fpa_equipement_map(if (isTRUE(p$ok)) p else list())
   })
-  shiny::observeEvent(input$equip_price, equip_take("price", input$equip_price), ignoreInit = TRUE)
-  shiny::observeEvent(input$equip_down, equip_take("down", input$equip_down), ignoreInit = TRUE)
-  shiny::observeEvent(input$equip_rate, equip_take("rate", input$equip_rate), ignoreInit = TRUE)
-  shiny::observeEvent(input$equip_margin, equip_take("margin", input$equip_margin), ignoreInit = TRUE)
-  shiny::observeEvent(input$equip_savings, equip_take("savings", input$equip_savings), ignoreInit = TRUE)
+  # Loan term and depreciation life always have a value; show it from the first screen.
+  session$onFlushed(function() {
+    shiny::isolate({
+      equip_push("term", equip$term)
+      equip_push("life", equip$life)
+    })
+  }, once = TRUE)
+  for (key in c("price", "loan", "term", "life", "margin", "savings")) local({
+    k <- key
+    shiny::observeEvent(input[[paste0("equip_", k)]], equip_take(k, input[[paste0("equip_", k)]]), ignoreInit = TRUE)
+  })
+  shiny::observeEvent(input$equip_rate_in, {
+    v <- suppressWarnings(as.numeric(input$equip_rate_in))
+    if (is.finite(v)) equip$rate <- min(12, max(0, round(v * 100) / 100))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_delay_in, {
+    v <- suppressWarnings(as.integer(input$equip_delay_in))
+    if (is.finite(v)) equip$delay <- min(52L, max(0L, v))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_start_in, {
+    v <- suppressWarnings(as.integer(input$equip_start_in))
+    if (is.finite(v)) equip$start_idx <- min(FPA_EQUIP_SLIDER_MONTHS - 1L, max(0L, v))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_view, {
+    equip$view <- if (identical(input$equip_view, "res")) "res" else "cash"
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$equip_method, {
+    m <- as.character(input$equip_method %||% "lin")
+    if (!m %in% c("lin", "deg", "none") || identical(m, equip$method)) return()
+    equip$deg_dropped <- FALSE
+    if (identical(m, "deg") && fpa_equipement_deg_coef(equip$life) == 0) {
+      m <- "lin"
+      equip$deg_dropped <- TRUE
+    }
+    equip$method <- m
+  }, ignoreInit = TRUE)
+  # The declining-balance option reads "from 3 years" when the life is shorter; the select follows the state.
+  shiny::observe({
+    life <- equip$life
+    method <- equip$method
+    deg_label <- if (fpa_equipement_deg_coef(life) == 0) fpa_screen("eqw_optDegOff") else fpa_screen("eqw_optDeg")
+    shiny::updateSelectInput(
+      session, "equip_method",
+      choices = stats::setNames(c("lin", "deg", "none"), c(fpa_screen("eqw_optLin"), deg_label, fpa_screen("eqw_optNone"))),
+      selected = method
+    )
+  })
   equip_apply_tick <- function(which, on) {
     prev <- list(rev = isTRUE(equip$rev), cost = isTRUE(equip$cost), none = isTRUE(equip$none))
     nxt <- fpa_equipement_ticks(prev, which, on)
@@ -16848,31 +17171,117 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$equip_rev, equip_apply_tick("rev", input$equip_rev), ignoreInit = TRUE)
   shiny::observeEvent(input$equip_cost, equip_apply_tick("cost", input$equip_cost), ignoreInit = TRUE)
   shiny::observeEvent(input$equip_none, equip_apply_tick("none", input$equip_none), ignoreInit = TRUE)
+  equip_kind <- function() fpa_eqw_kind(equip$rev, equip$cost, equip$none)
   equip_miss <- function() {
     miss <- character(0)
-    if (!is.finite(equip$price)) miss <- c(miss, fpa_screen("equip_lab_price"))
-    if (!is.finite(equip$rate)) miss <- c(miss, fpa_screen("equip_lab_rate"))
-    if (!isTRUE(equip$rev) && !isTRUE(equip$cost) && !isTRUE(equip$none)) miss <- c(miss, fpa_screen("equip_kind_q"))
-    if (isTRUE(equip$rev) && !is.finite(equip$margin)) miss <- c(miss, fpa_screen("equip_lab_margin"))
-    if (isTRUE(equip$cost) && !is.finite(equip$savings)) miss <- c(miss, fpa_screen("equip_lab_savings"))
+    if (!is.finite(equip$price)) miss <- c(miss, fpa_screen("eqw_labPrice"))
+    if (!is.finite(equip$loan)) miss <- c(miss, fpa_screen("eqw_labLoan"))
+    if (!is.finite(equip$rate)) miss <- c(miss, fpa_screen("eqw_labRate"))
+    if (!isTRUE(equip$rev) && !isTRUE(equip$cost) && !isTRUE(equip$none)) miss <- c(miss, fpa_screen("eqw_kindQ"))
+    if (isTRUE(equip$rev) && !is.finite(equip$margin)) miss <- c(miss, fpa_screen("eqw_labMargin"))
+    if (isTRUE(equip$cost) && !is.finite(equip$savings)) miss <- c(miss, fpa_screen("eqw_labMarginSav"))
     miss
   }
   equip_ready <- function() length(equip_miss()) == 0L
-  equip_res <- shiny::reactive({
+  # The website inputs(): the benefit counts only when a benefit is ticked and "neither" is not.
+  equip_inp <- shiny::reactive({
     if (!equip_ready()) return(NULL)
-    down <- if (is.finite(equip$down)) min(equip$down, equip$price) else 0
-    margin <- if (isTRUE(equip$rev)) equip$margin else 0
-    savings <- if (isTRUE(equip$cost)) equip$savings else 0
-    res <- fpa_equipement_compute(
-      equip$price, equip$price - down, equip$rate, input$equip_term %||% 5, input$equip_delay %||% 8,
-      margin, savings, isTRUE(equip$none)
+    val <- !identical(equip_kind(), "other")
+    list(
+      price = equip$price, loan = min(equip$loan, equip$price), rate = equip$rate, term = equip$term, life = equip$life,
+      method = equip$method, margin = if (val && isTRUE(equip$rev)) equip$margin else 0,
+      savings = if (val && isTRUE(equip$cost)) equip$savings else 0, delay = equip$delay, start_ym = equip_start_ym()
     )
-    today <- fpa_embauche_default_start()
-    ticks <- fpa_embauche_slider_months(today, 18L)
-    idx <- suppressWarnings(as.integer(input$equip_start %||% 0)) + 1L
-    if (!is.finite(idx) || idx < 1L || idx > length(ticks)) idx <- 1L
-    res$start_ym <- ticks[[idx]]
-    res
+  })
+  equip_res <- shiny::reactive({
+    inp <- equip_inp()
+    if (is.null(inp)) return(NULL)
+    fpa_equipement_compute(
+      inp$price, inp$loan, inp$rate, inp$term, inp$delay, inp$margin, inp$savings,
+      identical(equip_kind(), "other"), life_years = inp$life, method = inp$method, start_ym = inp$start_ym
+    )
+  })
+  equip_sug <- shiny::reactive({
+    inp <- equip_inp()
+    if (is.null(inp)) return(NULL)
+    fpa_equipement_suggest(inp, equip_today())
+  })
+  shiny::observe({
+    lang <- fpa_lang_current()
+    ticks <- equip_ticks()
+    start <- equip_start_ym()
+    sug <- equip_sug()
+    dm <- fpa_equipement_delay_months(equip$delay)
+    dv <- fpa_eqw_delay_value(equip$delay, dm, lang)
+    session$sendCustomMessage("fpa-equip-paint", list(
+      rate = if (is.finite(equip$rate)) equip$rate else -1,
+      rate_txt = if (is.finite(equip$rate)) fpa_eqw_pct(equip$rate, lang) else fpa_screen("eqw_shiny_rate_unset"),
+      delay = equip$delay,
+      delay_html = paste0(fpa_eqw_esc(dv$text), if (nzchar(dv$chip)) paste0('<span class="chip cost">', fpa_eqw_esc(dv$chip), "</span>") else ""),
+      delay_aria = dv$aria,
+      start = equip$start_idx,
+      start_txt = fpa_eqw_month(start, FALSE, lang),
+      start_min = fpa_eqw_month(ticks[[1]], TRUE, lang),
+      start_max = fpa_eqw_month(ticks[[length(ticks)]], TRUE, lang),
+      sugg = if (is.null(sug)) -1 else (match(sug$month, ticks) - 1) / (length(ticks) - 1),
+      show_apply = !is.null(sug) && !identical(sug$month, start)
+    ))
+  })
+  shiny::observeEvent(input$equip_apply, {
+    sug <- equip_sug()
+    if (is.null(sug)) return()
+    hit <- match(sug$month, equip_ticks())
+    if (!is.na(hit)) equip$start_idx <- as.integer(hit - 1L)
+  }, ignoreInit = TRUE)
+  # The website example scaled by the dossier revenue (last closed year, as on the Matières card).
+  equip_example <- shiny::reactiveVal(NULL)
+  equip_example_on <- shiny::reactiveVal(FALSE)
+  equip_prefilled <- FALSE
+  equip_apply_example <- function(p) {
+    ca <- tryCatch(fpa_copper_map(if (isTRUE(p$ok)) p else list())$ca, error = function(e) NA_real_)
+    d <- fpa_equipement_scaled_example(ca)
+    equip_example(d)
+    equip_example_on(TRUE)
+    equip$price <- d$price
+    equip$loan <- d$loan
+    equip$rate <- d$rate
+    equip$term <- d$term
+    equip$term_max <- FPA_EQUIP_LIMITS$term[[2]]
+    equip$life <- d$life
+    equip$method <- d$method
+    equip$deg_dropped <- FALSE
+    equip$margin <- d$margin
+    equip$savings <- d$savings
+    equip$delay <- as.integer(d$delay)
+    equip$start_idx <- 0L
+    equip$rev <- TRUE
+    equip$cost <- FALSE
+    equip$none <- FALSE
+    for (k in c("price", "loan", "term", "life", "margin", "savings")) equip_push(k, equip[[k]])
+    shiny::updateCheckboxInput(session, "equip_rev", value = TRUE)
+    shiny::updateCheckboxInput(session, "equip_cost", value = FALSE)
+    shiny::updateCheckboxInput(session, "equip_none", value = FALSE)
+    invisible(d)
+  }
+  shiny::observeEvent(input$equip_example, {
+    equip_edit("")
+    shiny::updateTextInput(session, "equip_save_name", value = "")
+    equip_apply_example(pack())
+  }, ignoreInit = TRUE)
+  # Open on the scaled example once the dossier is read, unless a saved item is already open.
+  shiny::observe({
+    if (equip_prefilled) return()
+    p <- pack()
+    if (!isTRUE(p$ok)) return()
+    equip_prefilled <<- TRUE
+    shiny::isolate({
+      if (!nzchar(equip_edit()) && !is.finite(equip$price)) equip_apply_example(p)
+    })
+  })
+  output$equip_example_note <- shiny::renderUI({
+    d <- equip_example()
+    if (is.null(d) || !isTRUE(equip_example_on())) return(NULL)
+    shiny::tags$p(class = "example", fpa_equipement_example_note(d, fpa_lang_current()))
   })
   output$equip_saved_ui <- shiny::renderUI({
     saved_tick()
@@ -16884,13 +17293,16 @@ server <- function(input, output, session) {
       equip_saved_note(fpa_screen("saved_need"))
       return()
     }
-    if (!is.finite(equip$price) || !is.finite(equip$rate)) return()
-    down <- if (is.finite(equip$down)) min(equip$down, equip$price) else 0
+    if (!equip_ready()) {
+      equip_saved_note(fpa_screen("hire_miss", paste(equip_miss(), collapse = ", ")))
+      return()
+    }
+    loan <- min(equip$loan, equip$price)
     item <- list(
-      name = name, price = equip$price, down = down, rate = equip$rate,
-      term = input$equip_term %||% 5, delay = input$equip_delay %||% 8,
+      name = name, price = equip$price, loan = loan, down = equip$price - loan, rate = equip$rate,
+      term = equip$term, life = equip$life, method = equip$method, delay = equip$delay,
       rev = isTRUE(equip$rev), cost = isTRUE(equip$cost), none = isTRUE(equip$none),
-      margin = equip$margin, savings = equip$savings, start_ym = saved_start_ym(input$equip_start)
+      margin = equip$margin, savings = equip$savings, start_ym = equip_start_ym()
     )
     if (nzchar(equip_edit())) item$id <- equip_edit()
     put <- fpa_saved_put(pack()$config, "investments", item)
@@ -16913,26 +17325,32 @@ server <- function(input, output, session) {
     if (!length(hit)) return()
     it <- hit[[1]]
     equip_edit(as.character(it$id))
+    equip_example_on(FALSE)
     shiny::updateTextInput(session, "equip_save_name", value = as.character(it$name %||% ""))
     equip$price <- fpa_saved_num(it$price)
-    equip$down <- fpa_saved_num(it$down, 0)
+    loan <- fpa_saved_num(it$loan, NA_real_)
+    if (!is.finite(loan)) loan <- equip$price - fpa_saved_num(it$down, 0)
+    equip$loan <- loan
     equip$rate <- fpa_saved_num(it$rate)
+    equip$term <- fpa_saved_num(it$term, 5)
+    equip$term_max <- max(FPA_EQUIP_LIMITS$term[[2]], equip$term)
+    equip$life <- fpa_saved_num(it$life, 7)
+    m <- as.character(it$method %||% "lin")
+    equip$method <- if (m %in% c("lin", "deg", "none")) m else "lin"
+    equip$deg_dropped <- FALSE
+    equip$delay <- as.integer(fpa_saved_num(it$delay, 8))
+    equip$start_idx <- saved_start_idx(it$start_ym)
     equip$margin <- fpa_saved_num(it$margin, NA_real_)
     equip$savings <- fpa_saved_num(it$savings, NA_real_)
     equip$rev <- isTRUE(it$rev)
     equip$cost <- isTRUE(it$cost)
     equip$none <- isTRUE(it$none)
-    equip_push("price", equip$price)
-    equip_push("down", equip$down)
-    equip_push("rate", equip$rate)
+    for (k in c("price", "loan", "term", "life")) equip_push(k, equip[[k]])
     if (is.finite(equip$margin)) equip_push("margin", equip$margin)
     if (is.finite(equip$savings)) equip_push("savings", equip$savings)
     shiny::updateCheckboxInput(session, "equip_rev", value = equip$rev)
     shiny::updateCheckboxInput(session, "equip_cost", value = equip$cost)
     shiny::updateCheckboxInput(session, "equip_none", value = equip$none)
-    shiny::updateSliderInput(session, "equip_term", value = fpa_saved_num(it$term, 5))
-    shiny::updateSliderInput(session, "equip_delay", value = fpa_saved_num(it$delay, 8))
-    shiny::updateSliderInput(session, "equip_start", value = saved_start_idx(it$start_ym))
   }, ignoreInit = TRUE)
   output$equip_strip <- shiny::renderUI({
     res <- equip_res()
@@ -16966,20 +17384,106 @@ server <- function(input, output, session) {
     if (!is.finite(h$hint_rate)) return(NULL)
     shiny::tags$p(class = "hint", fpa_screen("equip_hint_rate", paste0(h$hint_rate, " %")))
   })
-  if (FPA_HAS_PLOTLY) {
-    output$equip_plot <- plotly::renderPlotly({
-      res <- equip_res()
-      if (is.null(res)) return(NULL)
-      fpa_equipement_plotly(res)
-    })
-  } else {
-    output$equip_plot <- shiny::renderPlot({
-      res <- equip_res()
-      if (is.null(res)) return(invisible())
-      graphics::plot(0:res$H, res$cum_out, type = "l", col = "#8c3a3a", xlab = fpa_screen("equip_axis_month"), ylab = "")
-      graphics::lines(0:res$H, res$cum_in, col = "#1f4e5f")
-    })
-  }
+  output$equip_chart_title <- shiny::renderUI({
+    shiny::tags$h3(if (identical(equip$view, "res")) fpa_screen("eqw_chartTitleRes") else fpa_screen("eqw_chartTitle"))
+  })
+  output$equip_chart <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) return(shiny::tags$p(class = "hint", fpa_screen("hire_miss", paste(equip_miss(), collapse = ", "))))
+    kind <- equip_kind()
+    val <- !identical(kind, "other")
+    start <- res$start_ym
+    axes <- shiny::tags$p(class = "caption", fpa_screen("eqw_chartAxes"))
+    if (identical(equip$view, "res")) {
+      rv <- fpa_eqw_chart_result(res, equip_inp(), start)
+      return(shiny::tagList(
+        shiny::HTML(rv$svg), axes,
+        shiny::tags$ul(class = "legend", shiny::HTML(rv$legend)),
+        shiny::tags$p(class = "caption", fpa_eqw_tk("resCaption", kind))
+      ))
+    }
+    item <- function(cls, txt) shiny::tags$li(shiny::tags$span(class = paste("sw", cls), `aria-hidden` = "true"), shiny::tags$span(txt))
+    shiny::tagList(
+      shiny::HTML(fpa_eqw_chart_cash(res, start, val)), axes,
+      shiny::tags$ul(
+        class = "legend",
+        item("sw-out", fpa_screen("eqw_legendOut")),
+        if (val) item("sw-in", fpa_eqw_tk("legendIn", kind)),
+        item("sw-cash", fpa_screen("eqw_legendCash")),
+        item("sw-res", fpa_eqw_tk("legendRes", kind))
+      ),
+      shiny::tags$p(class = "caption", fpa_eqw_tk("chartCaption", kind)),
+      shiny::tags$p(class = "caption", fpa_screen("eqw_chartResNote"))
+    )
+  })
+  output$equip_rate_cost <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) return(NULL)
+    shiny::tags$p(class = "hint", fpa_eqw_rate_cost(res))
+  })
+  output$equip_delay_line <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) return(NULL)
+    shiny::tags$p(class = "delay-line", fpa_eqw_delay_line(res, equip$delay, equip_kind()))
+  })
+  output$equip_suggest <- shiny::renderUI({
+    sug <- equip_sug()
+    if (is.null(sug)) return(shiny::tags$p(fpa_screen("hire_miss", paste(equip_miss(), collapse = ", "))))
+    shiny::tags$p(fpa_eqw_suggest_line(sug, equip_start_ym(), equip_kind())$text)
+  })
+  output$equip_strip_fy <- shiny::renderUI({
+    inp <- equip_inp()
+    if (is.null(inp)) return(NULL)
+    kind <- equip_kind()
+    win <- fpa_equipement_window(inp, inp$start_ym, equip_today())
+    st <- fpa_eqw_strip(win, inp$start_ym, !identical(kind, "other"), kind)
+    shiny::tagList(shiny::HTML(st$svg), shiny::HTML(st$table), shiny::tags$p(class = "caption", st$note))
+  })
+  output$equip_loan_hint <- shiny::renderUI({
+    if (!is.finite(equip$price) || !is.finite(equip$loan)) return(NULL)
+    shiny::tags$p(class = "hint", fpa_screen("eqw_hintLoan", fpa_eqw_money(equip$price - min(equip$loan, equip$price))))
+  })
+  output$equip_da_hint <- shiny::renderUI({
+    res <- equip_res()
+    txt <- if (is.null(res)) {
+      if (isTRUE(equip$deg_dropped)) fpa_screen("eqw_hintDaDegOff") else if (identical(equip$method, "none")) fpa_screen("eqw_hintDaNone") else fpa_screen("eqw_hintDaLin")
+    } else {
+      fpa_eqw_da_hint(res, equip$deg_dropped)
+    }
+    shiny::tags$p(class = "hint", txt)
+  })
+  output$equip_kf <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) return(shiny::tags$p(class = "hint", fpa_screen("hire_miss", paste(equip_miss(), collapse = ", "))))
+    kind <- equip_kind()
+    shiny::HTML(fpa_eqw_kf(res, equip$life, !identical(kind, "other"), kind))
+  })
+  output$equip_pnl <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) return(NULL)
+    kind <- equip_kind()
+    p <- fpa_eqw_pnl(res, res$start_ym, !identical(kind, "other"), kind)
+    shiny::tagList(
+      shiny::tags$p(class = "hint", p$from),
+      shiny::HTML(p$table),
+      shiny::tags$p(class = "caption", p$caption),
+      shiny::tags$p(class = "caption", p$bs)
+    )
+  })
+  output$equip_assum <- shiny::renderUI({
+    kind <- equip_kind()
+    shiny::tags$ul(
+      shiny::tags$li(fpa_screen("eqw_shiny_assumYours")),
+      shiny::tags$li(fpa_eqw_tk("assumEstimate", kind)),
+      shiny::tags$li(fpa_screen("eqw_assumLoan")),
+      shiny::tags$li(fpa_screen("eqw_assumExcl"))
+    )
+  })
+  output$equip_detail <- shiny::renderUI({
+    res <- equip_res()
+    if (is.null(res)) return(NULL)
+    shiny::div(class = "detail-scroll", shiny::HTML(fpa_eqw_detail(res, res$start_ym)))
+  })
   runway_res <- shiny::reactive({
     vals <- c(runway$bank, runway$flow, runway$floor, runway$dso_cur, runway$dso_new, runway$sales)
     if (!all(is.finite(vals))) return(NULL)
@@ -26928,7 +27432,20 @@ server <- function(input, output, session) {
                   value = NA_real_, step = 1000, width = "100%"
                 ),
                 shiny::uiOutput("obj_run_btn")
-              )
+              ),
+              shiny::div(
+                id = "obj_progress", class = "fpa-obj-progress", role = "progressbar",
+                `aria-valuemin` = "0", `aria-valuenow` = "0", `aria-valuemax` = "20",
+                style = "display:none;flex:0 0 100%;width:100%;align-items:center;gap:10px;margin:8px 0 0;",
+                shiny::div(
+                  style = "flex:1 1 auto;height:8px;border-radius:8px;background:#e6edef;overflow:hidden;",
+                  shiny::div(class = "fill", style = "height:100%;width:0;background:#1f4e5f;transition:width .25s ease;")
+                ),
+                shiny::span(class = "txt", style = "font-size:13px;color:#0f2f3a;font-variant-numeric:tabular-nums;white-space:nowrap;")
+              ),
+              shiny::tags$script(shiny::HTML(
+                "(function(){function inst(){if(window.fpaObjProgReady)return true;if(!window.Shiny||!Shiny.addCustomMessageHandler)return false;window.fpaObjProgReady=true;Shiny.addCustomMessageHandler('fpa-obj-progress',function(m){var box=document.getElementById('obj_progress');var btn=document.getElementById('obj_run');if(!box)return;if(m&&m.on){var t=Math.max(1,m.total||1);box.style.display='flex';box.querySelector('.fill').style.width=Math.round(100*Math.min(m.done,t)/t)+'%';box.querySelector('.txt').textContent=m.text||'';box.setAttribute('aria-valuenow',String(m.done));box.setAttribute('aria-valuemax',String(t));if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='0.6';btn.style.cursor='wait';}}else{box.style.display='none';if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.style.cursor='';}}});return true;}if(!inst())document.addEventListener('shiny:connected',inst);})();"
+              ))
             ),
             shiny::uiOutput("obj_anchor"),
             shiny::uiOutput("obj_result"),
@@ -27316,6 +27833,14 @@ server <- function(input, output, session) {
       id = "fpa-obj", duration = NULL, type = "message"
     )
     split <- impact_split_now(p, lv)
+    # Real progress: one step per engine run. The browser disables the button meanwhile.
+    obj_progress <- function(done, total) {
+      session$sendCustomMessage("fpa-obj-progress", list(
+        on = TRUE, done = done, total = total,
+        text = fpa_screen("obj_progress", as.character(done), as.character(total))
+      ))
+    }
+    obj_progress_off <- function() session$sendCustomMessage("fpa-obj-progress", list(on = FALSE))
     if (identical(mode, "auto")) {
       pool <- fpa_objectif_parse_levers(split$included, lv)
       got <- tryCatch(
@@ -27325,10 +27850,11 @@ server <- function(input, output, session) {
           other_assum = lapply(now$assum, function(x) 0),
           other_lines = lapply(now$lines, function(x) 0),
           tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
-          horizon_months = horizon
+          horizon_months = horizon, progress = obj_progress
         ),
         error = function(e) e
       )
+      obj_progress_off()
       shiny::removeNotification("fpa-obj")
       if (inherits(got, "error") || is.null(got)) {
         obj_mixes(list())
@@ -27386,10 +27912,11 @@ server <- function(input, output, session) {
         other_assum = lapply(now$assum, function(x) 0),
         other_lines = lapply(now$lines, function(x) 0),
         tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
-        horizon_months = horizon
+        horizon_months = horizon, progress = obj_progress
       ),
       error = function(e) e
     )
+    obj_progress_off()
     shiny::removeNotification("fpa-obj")
     obj_mixes(list())
     if (inherits(got, "error") || is.null(got)) {

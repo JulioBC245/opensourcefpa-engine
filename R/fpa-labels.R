@@ -25,23 +25,32 @@ fpa_label_statement <- function(mat, labels) {
     ))
   }
   line_cols <- setdiff(names(mat), c("periode", "period_end"))
-  rows <- list()
-  for (i in seq_len(nrow(mat))) {
-    pe <- mat$periode[[i]]
-    for (lc in line_cols) {
-      lab <- if (is.function(labels)) {
-        labels(lc, pe)
-      } else {
-        labels[[lc]] %||% FPA_LABEL_MECHANICAL
-      }
-      rows[[length(rows) + 1]] <- data.frame(
-        periode = pe,
-        line_id = lc,
-        montant = as.numeric(mat[[lc]][[i]]),
-        evidence_label = lab %||% FPA_LABEL_MECHANICAL,
-        stringsAsFactors = FALSE
-      )
+  if (!length(line_cols)) return(NULL)
+  n <- nrow(mat)
+  k <- length(line_cols)
+  # Month by month, every line inside each month: the same order as one row per cell.
+  row_i <- rep(seq_len(n), each = k)
+  col_j <- rep(seq_len(k), times = n)
+  pes <- mat$periode
+  labs <- character(n * k)
+  amounts <- numeric(n * k)
+  for (j in seq_len(k)) {
+    lc <- line_cols[[j]]
+    at <- which(col_j == j)
+    amounts[at] <- as.numeric(mat[[lc]])
+    if (is.function(labels)) {
+      labs[at] <- vapply(seq_len(n), function(i) {
+        as.character(labels(lc, pes[[i]]) %||% FPA_LABEL_MECHANICAL)
+      }, character(1))
+    } else {
+      labs[at] <- as.character(labels[[lc]] %||% FPA_LABEL_MECHANICAL)
     }
   }
-  do.call(rbind, rows)
+  data.frame(
+    periode = pes[row_i],
+    line_id = line_cols[col_j],
+    montant = amounts,
+    evidence_label = labs,
+    stringsAsFactors = FALSE
+  )
 }
