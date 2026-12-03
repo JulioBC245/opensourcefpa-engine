@@ -40,5 +40,18 @@ st <- data.frame(periode = mixed$periode, status = c(rep("actual", 9), rep("fore
 mix <- fpa_synth_driver_rows(mixed, st, mixed$periode)
 check("open months inside the year stay on the closed-average reading", nrow(mix) >= 1L && !any(mix$kind == fpa_txt("synth_driver_ly")))
 
+pers <- sprintf("2026-%02d", 1:12)
+central <- rep(30000, 12)
+actual <- c(rep(TRUE, 9), rep(FALSE, 3))
+band <- fpa_synth_oi_band(pers, central, rep(25000, 12), rep(36000, 12), actual)
+check("actual months of the result band sit on the line", !is.null(band) && all(abs(band$ymin[1:9] - 30000) < 1) && all(abs(band$ymax[1:9] - 30000) < 1))
+check("forecast months keep the cautious and ambitious edges", abs(band$ymin[[10]] - 25000) < 1 && abs(band$ymax[[12]] - 36000) < 1)
+wide <- fpa_synth_oi_axis(c(central, band$ymin, band$ymax))
+check("the fitted axis includes the band and stays above zero", wide[[1]] > 0 && wide[[1]] < 25000 && wide[[2]] > 36000)
+closed <- fpa_synth_oi_band(pers, central, central, central, rep(TRUE, 12))
+same <- fpa_synth_oi_axis(c(central, closed$ymin, closed$ymax))
+plain <- fpa_synth_oi_axis(central)
+check("a closed year does not move the fitted axis", abs(same[[1]] - plain[[1]]) < 1 && abs(same[[2]] - plain[[2]]) < 1)
+
 cat(sprintf("check-synthese-hero %d/%d\n", pass, fail))
 if (fail) quit(status = 1)

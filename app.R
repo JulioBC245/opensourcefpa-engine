@@ -22746,7 +22746,20 @@ server <- function(input, output, session) {
       oi <- suppressWarnings(as.numeric(frame$OI))
       rev <- suppressWarnings(as.numeric(frame$REV))
       margin <- ifelse(is.finite(rev) & abs(rev) > 0.5 & is.finite(oi), 100 * oi / rev, NA_real_)
-      axis <- fpa_synth_oi_axis(oi)
+      band <- NULL
+      if (isTRUE(v$ready) && !is.null(v$low) && !is.null(v$high) && length(v$open)) {
+        lo <- suppressWarnings(as.numeric(v$low$OI[match(as.character(frame$periode), as.character(v$low$periode))]))
+        hi <- suppressWarnings(as.numeric(v$high$OI[match(as.character(frame$periode), as.character(v$high$periode))]))
+        band <- fpa_synth_oi_band(frame$periode, oi, lo, hi, actual = frame$etat != "prévision")
+      }
+      if (is.null(band) || nrow(band) < 2L) {
+        case_r <- fpa_shiny_case_ribbon(p$finance$scenarios, p$finance$period_status, "OI")
+        if (!is.null(case_r) && nrow(case_r)) {
+          case_r <- case_r[as.character(case_r$periode) %in% as.character(frame$periode), , drop = FALSE]
+          if (nrow(case_r) > 1L) band <- case_r
+        }
+      }
+      axis <- fpa_synth_oi_axis(c(oi, if (!is.null(band)) c(band$ymin, band$ymax)))
       m_axis <- fpa_synth_oi_axis(margin)
       hover <- paste0(
         frame$periode, " · ", frame$etat, "<br>",
@@ -22759,7 +22772,29 @@ server <- function(input, output, session) {
       )
       act <- frame$etat == "réalisé"
       fc <- frame$etat == "prévision"
+      if (!is.null(band) && nrow(band)) {
+        for (i in seq_len(nrow(frame))) {
+          j <- match(as.character(frame$periode[[i]]), as.character(band$periode))
+          if (is.na(j)) next
+          lo <- band$ymin[[j]]
+          hi <- band$ymax[[j]]
+          if (!is.finite(lo) || !is.finite(hi) || abs(lo - hi) < 0.5) next
+          hover[[i]] <- paste0(
+            hover[[i]], "<br>",
+            fpa_screen("synth_hover_edge", fpa_synthese_eur(lo), fpa_synthese_eur(hi))
+          )
+        }
+      }
       chart <- plotly::plot_ly()
+      if (!is.null(band) && nrow(band) > 1L) {
+        chart <- plotly::add_ribbons(
+          chart, data = band, x = ~periode, ymin = ~ymin, ymax = ~ymax,
+          name = fpa_screen("cone_legend_band"),
+          line = list(width = 0),
+          fillcolor = "rgba(31,78,95,0.16)",
+          hoverinfo = "skip"
+        )
+      }
       chart <- plotly::add_trace(
         chart, x = frame$periode, y = oi, type = "scatter", mode = "lines",
         name = fpa_screen("synth_oi_series"), showlegend = FALSE,

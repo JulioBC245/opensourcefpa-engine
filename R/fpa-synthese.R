@@ -1013,6 +1013,32 @@ fpa_synth_oi_axis <- function(values) {
   c(lo - pad, hi + pad)
 }
 
+#' Cautious and ambitious operating result, one row per month of the chart.
+#' Actual months stay on the central line. Pass ymin and ymax into the fitted axis.
+fpa_synth_oi_band <- function(periode, central, low, high, actual = logical()) {
+  periode <- as.character(periode)
+  central <- suppressWarnings(as.numeric(central))
+  low <- suppressWarnings(as.numeric(low))
+  high <- suppressWarnings(as.numeric(high))
+  n <- length(periode)
+  if (!n || length(central) != n || length(low) != n || length(high) != n) return(NULL)
+  if (length(actual) == n) {
+    low[actual] <- central[actual]
+    high[actual] <- central[actual]
+  }
+  ymin <- pmin(low, high)
+  ymax <- pmax(low, high)
+  miss <- !is.finite(ymin) | !is.finite(ymax)
+  ymin[miss] <- central[miss]
+  ymax[miss] <- central[miss]
+  ok <- is.finite(ymin) & is.finite(ymax)
+  if (!any(ok)) return(NULL)
+  data.frame(
+    periode = periode[ok], ymin = ymin[ok], ymax = ymax[ok],
+    stringsAsFactors = FALSE
+  )
+}
+
 #' Same lines as the open-month bridge, measured against the same months one year earlier.
 fpa_synth_driver_vs_ly <- function(full, slice) {
   empty <- data.frame(
