@@ -220,7 +220,7 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
                               target, metric = FPA_OBJ_METRICS,
                               ye_month, other_assum = list(), other_lines = list(),
                               tol = 50, rank = NULL, ignored = NULL, cap = 20L,
-                              horizon_months = NULL) {
+                              horizon_months = NULL, progress = NULL) {
   metric <- match.arg(metric, FPA_OBJ_METRICS)
   target <- suppressWarnings(as.numeric(target))
   ordered <- fpa_impact_drop_ignored(fpa_impact_order(levers, rank), ignored)
@@ -238,15 +238,24 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
   if (!length(skipped)) skipped <- character(0)
   fpa_run_budget_begin(cap)
   on.exit(fpa_run_budget_end(), add = TRUE)
+  # progress(done, total): real engine runs so far against the plan. A cache hit adds nothing.
+  tell <- function() {
+    if (is.function(progress)) {
+      try(progress(min(fpa_run_budget_n(), as.integer(plan$total)), as.integer(plan$total)), silent = TRUE)
+    }
+    invisible(NULL)
+  }
   score <- function(deltas) {
     board <- fpa_objectif_apply_deltas(other_assum, other_lines, deltas)
     res <- tryCatch(
       fpa_scenario_run(config_path, base_values, board$assum, board$lines, keys, horizon_months = horizon_months),
       error = function(e) NULL
     )
+    tell()
     if (is.null(res)) return(NA_real_)
     fpa_objectif_read(res, metric, ye_month)
   }
+  tell()
   base_v <- score(list(assum = list(), lines = list()))
   runs_now <- function() fpa_run_budget_n()
   if (!is.finite(base_v)) {

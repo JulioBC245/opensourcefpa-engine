@@ -28,57 +28,51 @@ fpa_variance_build <- function(pnl, budget, volumes = NULL, config = NULL, statu
     return(fpa_variance_empty())
   }
   lines <- intersect(unique(as.character(budget$functional_label)), names(pnl))
-  rows <- list()
+  # Plain vectors, one entry per budget cell, then one data frame at the end.
+  v_per <- character(0)
+  v_line <- character(0)
+  v_act <- numeric(0)
+  v_bud <- numeric(0)
+  pnl_per <- as.character(pnl$periode)
   for (line in lines) {
     b <- budget[as.character(budget$functional_label) == line, , drop = FALSE]
-    for (i in seq_len(nrow(b))) {
-      p <- as.character(b$periode[[i]])
-      if (!nzchar(p) || !(p %in% pnl$periode)) next
-      actual <- as.numeric(pnl[[line]][pnl$periode == p][[1]])
-      bud <- as.numeric(b$montant[[i]])
-      variance <- actual - bud
-      pct <- if (is.finite(bud) && abs(bud) > 1e-9) variance / bud else NA_real_
-      rows[[length(rows) + 1L]] <- data.frame(
-        periode = p, line_id = line, actual = actual, budget = bud,
-        variance = variance, variance_pct = pct,
-        price = NA_real_, volume = NA_real_, mix = NA_real_,
-        rate = NA_real_, headcount = NA_real_,
-        unexplained = variance,
-        stringsAsFactors = FALSE
-      )
-    }
+    b_per <- as.character(b$periode)
+    keep <- nzchar(b_per) & b_per %in% pnl_per
+    if (!any(keep)) next
+    col <- pnl[[line]]
+    v_per <- c(v_per, b_per[keep])
+    v_line <- c(v_line, rep(line, sum(keep)))
+    v_act <- c(v_act, as.numeric(col[match(b_per[keep], pnl_per)]))
+    v_bud <- c(v_bud, as.numeric(b$montant[keep]))
   }
   if (!is.null(volumes) && nrow(volumes) &&
       all(c("periode", "nuitees_budget", "tarif_budget") %in% names(volumes)) &&
       "REV" %in% names(pnl)) {
-    have <- if (length(rows)) {
-      vapply(rows, function(r) if (identical(r$line_id[[1]], "REV")) r$periode[[1]] else "", character(1))
-    } else {
-      character(0)
-    }
+    have <- v_per[v_line == "REV"]
     for (i in seq_len(nrow(volumes))) {
       p <- as.character(volumes$periode[[i]])
       q0 <- suppressWarnings(as.numeric(volumes$nuitees_budget[[i]]))
       p0 <- suppressWarnings(as.numeric(volumes$tarif_budget[[i]]))
-      if (!nzchar(p) || !(p %in% pnl$periode) || p %in% have) next
+      if (!nzchar(p) || !(p %in% pnl_per) || p %in% have) next
       if (!is.finite(q0) || !is.finite(p0)) next
-      actual <- as.numeric(pnl$REV[pnl$periode == p][[1]])
-      bud <- q0 * p0
-      variance <- actual - bud
-      pct <- if (abs(bud) > 1e-9) variance / bud else NA_real_
-      rows[[length(rows) + 1L]] <- data.frame(
-        periode = p, line_id = "REV", actual = actual, budget = bud,
-        variance = variance, variance_pct = pct,
-        price = NA_real_, volume = NA_real_, mix = NA_real_,
-        rate = NA_real_, headcount = NA_real_,
-        unexplained = variance,
-        stringsAsFactors = FALSE
-      )
+      v_per <- c(v_per, p)
+      v_line <- c(v_line, "REV")
+      v_act <- c(v_act, as.numeric(pnl$REV[pnl_per == p][[1]]))
+      v_bud <- c(v_bud, q0 * p0)
     }
   }
-  if (!length(rows)) return(fpa_variance_empty())
-  out <- do.call(rbind, rows)
-  rownames(out) <- NULL
+  if (!length(v_per)) return(fpa_variance_empty())
+  v_var <- v_act - v_bud
+  v_pct <- ifelse(is.finite(v_bud) & abs(v_bud) > 1e-9, v_var / v_bud, NA_real_)
+  na <- rep(NA_real_, length(v_per))
+  out <- data.frame(
+    periode = v_per, line_id = v_line, actual = v_act, budget = v_bud,
+    variance = v_var, variance_pct = v_pct,
+    price = na, volume = na, mix = na,
+    rate = na, headcount = na,
+    unexplained = v_var,
+    stringsAsFactors = FALSE
+  )
   out <- fpa_variance_decompose(out, volumes, config)
   fpa_variance_tag_status(out, status)
 }

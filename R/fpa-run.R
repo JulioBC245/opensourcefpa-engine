@@ -14,7 +14,11 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   config <- fpa_load_config(config_path)
   paths <- fpa_paths(config)
   config <- fpa_apply_local_overlay(config, paths)
-  fpa_assumptions_reconcile(config, paths, config_path)
+  cfg_files <- fpa_run_config_files(config_path, paths)
+  assum_file <- tryCatch(fpa_resolve_path(config, "assumptions", paths), error = function(e) NA_character_)
+  fpa_run_memo("reconcile", c(cfg_files, assum_file), function() {
+    fpa_assumptions_reconcile(config, paths, config_path)
+  })
   config <- fpa_load_config(config_path)
   paths <- fpa_paths(config)
   config <- fpa_apply_local_overlay(config, paths)
@@ -23,7 +27,14 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
   dir.create(paths$reports, showWarnings = FALSE, recursive = TRUE)
 
-  reads <- fpa_read_all_financial(config, paths)
+  fin_roles <- c("pnl_actuals", "opening_bs", "budget", "pnl_monthly")
+  fin_files <- vapply(fin_roles, function(r) {
+    if (is.null(config$paths[[r]]) || !nzchar(as.character(config$paths[[r]]))) return(NA_character_)
+    tryCatch(as.character(fpa_resolve_path(config, r, paths)), error = function(e) NA_character_)
+  }, character(1))
+  reads <- fpa_run_memo("financial", c(cfg_files, fin_files), function() {
+    fpa_read_all_financial(config, paths)
+  })
   opening_vec <- NULL
   if (!is.null(reads$opening_bs) && isTRUE(reads$opening_bs$ok)) {
     opening_vec <- fpa_mapped_to_bs_vec(reads$opening_bs$mapped)
@@ -36,7 +47,10 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   }
 
   # Assumptions / decisions / volumes
-  assum <- fpa_read_assumptions(config, paths)
+  assum_file <- tryCatch(fpa_resolve_path(config, "assumptions", paths), error = function(e) NA_character_)
+  assum <- fpa_run_memo("assumptions", c(cfg_files, assum_file), function() {
+    fpa_read_assumptions(config, paths)
+  })
   assum <- fpa_apply_assumption_override(assum, assumption_override)
   dec <- fpa_read_decisions(config, paths)
   vol <- fpa_read_volumes(config, paths)
@@ -394,6 +408,33 @@ fpa_run_budget_key <- function(config_path, assumption_override, line_scale, hor
     flat(line_scale),
     sep = "|"
   )
+}
+
+#' Inside an Impact search, reuse a file read while the files behind it are unchanged.
+#' The key is the tag plus each file's path, size and modification time, so an edit
+#' or a write during the search reads again. Outside a search this just computes.
+fpa_run_memo <- function(tag, files, compute) {
+  budget <- getOption("fpa.run_budget")
+  if (!is.environment(budget) || isFALSE(getOption("fpa.run_memo", TRUE))) return(compute())
+  if (!is.environment(budget$io)) budget$io <- new.env(parent = emptyenv())
+  files <- as.character(files)
+  files <- files[!is.na(files) & nzchar(files)]
+  info <- suppressWarnings(file.info(files, extra_cols = FALSE))
+  key <- paste(
+    tag,
+    paste(files, info$size, format(as.numeric(info$mtime), digits = 15), sep = "@", collapse = ";"),
+    sep = "|"
+  )
+  if (exists(key, envir = budget$io, inherits = FALSE)) return(budget$io[[key]])
+  val <- compute()
+  assign(key, val, envir = budget$io)
+  val
+}
+
+#' Files that shape the loaded configuration: the config and its local overlay.
+fpa_run_config_files <- function(config_path, paths) {
+  overlay <- file.path(paths$config_dir %||% dirname(config_path), "fpa-config.local.json")
+  c(config_path, overlay)
 }
 
 #' Start a search budget. Cache hits do not count. The cap counts real engine calls.

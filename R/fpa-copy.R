@@ -4011,6 +4011,7 @@ fpa_copy <- list(
   obj_run_auto = c(fr = "Proposer des mixes", en = "Propose mixes"),
   obj_busy = c(fr = "Recherche du levier…", en = "Searching the lever…"),
   obj_busy_auto = c(fr = "Recherche de mixes…", en = "Searching mixes…"),
+  obj_progress = c(fr = "Calcul %s / %s", en = "Calculation %s of %s"),
   obj_apply_mix = c(fr = "Ajouter aux scénarios", en = "Add to scenarios"),
   obj_mix_title = c(fr = "Mix %s", en = "Mix %s"),
   obj_mix_none = c(

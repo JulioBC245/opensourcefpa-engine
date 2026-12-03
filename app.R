@@ -27398,7 +27398,20 @@ server <- function(input, output, session) {
                   value = NA_real_, step = 1000, width = "100%"
                 ),
                 shiny::uiOutput("obj_run_btn")
-              )
+              ),
+              shiny::div(
+                id = "obj_progress", class = "fpa-obj-progress", role = "progressbar",
+                `aria-valuemin` = "0", `aria-valuenow` = "0", `aria-valuemax` = "20",
+                style = "display:none;flex:0 0 100%;width:100%;align-items:center;gap:10px;margin:8px 0 0;",
+                shiny::div(
+                  style = "flex:1 1 auto;height:8px;border-radius:8px;background:#e6edef;overflow:hidden;",
+                  shiny::div(class = "fill", style = "height:100%;width:0;background:#1f4e5f;transition:width .25s ease;")
+                ),
+                shiny::span(class = "txt", style = "font-size:13px;color:#0f2f3a;font-variant-numeric:tabular-nums;white-space:nowrap;")
+              ),
+              shiny::tags$script(shiny::HTML(
+                "(function(){function inst(){if(window.fpaObjProgReady)return true;if(!window.Shiny||!Shiny.addCustomMessageHandler)return false;window.fpaObjProgReady=true;Shiny.addCustomMessageHandler('fpa-obj-progress',function(m){var box=document.getElementById('obj_progress');var btn=document.getElementById('obj_run');if(!box)return;if(m&&m.on){var t=Math.max(1,m.total||1);box.style.display='flex';box.querySelector('.fill').style.width=Math.round(100*Math.min(m.done,t)/t)+'%';box.querySelector('.txt').textContent=m.text||'';box.setAttribute('aria-valuenow',String(m.done));box.setAttribute('aria-valuemax',String(t));if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='0.6';btn.style.cursor='wait';}}else{box.style.display='none';if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.style.cursor='';}}});return true;}if(!inst())document.addEventListener('shiny:connected',inst);})();"
+              ))
             ),
             shiny::uiOutput("obj_anchor"),
             shiny::uiOutput("obj_result"),
@@ -27786,6 +27799,14 @@ server <- function(input, output, session) {
       id = "fpa-obj", duration = NULL, type = "message"
     )
     split <- impact_split_now(p, lv)
+    # Real progress: one step per engine run. The browser disables the button meanwhile.
+    obj_progress <- function(done, total) {
+      session$sendCustomMessage("fpa-obj-progress", list(
+        on = TRUE, done = done, total = total,
+        text = fpa_screen("obj_progress", as.character(done), as.character(total))
+      ))
+    }
+    obj_progress_off <- function() session$sendCustomMessage("fpa-obj-progress", list(on = FALSE))
     if (identical(mode, "auto")) {
       pool <- fpa_objectif_parse_levers(split$included, lv)
       got <- tryCatch(
@@ -27795,10 +27816,11 @@ server <- function(input, output, session) {
           other_assum = lapply(now$assum, function(x) 0),
           other_lines = lapply(now$lines, function(x) 0),
           tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
-          horizon_months = horizon
+          horizon_months = horizon, progress = obj_progress
         ),
         error = function(e) e
       )
+      obj_progress_off()
       shiny::removeNotification("fpa-obj")
       if (inherits(got, "error") || is.null(got)) {
         obj_mixes(list())
@@ -27856,10 +27878,11 @@ server <- function(input, output, session) {
         other_assum = lapply(now$assum, function(x) 0),
         other_lines = lapply(now$lines, function(x) 0),
         tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
-        horizon_months = horizon
+        horizon_months = horizon, progress = obj_progress
       ),
       error = function(e) e
     )
+    obj_progress_off()
     shiny::removeNotification("fpa-obj")
     obj_mixes(list())
     if (inherits(got, "error") || is.null(got)) {
