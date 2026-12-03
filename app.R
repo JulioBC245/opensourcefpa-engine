@@ -16887,8 +16887,6 @@ server <- function(input, output, session) {
       graphics::lines(0:res$horizon, res$cum_margin, col = "#1f4e5f")
     })
   }
-  runway_example <- shiny::reactiveVal(NULL)
-  runway_example_on <- shiny::reactiveVal(FALSE)
   runway <- shiny::reactiveValues(
     bank = NA_real_, flow = NA_real_, floor = NA_real_,
     dso_cur = NA_real_, dso_new = NA_real_, sales = NA_real_,
@@ -16896,6 +16894,8 @@ server <- function(input, output, session) {
     flow_mode = "last", bank_pick = "", dso_origin = "",
     src = list(period = "", bank_from = "", missing = character())
   )
+  runway_example <- shiny::reactiveVal(NULL)
+  runway_example_on <- shiny::reactiveVal(FALSE)
   runway_fmt <- function(key, value) {
     if (!is.finite(value)) return("")
     if (key %in% c("dso_cur", "dso_new")) return(as.character(as.integer(round(value))))
