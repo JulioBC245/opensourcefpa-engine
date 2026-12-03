@@ -12317,6 +12317,14 @@ ui <- bslib::page_navbar(
       Shiny.addCustomMessageHandler('fpa-open-details', function (msg) {
         var tries = 0;
         (function go() {
+          if (msg && msg.sel === '#fpa-out-moves') {
+            var outer = document.getElementById('fpa-out-fold');
+            var inner = document.getElementById('fpa-out-moves');
+            if (outer) outer.open = true;
+            if ((!inner || !inner.offsetParent) && tries++ < 40) { setTimeout(go, 150); return; }
+            if (inner) { inner.open = true; inner.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+            return;
+          }
           if (msg && msg.sel === '#fpa-manual-home') {
             var home = document.querySelector('#fpa-manual-home');
             var foldHome = document.getElementById('fpa-out-fold');
@@ -13693,6 +13701,26 @@ ui <- bslib::page_navbar(
       .fpa-out-block .fpa-out-rule,
       .modal .fpa-out-rule { margin: 0 0 8px; font-size: 13.5px; font-weight: 700; line-height: 1.45; color: #0f2f3a; }
       .fpa-out-balance > p.fpa-out-rule { color: #1f4e5f; }
+      .fpa-out-moves-fold {
+        margin: 10px 0 12px; border: 1px dashed #c4b8a8; border-radius: 8px; background: #f7f4ef;
+      }
+      .fpa-out-moves-fold > summary {
+        cursor: pointer; list-style: none; padding: 8px 12px; font-weight: 600; color: #1f4e5f;
+        background: #fff; border-radius: 8px;
+      }
+      .fpa-out-moves-fold > summary::-webkit-details-marker { display: none; }
+      .fpa-out-moves-fold[open] > summary { border-bottom: 1px solid #e6edef; border-radius: 8px 8px 0 0; }
+      .fpa-out-moves-fold .fpa-out-moves { margin: 0; border: 0; background: transparent; }
+      .fpa-out-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .fpa-out p.fpa-out-help { margin: 0; max-width: 280px; font-size: 12.5px; font-weight: 400; color: #5c6774; line-height: 1.35; }
+      .fpa-out p.fpa-out-count { margin: 4px 0 0; color: #1c2430; font-size: 13.5px; font-weight: 600; }
+      .fpa-out p.fpa-out-ack { margin: 6px 0 0; color: #1f4e5f; font-weight: 600; }
+.fpa-out p.fpa-out-gap { margin: 6px 0 0; color: #1c2430; font-weight: 400; }
+.fpa-out p.fpa-out-note { margin: 6px 0 0; color: #5a4420; font-weight: 600; }
+.fpa-out p.fpa-out-note button {
+  margin-left: 8px; background: #fff; color: #1f4e5f; border: 1px solid #1f4e5f;
+  border-radius: 8px; font-weight: 600; cursor: pointer;
+}
       .fpa-out-line {
         display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
         border-bottom:1px solid #e6edef; padding:6px 0; font-size:13px; color:#0f2f3a;
@@ -13944,87 +13972,98 @@ ui <- bslib::page_navbar(
           class = "fpa-out-block fpa-out-balance",
           shiny::tags$p(class = "fpa-out-kicker", fpa_screen("out_balance_kicker")),
           shiny::tags$h4(fpa_screen("out_balance_k")),
-          shiny::tags$p(class = "fpa-out-rule", fpa_screen("out_balance_fy")),
-          shiny::tags$p(fpa_screen("out_balance_lead")),
+          shiny::tags$p(fpa_screen("out_balance_one")),
           shiny::div(
             class = "fpa-out-row",
             shiny::dateInput("out_asof", fpa_screen("out_asof"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "150px"),
-            shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px")
-          )
-        ),
-        shiny::div(
-          id = "fpa-manual-home",
-          class = "fpa-out-block fpa-out-moves",
-          shiny::uiOutput("manual_list_note"),
-          shiny::tags$p(class = "fpa-out-kicker", fpa_screen("out_moves_kicker")),
-          shiny::tags$h4(fpa_screen("out_moves_k")),
-          shiny::uiOutput("manual_bar"),
-          shiny::tags$p(class = "fpa-out-rule", fpa_screen("out_moves_fy")),
-          shiny::tags$p(fpa_screen("out_moves_alone")),
-          shiny::tags$p(fpa_screen("out_kind_hint")),
-          shiny::tags$p(fpa_screen("out_moves_lead")),
-          shiny::div(
-            class = "fpa-out-row",
-            shiny::selectInput(
-              "out_nature", fpa_screen("man_nature"),
-              choices = stats::setNames(
-                c("nouveau", "decalage"),
-                c(fpa_screen("man_nouveau"), fpa_screen("man_decalage"))
-              ),
-              selected = "nouveau", width = "180px", selectize = FALSE
-            ),
-            shiny::selectInput(
-              "out_kind", fpa_screen("out_kind"),
-              choices = stats::setNames(c("in", "out"), c(fpa_screen("out_in"), fpa_screen("out_out"))),
-              selected = "out", width = "150px", selectize = FALSE
-            ),
-            shiny::textInput("out_label", fpa_screen("out_label"), width = "180px"),
-            shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px"),
-            shiny::dateInput("out_when", fpa_screen("out_when"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "140px")
-          ),
-          shiny::conditionalPanel(
-            condition = "input.out_nature == 'decalage'",
-            shiny::div(
-              class = "fpa-out-row",
-              shiny::dateInput(
-                "out_prevue", fpa_screen("man_prevue"),
-                value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "160px"
-              )
-            )
-          ),
-          shiny::conditionalPanel(
-            condition = "input.out_nature == 'nouveau'",
-            shiny::div(
-              class = "fpa-out-row",
-              shiny::selectInput(
-                "out_ligne", fpa_screen("man_ligne"),
-                choices = stats::setNames(
-                  c("OTHER_OP_INC", "OPEX_OTHER", "REV", "COGS", "PAYROLL", "FIN", "EXCEP"),
-                  c(
-                    fpa_screen("man_ligne_other_inc"), fpa_screen("man_ligne_opex"),
-                    fpa_screen("man_ligne_rev"), fpa_screen("man_ligne_cogs"),
-                    fpa_screen("man_ligne_pay"), fpa_screen("man_ligne_fin"), fpa_screen("man_ligne_excep")
-                  )
-                ),
-                selected = "OPEX_OTHER", width = "220px", selectize = FALSE
-              )
-            )
-          ),
-          shiny::div(
-            class = "fpa-out-row",
+            shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px"),
             shiny::actionButton(
-              "out_add", fpa_screen("man_apply"),
+              "out_save_btn", fpa_screen("out_save_btn"),
               style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
             )
           )
         ),
         shiny::uiOutput("out_gap"),
-        shiny::uiOutput("out_ack"),
-        shiny::uiOutput("out_warn"),
-        shiny::uiOutput("out_items"),
+        shiny::uiOutput("out_moves_count"),
+        shiny::tags$details(
+          id = "fpa-out-moves",
+          class = "fpa-out-moves-fold",
+          shiny::tags$summary(fpa_screen("out_moves_toggle")),
+          shiny::div(
+            id = "fpa-manual-home",
+            class = "fpa-out-block fpa-out-moves",
+            shiny::uiOutput("out_moves_use"),
+            shiny::div(
+              class = "fpa-out-row",
+              shiny::div(
+                class = "fpa-out-field",
+                shiny::selectInput(
+                  "out_nature", fpa_screen("man_nature"),
+                  choices = stats::setNames(
+                    c("nouveau", "decalage"),
+                    c(fpa_screen("man_nouveau"), fpa_screen("man_decalage"))
+                  ),
+                  selected = "nouveau", width = "180px", selectize = FALSE
+                ),
+                shiny::tags$p(class = "fpa-out-help", fpa_screen("out_moves_lead"))
+              ),
+              shiny::div(
+                class = "fpa-out-field",
+                shiny::selectInput(
+                  "out_kind", fpa_screen("out_kind"),
+                  choices = stats::setNames(c("in", "out"), c(fpa_screen("out_in"), fpa_screen("out_out"))),
+                  selected = "out", width = "150px", selectize = FALSE
+                ),
+                shiny::tags$p(class = "fpa-out-help", fpa_screen("out_kind_hint"))
+              ),
+              shiny::textInput("out_label", fpa_screen("out_label"), width = "180px"),
+              shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px"),
+              shiny::dateInput("out_when", fpa_screen("out_when"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "140px")
+            ),
+            shiny::conditionalPanel(
+              condition = "input.out_nature == 'decalage'",
+              shiny::div(
+                class = "fpa-out-row",
+                shiny::dateInput(
+                  "out_prevue", fpa_screen("man_prevue"),
+                  value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "160px"
+                )
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = "input.out_nature == 'nouveau'",
+              shiny::div(
+                class = "fpa-out-field",
+                shiny::selectInput(
+                  "out_ligne", fpa_screen("man_ligne"),
+                  choices = stats::setNames(
+                    c("OTHER_OP_INC", "OPEX_OTHER", "REV", "COGS", "PAYROLL", "FIN", "EXCEP"),
+                    c(
+                      fpa_screen("man_ligne_other_inc"), fpa_screen("man_ligne_opex"),
+                      fpa_screen("man_ligne_rev"), fpa_screen("man_ligne_cogs"),
+                      fpa_screen("man_ligne_pay"), fpa_screen("man_ligne_fin"), fpa_screen("man_ligne_excep")
+                    )
+                  ),
+                  selected = "OPEX_OTHER", width = "220px", selectize = FALSE
+                ),
+                shiny::tags$p(class = "fpa-out-help", fpa_screen("man_line_hint"))
+              )
+            ),
+            shiny::div(
+              class = "fpa-out-row",
+              shiny::actionButton(
+                "out_add", fpa_screen("man_apply"),
+                style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
+              )
+            ),
+            shiny::uiOutput("out_warn"),
+            shiny::uiOutput("out_items"),
+            shiny::uiOutput("out_ack")
+          )
+        ),
         shiny::uiOutput("out_board"),
         shiny::actionButton(
-          "out_journal", fpa_screen("out_journal"),
+          "out_journal", fpa_screen("out_journal_keep"),
           style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;margin-top:6px;"
         )
       ),
@@ -19442,7 +19481,7 @@ server <- function(input, output, session) {
     journal_draft(draft)
     simple <- isTRUE(draft$snapshot$simple)
     shiny::showModal(shiny::modalDialog(
-      title = if (simple) fpa_screen("out_journal_simple_title") else fpa_screen("journal_save"),
+      title = if (simple) fpa_screen("out_journal_keep_title") else fpa_screen("journal_save"),
       easyClose = TRUE,
       size = "m",
       footer = shiny::tagList(
@@ -20911,6 +20950,9 @@ server <- function(input, output, session) {
       partial = if (is.finite(out$low) && out$low < 0) "alert" else "hold",
       "hold"
     )
+    fresh_bal <- is.finite(out$opening) && !isTRUE(out$planned) &&
+      is.finite(out$age_days) && out$age_days >= 0 && out$age_days <= 7
+    if (fresh_bal && identical(out$state, "balance_only")) out_tone <- "hold"
     out_date <- if (nzchar(out$as_of %||% "")) format(fpa_outlook_date(out$as_of), "%d/%m/%Y") else ""
     out_tag <- if (isTRUE(out$planned)) {
       fpa_screen("synth_out_planned")
@@ -20931,8 +20973,10 @@ server <- function(input, output, session) {
       need_balance = fpa_screen("synth_out_need_s"),
       balance_only = if (isTRUE(out$planned)) {
         fpa_screen("out_asof_planned", out_date)
+      } else if (isTRUE(fresh_bal)) {
+        fpa_screen("synth_out_fresh_s", out_date)
       } else {
-        fpa_screen("synth_find_bal_only_b", eur(out$opening), out_date)
+        fpa_screen("synth_out_stale", out_date)
       },
       stale_horizon = fpa_screen("synth_out_stale", out_date),
       partial = fpa_screen(
@@ -21003,7 +21047,7 @@ server <- function(input, output, session) {
       shiny::tags$div(
         class = paste("fpa-synth-find", paste0("is-", find$severity %||% "ok")),
         shiny::tags$h3(find$title),
-        shiny::tags$p(find$body),
+        if (nzchar(find$body %||% "")) shiny::tags$p(find$body),
         shiny::tags$p(class = "fpa-synth-floor", fpa_screen("synth_floor_note", eur(m$cash_floor %||% 0))),
         if (!is.null(m$wc_open) && nzchar(m$wc_open$sentence %||% "")) {
           shiny::tags$p(class = "fpa-synth-wc", m$wc_open$sentence)
@@ -24528,6 +24572,7 @@ server <- function(input, output, session) {
   out_updated <- shiny::reactiveVal("")
   out_msg <- shiny::reactiveVal("")
   out_ack_txt <- shiny::reactiveVal("")
+  out_bal_ack <- shiny::reactiveVal("")
 
   out_refresh_items <- function(cfg, as_of = NULL) {
     if (is.null(cfg)) return(list())
@@ -24629,11 +24674,24 @@ server <- function(input, output, session) {
     out_loaded(TRUE)
   })
 
-  shiny::observeEvent(input$out_open, out_save_balance(), ignoreInit = TRUE)
+  shiny::observeEvent(input$out_open, out_bal_ack(""), ignoreInit = TRUE)
   shiny::observeEvent(input$out_asof, {
-    out_save_balance()
+    out_bal_ack("")
     p <- pack()
     if (isTRUE(p$ok)) out_items(out_refresh_items(p$config, input$out_asof))
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$out_save_btn, {
+    saved <- out_save_balance()
+    if (is.null(saved)) return()
+    opening <- suppressWarnings(as.numeric(input$out_open))
+    when <- fpa_outlook_date(input$out_asof)
+    if (length(opening) != 1L || !is.finite(opening) || !is.finite(when)) return()
+    out_bal_ack(fpa_screen(
+      "out_balance_ack",
+      format(when, "%d/%m/%Y"),
+      fpa_shiny_eur(opening)
+    ))
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$out_add, {
@@ -24725,6 +24783,33 @@ server <- function(input, output, session) {
     shiny::tags$p(style = "color:#1f4e5f;font-weight:600;", msg)
   })
 
+  output$out_balance_ack <- shiny::renderUI({
+    msg <- out_bal_ack()
+    if (!nzchar(msg %||% "")) return(NULL)
+    shiny::tags$p(class = "fpa-out-ack", msg)
+  })
+
+  output$out_moves_count <- shiny::renderUI({
+    p <- pack()
+    out_items()
+    if (!isTRUE(p$ok)) return(NULL)
+    cur <- tryCatch(fpa_manual_read(p$config), error = function(e) NULL)
+    df <- if (is.null(cur)) NULL else fpa_manual_active(cur$data)
+    n <- if (is.null(df)) 0L else nrow(df)
+    if (!n) return(NULL)
+    txt <- if (n == 1L) fpa_screen("out_moves_n1") else fpa_screen("out_moves_n", as.character(n))
+    shiny::tags$p(class = "fpa-out-count", txt)
+  })
+
+  output$out_moves_use <- shiny::renderUI({
+    p <- pack()
+    if (!isTRUE(p$ok)) return(NULL)
+    shiny::tags$p(
+      class = "fpa-out-help",
+      fpa_screen("out_moves_use", fpa_shiny_eur(fpa_shiny_manual_floor(p$finance$cash)))
+    )
+  })
+
   output$out_gap <- shiny::renderUI({
     opening <- suppressWarnings(as.numeric(input$out_open))
     if (length(opening) != 1L || !is.finite(opening)) return(NULL)
@@ -24733,13 +24818,39 @@ server <- function(input, output, session) {
     modeled <- fpa_synth_cash_on_date(cash, input$out_asof)
     if (!is.finite(modeled)) return(NULL)
     gap <- opening - modeled
+    saved <- out_bal_ack()
+    floor_eur <- fpa_shiny_manual_floor(cash)
     if (abs(gap) < 0.5) {
-      return(shiny::tags$p(style = "color:#1f4e5f;", fpa_screen("man_gap_ok", fpa_shiny_eur(opening))))
+      if (nzchar(saved %||% "")) return(shiny::tags$p(class = "fpa-out-ack", saved))
+      return(shiny::tags$p(class = "fpa-out-gap", fpa_screen("man_gap_ok", fpa_shiny_eur(opening))))
     }
-    shiny::tags$p(
-      style = "color:#8c3a3a;",
-      fpa_screen("man_gap", fpa_shiny_eur(opening), fpa_shiny_eur(modeled), fpa_shiny_eur(gap))
-    )
+    if (abs(gap) >= floor_eur) {
+      note <- shiny::tags$p(
+        class = "fpa-out-note",
+        fpa_screen("out_gap_note", fpa_shiny_eur(abs(gap))),
+        shiny::tags$button(
+          type = "button",
+          onclick = "Shiny.setInputValue('fpa_go',{tab:'Trésorerie',line:'',open:'moves',periode:''},{priority:'event'})",
+          fpa_screen("out_gap_note_link")
+        )
+      )
+      if (nzchar(saved %||% "")) {
+        return(shiny::tagList(shiny::tags$p(class = "fpa-out-ack", saved), note))
+      }
+      return(note)
+    }
+    line <- if (nzchar(saved %||% "")) {
+      when <- fpa_outlook_date(input$out_asof)
+      if (!is.finite(when)) saved else fpa_screen(
+        "out_balance_line",
+        format(when, "%d/%m/%Y"),
+        fpa_shiny_eur(opening),
+        fpa_shiny_eur(abs(gap))
+      )
+    } else {
+      fpa_screen("out_gap_under", fpa_shiny_eur(abs(gap)))
+    }
+    shiny::tags$p(class = "fpa-out-gap", line)
   })
 
   output$manual_bar <- shiny::renderUI({
@@ -24787,7 +24898,7 @@ server <- function(input, output, session) {
 
   output$out_items <- shiny::renderUI({
     items <- out_items()
-    if (!length(items)) return(shiny::tags$p(fpa_screen("out_none")))
+    if (!length(items)) return(NULL)
     rows <- lapply(items, function(it) {
       when <- format(fpa_outlook_date(it$date), "%d/%m/%Y")
       kind <- if (identical(it$kind, "in")) fpa_screen("out_in") else fpa_screen("out_out")
@@ -24833,9 +24944,7 @@ server <- function(input, output, session) {
         fpa_screen("out_open_modeled", eur(roll$opening), fpa_shiny_date_fr(roll$as_of))
       )
     }
-    if (identical(roll$reason, "balance_only") && !identical(roll$opening_source, "modeled")) {
-      notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("out_balance_saved", eur(roll$opening), fmt(roll$as_of)))
-    } else if (!identical(roll$reason, "balance_only")) {
+    if (!identical(roll$reason, "balance_only")) {
       notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("out_partial", if (nzchar(out_updated())) out_updated() else "—"))
       if (isTRUE(roll$delay)) notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("out_delay_on"))
       if ((roll$beyond %||% 0L) > 0L) notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("out_beyond", as.character(roll$beyond)))
@@ -28102,7 +28211,7 @@ server <- function(input, output, session) {
     if (nzchar(periode)) fpa_go_periode(periode)
     if (nzchar(tab)) bslib::nav_select("main_nav", selected = tab, session = session)
     open <- as.character(go$open %||% "")
-    sel <- switch(open, obj = "details.fpa-obj", out = "#fpa-out-fold", "")
+    sel <- switch(open, obj = "details.fpa-obj", out = "#fpa-out-fold", moves = "#fpa-out-moves", "")
     if (nzchar(sel)) session$sendCustomMessage("fpa-open-details", list(sel = sel))
     if (nzchar(periode) && grepl("^[0-9]{4}-[0-9]{2}$", periode)) {
       if (identical(tab, "Écarts") || identical(tab, "Ecarts")) {

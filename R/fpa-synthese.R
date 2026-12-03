@@ -596,7 +596,9 @@ fpa_synth_trust <- function(L, outlook, cash_floor = 0, model_cash_at_asof = NA_
     reasons <- c(reasons, fpa_txt("synth_trust_need_balance"))
   }
   if (!is.null(outlook) && identical(outlook$state, "balance_only")) {
-    reasons <- c(reasons, fpa_txt("synth_trust_balance_only"))
+    age <- suppressWarnings(as.integer(outlook$age_days %||% NA_integer_))
+    fresh <- !isTRUE(outlook$planned) && is.finite(age) && age >= 0L && age <= 7L
+    if (!fresh) reasons <- c(reasons, fpa_txt("synth_trust_balance_only"))
   }
   gap <- NA_real_
   if (!is.null(outlook) && is.finite(outlook$opening) && is.finite(model_cash_at_asof)) {
@@ -627,7 +629,7 @@ fpa_synth_trust <- function(L, outlook, cash_floor = 0, model_cash_at_asof = NA_
 
 #' Rule-based lead finding. First match wins.
 fpa_synth_finding <- function(L, trust, outlook, cash_floor = 0, model_cash_at_asof = NA_real_,
-                              cash_today = NA_real_, today = Sys.Date()) {
+                              cash_today = NA_real_, today = Sys.Date(), gap_floor = NA_real_) {
   eur <- fpa_synthese_eur
   floor <- suppressWarnings(as.numeric(cash_floor))[1]
   if (!is.finite(floor)) floor <- 0
@@ -648,10 +650,52 @@ fpa_synth_finding <- function(L, trust, outlook, cash_floor = 0, model_cash_at_a
     return(list(
       id = "need_balance",
       severity = "watch",
-      title = fpa_txt("synth_find_need_bal_t"),
+      title = fpa_txt("synth_find_update_t"),
       body = body,
       action_label = fpa_txt("synth_find_need_bal_a"),
       action_tab = "Trésorerie", action_open = "out", action_line = ""
+    ))
+  }
+  age <- if (is.null(outlook)) NA_integer_ else suppressWarnings(as.integer(outlook$age_days %||% NA_integer_))
+  fresh <- has_declared && !isTRUE(outlook$planned) && is.finite(age) && age >= 0L && age <= 7L
+  if (has_declared && is.finite(age) && age > 7L) {
+    return(list(
+      id = "stale_balance",
+      severity = "watch",
+      title = fpa_txt("synth_find_update_t"),
+      body = fpa_txt("synth_out_stale", format(fpa_outlook_date(outlook$as_of), "%d/%m/%Y")),
+      action_label = fpa_txt("synth_find_need_bal_a"),
+      action_tab = "Trésorerie", action_open = "out", action_line = ""
+    ))
+  }
+  if (fresh) {
+    title <- fpa_txt(
+      "synth_find_fresh_t",
+      eur(outlook$opening),
+      format(fpa_outlook_date(outlook$as_of), "%d/%m/%Y")
+    )
+    floor_eur <- suppressWarnings(as.numeric(gap_floor)[1])
+    gap <- trust$declared_model_gap
+    material <- is.finite(gap) && is.finite(floor_eur) && abs(gap) >= floor_eur
+    body <- ""
+    action_label <- fpa_txt("synth_find_fresh_a")
+    action_open <- "out"
+    if (material) {
+      body <- fpa_txt("out_gap_note", eur(abs(gap)))
+      action_label <- fpa_txt("out_gap_note_link")
+      action_open <- "moves"
+    } else if (is.finite(gap) && abs(gap) >= 1) {
+      body <- fpa_txt("out_gap_under", eur(abs(gap)))
+    }
+    return(list(
+      id = "balance_current",
+      severity = "ok",
+      title = title,
+      body = body,
+      action_label = action_label,
+      action_tab = "Trésorerie",
+      action_open = action_open,
+      action_line = ""
     ))
   }
   # 2. Declared vs model gap when both exist (journal diamond or typed opening).
@@ -1138,10 +1182,11 @@ fpa_synthese_model <- function(config, finance, outlook_saved = NULL, cash_floor
       if (isTRUE(outlook$planned)) outlook$stale <- FALSE
     }
   }
-  model_at <- if (nzchar(outlook$as_of %||% "")) fpa_synth_model_cash_at(cash, outlook$as_of) else NA_real_
+  model_at <- if (nzchar(outlook$as_of %||% "")) fpa_synth_cash_on_date(cash, outlook$as_of) else NA_real_
   cash_today <- fpa_synth_cash_on_date(cash, today)
   trust <- fpa_synth_trust(L, outlook, cash_floor, model_at)
-  finding <- if (isTRUE(L$ok)) fpa_synth_finding(L, trust, outlook, cash_floor, model_at, cash_today, today) else {
+  gap_floor <- tryCatch(fpa_manual_floor(cash), error = function(e) 500L)
+  finding <- if (isTRUE(L$ok)) fpa_synth_finding(L, trust, outlook, cash_floor, model_at, cash_today, today, gap_floor) else {
     list(
       id = "empty", severity = "watch", title = fpa_txt("synth_find_empty_t"),
       body = fpa_txt("synth_find_empty_b"), action_label = fpa_txt("synth_find_empty_a"),

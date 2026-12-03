@@ -51,8 +51,16 @@ find_need <- fpa_synth_finding(L, trust, need, 0, NA_real_)
 say(identical(find_need$id, "need_balance"), "missing balance is the lead finding")
 
 find_bal <- fpa_synth_finding(L, trust, bal_only, 0, 50000)
-say(identical(find_bal$id, "balance_only") || identical(find_bal$id, "cash_gap") || identical(find_bal$id, "cash_gap_quiet"),
-    "balance-only or gap when opening exists")
+say(identical(find_bal$id, "balance_current"), "a fresh balance is done")
+say(grepl("Solde à jour", find_bal$title, fixed = TRUE), "fresh banner names the balance")
+say(!grepl("encaissement", find_bal$title) && !grepl("encaissement", find_bal$body),
+    "fresh banner does not ask for a movement")
+say(identical(find_need$title, fpa_txt("synth_find_update_t")), "a missing balance asks for the bank balance")
+stale_find <- fpa_synth_finding(L, trust, stale, 0, 50000)
+say(identical(stale_find$title, fpa_txt("synth_find_update_t")), "a stale balance asks for the bank balance")
+mat <- fpa_synth_finding(L, trust, bal_only, 0, 50000, gap_floor = 8600)
+say(identical(mat$id, "balance_current") && grepl("À noter", mat$body, fixed = TRUE) && identical(mat$action_open, "moves"),
+    "a material gap keeps the headline and opens the movements")
 
 journal_diamond <- list(list(
   source_metric = "outlook_4w",
