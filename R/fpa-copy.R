@@ -7721,6 +7721,7 @@ fpa_copy <- list(
   copper_company_done = c(fr = "Masquer", en = "Hide"),
   copper_summary = c(fr = "%s de CA · matières %s · %s de cuivre par an", en = "%s turnover · materials %s · %s of copper a year"),
   copper_hint_tonnes = c(fr = "Volume physique (tonnes). Il ne change pas quand le cours bouge.", en = "Physical volume (tonnes). It does not change when the price moves."),
+  copper_tonnes_example = c(fr = "%s t : exemple du site, à remplacer par votre consommation.", en = "%s t: the website example, replace it with your own consumption."),
   copper_price_snap = c(fr = "Cours LME cash du %s, modifiable.", en = "LME cash price of %s, you can change it."),
   equip_strip_title = c(fr = "Équipement : mois d’équilibre", en = "Equipment: break-even month"),
   equip_main = c(fr = "Équilibre : %s", en = "Break-even: %s"),

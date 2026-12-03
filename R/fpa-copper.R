@@ -158,6 +158,14 @@ fpa_raw_material_price <- function(material = "copper", source = "csv", path = "
   )
 }
 
+#' The website example tonnage. Only the Exemple SAS sample dossier receives it, and the screen labels it.
+fpa_copper_example_tonnes <- 58
+
+fpa_copper_is_example <- function(config) {
+  name <- if (is.list(config) && is.list(config$company)) as.character(config$company$name %||% "") else ""
+  identical(trimws(name), "Exemple SAS")
+}
+
 #' Prefill from the last closed year. Tonnes and the price stay empty unless the CSV has them.
 fpa_copper_map <- function(source) {
   source <- source %||% list()
@@ -171,7 +179,7 @@ fpa_copper_map <- function(source) {
   }
   empty <- list(
     ca = NA_real_, mat_pct = NA_real_, opex_pct = NA_real_, other_pct = NA_real_,
-    tonnes = NA_real_, price = fpa_copper_snapshot_raw$latest$cash_eur_t, price_src = "snapshot",
+    tonnes = NA_real_, tonnes_src = "", price = fpa_copper_snapshot_raw$latest$cash_eur_t, price_src = "snapshot",
     year = "", kind = "",
     path = fpa_copper_csv_path(config),
     missing = c("ca", "mat", "tonnes")
@@ -218,7 +226,13 @@ fpa_copper_map <- function(source) {
   missing <- character()
   if (!is.finite(rev) || rev == 0) missing <- c(missing, "ca")
   if (!is.finite(mat_pct)) missing <- c(missing, "mat")
-  if (!is.finite(hit$tonnes)) missing <- c(missing, "tonnes")
+  tonnes <- hit$tonnes
+  tonnes_src <- if (is.finite(tonnes)) "csv" else ""
+  if (!is.finite(tonnes) && fpa_copper_is_example(config)) {
+    tonnes <- fpa_copper_example_tonnes
+    tonnes_src <- "example"
+  }
+  if (!is.finite(tonnes)) missing <- c(missing, "tonnes")
   price <- hit$price
   price_src <- "csv"
   if (!is.finite(price)) {
@@ -227,7 +241,7 @@ fpa_copper_map <- function(source) {
   }
   list(
     ca = rev, mat_pct = mat_pct, opex_pct = opex_pct, other_pct = NA_real_,
-    tonnes = hit$tonnes, price = price, price_src = price_src, year = year, kind = kind,
+    tonnes = tonnes, tonnes_src = tonnes_src, price = price, price_src = price_src, year = year, kind = kind,
     path = empty$path, missing = missing
   )
 }

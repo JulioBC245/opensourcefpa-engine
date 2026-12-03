@@ -48,14 +48,19 @@ built <- fpa_run(cfg, write = FALSE, stop_on_error = FALSE)
 ex <- fpa_copper_map(built)
 check("Exemple SAS turnover is the 2025 accounts", identical(fpa_copper_round_euro(ex$ca), 1305000) && identical(ex$year, "2025"))
 check("Exemple SAS materials are 35 % and opex is payroll plus external costs", abs(ex$mat_pct - 35) < 0.02 && abs(fpa_copper_pct_num(ex$opex_pct, 2) - 34.48) < 0.001)
-check("Exemple SAS has no tonnes, and the price is the website LME snapshot", is.na(ex$tonnes) && identical(ex$missing, "tonnes") && identical(ex$price, 10977.83) && identical(ex$price_src, "snapshot"))
+check("Exemple SAS gets the website 58 t, marked as an example, and the LME snapshot price", identical(ex$tonnes, 58) && identical(ex$tonnes_src, "example") && !length(ex$missing) && identical(ex$price, 10977.83) && identical(ex$price_src, "snapshot"))
+own <- built
+own$config$company$name <- "Atelier Durand"
+ex_own <- fpa_copper_map(own)
+check("a user dossier still starts with no tonnage", is.na(ex_own$tonnes) && identical(ex_own$tonnes_src, "") && identical(ex_own$missing, "tonnes"))
+check("the example label names 58 t", identical(fpa_copper_txt("copper_tonnes_example", "fr", fpa_copper_example_tonnes), "58 t : exemple du site, \u00e0 remplacer par votre consommation."))
 csv_price <- tempfile(fileext = ".csv")
 fpa_copper_csv_write(csv_price, "2025", "copper", 12, 9000)
 ex_cfg <- built
 ex_cfg$config$paths$pnl_actuals <- file.path(dirname(csv_price), "pnl.csv")
 file.rename(csv_price, file.path(dirname(csv_price), "matieres.csv"))
 ex_csv <- fpa_copper_map(ex_cfg)
-check("a saved price in matieres.csv wins over the snapshot", identical(ex_csv$price, 9000) && identical(ex_csv$price_src, "csv") && identical(ex_csv$tonnes, 12))
+check("a saved price and tonnage in matieres.csv win over the snapshot and the example", identical(ex_csv$price, 9000) && identical(ex_csv$price_src, "csv") && identical(ex_csv$tonnes, 12) && identical(ex_csv$tonnes_src, "csv"))
 
 snap <- fpa_copper_snapshot()
 check("the snapshot carries the website points", identical(nrow(snap$series[["1Y"]]), 254L) && identical(nrow(snap$series[["5Y"]]), 263L) && identical(nrow(snap$series[["10Y"]]), 524L))
