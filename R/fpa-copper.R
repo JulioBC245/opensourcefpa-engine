@@ -165,7 +165,7 @@ FPA_COPPER_WEB_TURNOVER <- 8000000
 #' The website tonnage scaled to the dossier: 58 t × annual revenue / 8 000 000 €, whole tonnes.
 #' Copper must stay under the materials line: when tonnes × price reaches materials purchases,
 #' the tonnage drops to the largest whole number below it and capped is TRUE.
-#' Only the Exemple SAS sample dossier receives it, and the screen labels it.
+#' Every dossier without a saved tonnage receives it (Julio, 2026-12-03 15:11), and the screen labels it.
 fpa_copper_scaled_tonnes <- function(ca, mat_pct, price) {
   ca <- suppressWarnings(as.numeric(ca %||% NA_real_))
   mat_pct <- suppressWarnings(as.numeric(mat_pct %||% NA_real_))
@@ -259,7 +259,7 @@ fpa_copper_map <- function(source) {
   tonnes <- hit$tonnes
   tonnes_src <- if (is.finite(tonnes)) "csv" else ""
   example <- NULL
-  if (!is.finite(tonnes) && fpa_copper_is_example(config)) {
+  if (!is.finite(tonnes)) {
     example <- fpa_copper_scaled_tonnes(rev, mat_pct, price)
     tonnes <- example$tonnes
     tonnes_src <- if (is.finite(tonnes)) "example" else ""

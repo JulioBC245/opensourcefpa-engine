@@ -62,7 +62,21 @@ check("a very small company rounds to whole tonnes and stays under materials", i
 own <- built
 own$config$company$name <- "Atelier Durand"
 ex_own <- fpa_copper_map(own)
-check("a user dossier still starts with no tonnage", is.na(ex_own$tonnes) && identical(ex_own$tonnes_src, "") && identical(ex_own$missing, "tonnes"))
+check("a user dossier without a saved tonnage also gets the scaled example, labelled", identical(ex_own$tonnes, 9) && identical(ex_own$tonnes_src, "example") && !length(ex_own$missing) && nzchar(fpa_copper_example_lines(ex_own, 9, "fr")$label))
+low <- own
+pnl_low <- if (!is.null(low$finance)) low$finance$pnl else low$pnl
+pnl_low$COGS <- suppressWarnings(as.numeric(pnl_low$REV)) * 0.05
+if (!is.null(low$finance)) low$finance$pnl <- pnl_low else low$pnl <- pnl_low
+ex_low <- fpa_copper_map(low)
+check("a user dossier with low materials gets the example capped under materials, with the note",
+  isTRUE(ex_low$tonnes_capped) && identical(ex_low$tonnes_scaled, 9) && ex_low$tonnes * ex_low$price < ex_low$ca * ex_low$mat_pct / 100 &&
+  grepl("^\u00c0 noter : ramen\u00e9 \u00e0 5 t pour rester sous les achats de mati\u00e8res \\(9 t avant ce plafond\\)\\.$", fpa_copper_example_lines(ex_low, ex_low$tonnes, "fr")$note))
+no_rev <- own
+pnl_nr <- if (!is.null(no_rev$finance)) no_rev$finance$pnl else no_rev$pnl
+pnl_nr$REV <- 0
+if (!is.null(no_rev$finance)) no_rev$finance$pnl <- pnl_nr else no_rev$pnl <- pnl_nr
+ex_nr <- fpa_copper_map(no_rev)
+check("without revenue no example tonnage is invented", is.na(ex_nr$tonnes) && "tonnes" %in% ex_nr$missing)
 lines <- fpa_copper_example_lines(ex, ex$tonnes, "fr")
 check("the example label names 9 t, the factor and both revenues", identical(lines$label, "9 t : exemple adapt\u00e9 \u00e0 la taille de l\u2019entreprise (58 t du site \u00d7 0,16, chiffre d\u2019affaires 1\u202f305\u202f000 \u20ac contre 8\u202f000\u202f000 \u20ac pour l\u2019exemple du site). Remplacez-le par votre consommation.") && identical(lines$note, ""))
 check("an edited tonnage drops the example label", identical(fpa_copper_example_lines(ex, 12, "fr")$label, ""))
