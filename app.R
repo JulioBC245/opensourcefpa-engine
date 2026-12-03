@@ -23068,7 +23068,7 @@ server <- function(input, output, session) {
           chart, data = act_plot, x = ~xday, y = ~cash_close,
           type = "scatter", mode = "lines", name = fpa_synth_origin("rebuilt"),
           line = list(color = "#1f4e5f", width = 2.4),
-          hovertext = hover_act, hoverinfo = "text"
+          hovertext = hover_act, hoverinfo = "text", showlegend = FALSE
         )
       }
       if (!is.null(fc_plot)) {
@@ -23080,7 +23080,7 @@ server <- function(input, output, session) {
           chart, data = fc_plot, x = ~xday, y = ~cash_close,
           type = "scatter", mode = "lines", name = fpa_synth_origin("forecast"),
           line = list(color = "#1f4e5f", width = 2.4, dash = "dot"),
-          hovertext = hover_fc, hoverinfo = "text"
+          hovertext = hover_fc, hoverinfo = "text", showlegend = FALSE
         )
       }
       shapes <- list(list(
