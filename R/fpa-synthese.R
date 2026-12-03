@@ -1039,6 +1039,26 @@ fpa_synth_oi_band <- function(periode, central, low, high, actual = logical()) {
   )
 }
 
+#' A ribbon pinned to the central line, so the legend can name the band when there is no range.
+fpa_synth_flat_band <- function(periode, central) {
+  periode <- as.character(periode)
+  central <- suppressWarnings(as.numeric(central))
+  n <- length(periode)
+  if (!n || length(central) != n) return(NULL)
+  ok <- is.finite(central)
+  if (sum(ok) < 2L) return(NULL)
+  data.frame(
+    periode = periode[ok], ymin = central[ok], ymax = central[ok],
+    stringsAsFactors = FALSE
+  )
+}
+
+#' TRUE when the chart has months and none of them is still a forecast.
+fpa_synth_year_closed <- function(etat) {
+  etat <- as.character(etat)
+  length(etat) > 0L && !any(etat == "prévision")
+}
+
 #' Same lines as the open-month bridge, measured against the same months one year earlier.
 fpa_synth_driver_vs_ly <- function(full, slice) {
   empty <- data.frame(
