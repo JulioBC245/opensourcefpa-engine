@@ -23242,6 +23242,7 @@ server <- function(input, output, session) {
       }
       chart <- plotly::layout(
         chart,
+        showlegend = TRUE,
         hovermode = "closest",
         shapes = shapes,
         annotations = annotations,
