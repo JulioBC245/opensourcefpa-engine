@@ -13259,6 +13259,18 @@ ui <- bslib::page_navbar(
         var tile = document.getElementById('copperTile');
         if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
         if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
+        if (open && window.Shiny) Shiny.setInputValue('copper_open', Date.now(), { priority: 'event' });
+      };
+      window.fpaCopperFields = function(force) {
+        var box = document.getElementById('copperFields');
+        var btn = document.getElementById('copperEdit');
+        if (!box) return;
+        var open = typeof force === 'boolean' ? force : box.style.display === 'none';
+        box.style.display = open ? 'block' : 'none';
+        if (btn) {
+          btn.textContent = open ? btn.getAttribute('data-done') : btn.getAttribute('data-edit');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
       };
       window.fpaHireToggle = function() {
         var card = document.getElementById('hireCard');
@@ -13276,6 +13288,8 @@ ui <- bslib::page_navbar(
       id = "copperCard", class = "fpa-runway", style = "display:none;",
       shiny::uiOutput("copper_banner"),
       shiny::uiOutput("copper_warn"),
+      shiny::uiOutput("copper_price_box", class = "shiny-report-size"),
+      shiny::tags$p(class = "fpa-cu-h", fpa_screen("copper_shock_title")),
       shiny::div(class = "lever-head", fpa_screen("copper_lab_dp")),
       shiny::div(
         class = "num-row",
@@ -13299,17 +13313,31 @@ ui <- bslib::page_navbar(
       ),
       shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
       shiny::div(
-        class = "fields",
-        shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""),
-        shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""),
-        shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""),
-        shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = "")
+        class = "fpa-cu-company",
+        shiny::tags$p(class = "fpa-cu-h", fpa_screen("copper_company_title")),
+        shiny::uiOutput("copper_summary"),
+        shiny::tags$button(
+          id = "copperEdit", type = "button", class = "btn fpa-cu-edit", `aria-expanded` = "true",
+          `data-edit` = fpa_screen("copper_company_edit"), `data-done` = fpa_screen("copper_company_done"),
+          onclick = "if (window.fpaCopperFields) fpaCopperFields();",
+          fpa_screen("copper_company_done")
+        )
       ),
-      shiny::uiOutput("copper_hints"),
-      shiny::tags$details(
-        shiny::tags$summary(fpa_screen("copper_adv")),
-        shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""),
-        shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = "")
+      shiny::div(
+        id = "copperFields",
+        shiny::div(
+          class = "fields",
+          shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""),
+          shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""),
+          shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""),
+          shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = "")
+        ),
+        shiny::uiOutput("copper_hints"),
+        shiny::tags$details(
+          shiny::tags$summary(fpa_screen("copper_adv")),
+          shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""),
+          shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = "")
+        )
       ),
       shiny::actionButton("copper_save", fpa_screen("copper_save"), class = "btn"),
       shiny::uiOutput("copper_saved"),
@@ -13358,6 +13386,9 @@ ui <- bslib::page_navbar(
           var pass = document.getElementById("copperPassRange");
           if (pass && msg.aria_pass) pass.setAttribute("aria-valuetext", msg.aria_pass);
           fpaCopperPaint();
+        });
+        Shiny.addCustomMessageHandler("fpa-copper-fields", function(msg) {
+          if (window.fpaCopperFields) fpaCopperFields(!!msg.open);
         });
         var dp0 = document.getElementById("copperDpRange");
         var pass0 = document.getElementById("copperPassRange");
@@ -13580,6 +13611,21 @@ ui <- bslib::page_navbar(
       .fpa-equip-kind .checkbox label { font-weight: 600; color: #0f2f3a; }
       .fpa-equip-kind input[type=checkbox] { accent-color: #1f4e5f; width: 16px; height: 16px; }
       .fpa-equip-kind .hint { margin: 0 0 8px 22px; }
+      .fpa-cu-h { margin: 14px 0 4px; font-size: 14px; font-weight: 700; color: #0f2f3a; }
+      .fpa-cu-price { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid #e6edef; border-radius: 8px; background: #fff; }
+      .fpa-cu-price p { margin: 2px 0; }
+      .fpa-cu-value { font-size: 16px; font-weight: 700; color: #0f2f3a; font-variant-numeric: tabular-nums; }
+      .fpa-cu-chips { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin: 8px 0 4px; }
+      .fpa-cu-chiprow { display: flex; gap: 4px; }
+      .fpa-cu-chip { border: 1px solid #1f4e5f; border-radius: 8px; background: #fff; color: #1f4e5f; padding: 2px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+      .fpa-cu-chip.is-on { background: #1f4e5f; color: #fff; }
+      .fpa-cu-chart svg { display: block; width: 100%; height: 88px; }
+      .fpa-cu-change { font-weight: 600; color: #0f2f3a; }
+      .fpa-cu-company { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+      .fpa-cu-company .fpa-cu-h { flex: 1 1 100%; }
+      .fpa-cu-company .fpa-cu-sum { margin: 0; flex: 1 1 auto; color: #1c2430; }
+      .fpa-cu-example { margin: 4px 0 0; padding: 2px 8px; display: inline-block; border-radius: 8px; background: #fdf6ea; color: #0f2f3a; font-size: 12.5px; }
+      .fpa-runway .btn.fpa-cu-edit { padding: 3px 10px; font-size: 12.5px; }
       .fpa-runway .btn, .fpa-uc-card { font-family: inherit; }
       .fpa-runway .btn { background: #1f4e5f; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; }
       .fpa-runway .field { flex: 1 1 180px; min-width: 0; }
@@ -16189,7 +16235,66 @@ server <- function(input, output, session) {
       copper_push("opex", copper$opex)
       if (is.finite(copper$tonnes)) copper_push("tonnes", copper$tonnes)
       if (is.finite(copper$price)) copper_push("price", copper$price)
+      session$sendCustomMessage("fpa-copper-fields", list(open = !copper_ready()))
     }
+  })
+  copper_snap <- fpa_copper_snapshot()
+  copper_comex <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$copper_open, {
+    if (is.null(copper_comex())) copper_comex(fpa_copper_comex_fetch())
+  }, ignoreInit = TRUE)
+  output$copper_price_box <- shiny::renderUI({
+    lang <- fpa_lang_current()
+    range <- input$copper_range %||% "10Y"
+    unit <- input$copper_unit %||% "eur"
+    width <- suppressWarnings(as.numeric(session$clientData$output_copper_price_box_width %||% 720))
+    if (!is.finite(width) || width < 240) width <- 720 else width <- width - 26
+    px <- fpa_copper_price_lines(copper_snap, copper_comex(), lang)
+    ch <- fpa_copper_chart(copper_snap, range, unit, lang, width)
+    chip <- function(id, value, label, current) {
+      shiny::tags$button(
+        type = "button", class = paste("fpa-cu-chip", if (identical(value, current)) "is-on"),
+        `aria-pressed` = if (identical(value, current)) "true" else "false",
+        onclick = sprintf("Shiny.setInputValue('%s', '%s', { priority: 'event' });", id, value),
+        label
+      )
+    }
+    shiny::tags$div(
+      class = "fpa-cu-price",
+      shiny::tags$p(class = "fpa-cu-value", px$value),
+      shiny::tags$p(class = "hint", px$source),
+      if (nzchar(px$comex)) shiny::tags$p(class = "hint", px$comex),
+      shiny::tags$div(
+        class = "fpa-cu-chips",
+        shiny::tags$div(class = "fpa-cu-chiprow", role = "group",
+          lapply(c("1Y", "5Y", "10Y"), function(k) chip("copper_range", k, fpa_screen(paste0("copper_over_", k)), range))),
+        shiny::tags$div(class = "fpa-cu-chiprow", role = "group",
+          chip("copper_unit", "eur", fpa_screen("copper_unit_eur"), unit),
+          chip("copper_unit", "lb", fpa_screen("copper_unit_lb"), unit))
+      ),
+      shiny::tags$div(class = "fpa-cu-chart", shiny::HTML(ch$svg)),
+      shiny::tags$p(class = "fpa-cu-change", ch$change),
+      if (nzchar(ch$three)) shiny::tags$p(class = "hint", ch$three),
+      shiny::tags$p(class = "hint src", ch$source)
+    )
+  })
+  output$copper_summary <- shiny::renderUI({
+    lang <- fpa_lang_current()
+    if (!(is.finite(copper$ca) && is.finite(copper$mat) && is.finite(copper$tonnes))) {
+      miss <- character(0)
+      if (!is.finite(copper$ca) || copper$ca <= 0) miss <- c(miss, fpa_screen("copper_lab_ca"))
+      if (!is.finite(copper$mat)) miss <- c(miss, fpa_screen("copper_lab_mat"))
+      if (!is.finite(copper$tonnes)) miss <- c(miss, fpa_screen("copper_lab_tonnes"))
+      return(shiny::tags$p(class = "fpa-cu-sum", fpa_screen("hire_miss", paste(miss, collapse = ", "))))
+    }
+    tonnes <- paste0(fpa_treso_group_digits(round(copper$tonnes), if (identical(lang, "en")) "," else "\u202f"), "\u00a0", fpa_screen("copper_unit_t"))
+    example <- isTRUE(copper$hints$tonnes_src == "example") && isTRUE(copper$tonnes == fpa_copper_example_tonnes)
+    shiny::tagList(
+      shiny::tags$p(class = "fpa-cu-sum", fpa_screen(
+        "copper_summary", fpa_treso_format_money(copper$ca, lang), fpa_copper_int_pct(copper$mat, lang), tonnes
+      )),
+      if (example) shiny::tags$p(class = "fpa-cu-example", fpa_screen("copper_tonnes_example", fpa_copper_example_tonnes))
+    )
   })
   shiny::observeEvent(input$copper_ca, copper_take("ca", input$copper_ca), ignoreInit = TRUE)
   shiny::observeEvent(input$copper_mat, copper_take("mat", input$copper_mat), ignoreInit = TRUE)
@@ -16232,10 +16337,12 @@ server <- function(input, output, session) {
   output$copper_banner <- shiny::renderUI({
     res <- copper_res()
     if (is.null(res)) {
-      return(shiny::tags$p(class = "main", fpa_screen("hire_miss", paste(c(
-        fpa_screen("copper_lab_ca"), fpa_screen("copper_lab_mat"),
-        fpa_screen("copper_lab_tonnes"), fpa_screen("copper_lab_price")
-      ), collapse = ", "))))
+      miss <- character(0)
+      if (!is.finite(copper$ca) || copper$ca <= 0) miss <- c(miss, fpa_screen("copper_lab_ca"))
+      if (!is.finite(copper$mat)) miss <- c(miss, fpa_screen("copper_lab_mat"))
+      if (!is.finite(copper$tonnes)) miss <- c(miss, fpa_screen("copper_lab_tonnes"))
+      if (!is.finite(copper$price)) miss <- c(miss, fpa_screen("copper_lab_price"))
+      return(shiny::tags$p(class = "main", fpa_screen("hire_miss", paste(miss, collapse = ", "))))
     }
     b <- fpa_banner("copper", res)
     parts <- strsplit(b$subline, "\n", fixed = TRUE)[[1]]
@@ -16263,8 +16370,11 @@ server <- function(input, output, session) {
     share <- NULL
     res <- copper_res()
     if (!is.null(res)) share <- shiny::tags$p(class = "hint", fpa_screen("copper_share", fpa_copper_format_pct(res$cuShare, lang)))
+    snap_px <- isTRUE(h$price_src == "snapshot") && isTRUE(abs(copper$price - copper_snap$latest$cash_eur_t) < 0.005)
     shiny::tagList(
       if (nzchar(src)) shiny::tags$p(class = "hint src", src),
+      shiny::tags$p(class = "hint", fpa_screen("copper_hint_tonnes")),
+      if (snap_px) shiny::tags$p(class = "hint", fpa_screen("copper_price_snap", fpa_copper_date_long(copper_snap$latest$date, lang))),
       if (!is.finite(copper$other)) shiny::tags$p(class = "hint", fpa_screen("copper_other_empty")),
       share
     )
@@ -16321,8 +16431,10 @@ server <- function(input, output, session) {
     tone <- if (is.null(res) || dp == 0) "flat" else if (isTRUE(res$dEbitda < 0)) "cost" else "free"
     dp_lab <- if (dp > 0) paste0("+", dp, " %") else if (dp < 0) paste0("\u2212", abs(dp), " %") else "0 %"
     pass_lab <- paste0(pass, " %")
-    hint <- if (is.null(res)) "" else fpa_screen("copper_hint_price", fpa_treso_format_money(copper$price, lang), fpa_treso_format_money(res$shocked, lang))
-    aria_dp <- if (dp == 0) fpa_screen("copper_aria_zero") else fpa_screen("copper_aria_dp", dp_lab, hint)
+    dp_sign <- paste0(if (dp > 0) "+" else if (dp < 0) "\u2212" else "", fpa_copper_int_pct(abs(dp), lang))
+    hint <- if (is.null(res)) "" else fpa_screen("copper_hint_price", dp_sign, paste0(fpa_treso_format_money(res$shocked, lang), "/t"))
+    aria_px <- if (is.null(res)) "" else paste0(fpa_treso_format_money(res$shocked, lang), "/t")
+    aria_dp <- if (dp == 0) fpa_screen("copper_aria_zero") else fpa_screen("copper_aria_dp", dp_lab, aria_px)
     session$sendCustomMessage("fpa-copper-paint", list(
       tone = tone, hint = hint, aria_dp = aria_dp,
       aria_pass = fpa_screen("copper_aria_pass", pass_lab)
