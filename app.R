@@ -12743,6 +12743,7 @@ ui <- bslib::page_navbar(
       "input.synth_hero_mode == 'cash' || input.synth_hero_mode == null",
       fpa_scn_host("cashline", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_cash_line", height = "480px") else shiny::plotOutput("plot_cash_line", height = "480px")),
       shiny::tags$p(class = "fpa-bs-cmp-note", fpa_screen("synth_cash_marks")),
+      shiny::uiOutput("synth_cash_closed"),
       shiny::div(
         class = "fpa-synth-horizon",
         shiny::radioButtons(
@@ -22167,6 +22168,26 @@ server <- function(input, output, session) {
     )
   })
 
+  output$synth_cash_closed <- shiny::renderUI({
+    p <- pack()
+    if (!isTRUE(p$ok)) return(NULL)
+    cash <- p$finance$cash
+    status <- p$finance$period_status
+    if (is.null(cash) || !nrow(cash)) return(NULL)
+    etat <- rep("inconnu", nrow(cash))
+    if (!is.null(status) && nrow(status)) {
+      mst <- match(as.character(cash$periode), as.character(status$periode))
+      hit <- !is.na(mst)
+      flag <- as.character(status$status)[mst[hit]]
+      etat[hit] <- ifelse(
+        flag == "forecast", "prévision",
+        ifelse(flag %in% c("actual", "réalisé", "closed"), "réalisé", "inconnu")
+      )
+    }
+    if (!fpa_synth_year_closed(etat)) return(NULL)
+    shiny::tags$p(class = "fpa-bs-cmp-note", fpa_screen("synth_band_closed"))
+  })
+
   output$synth_oi_caption <- shiny::renderUI({
     p <- pack()
     v <- pnl_view()
@@ -22184,16 +22205,19 @@ server <- function(input, output, session) {
     b <- ok[[length(ok)]]
     delta <- oi[[b]] - oi[[a]]
     sign <- if (delta > 0.5) "+" else if (delta < -0.5) "\u2212" else ""
-    shiny::tags$p(
-      class = "fpa-bs-cmp-note",
-      fpa_screen(
-        "synth_oi_span",
-        fpa_ym_fr(frame$periode[[a]]),
-        fpa_ym_fr(frame$periode[[b]]),
-        fpa_synthese_eur(oi[[a]]),
-        fpa_synthese_eur(oi[[b]]),
-        paste0(sign, fpa_synthese_eur(abs(delta)))
-      )
+    shiny::tagList(
+      shiny::tags$p(
+        class = "fpa-bs-cmp-note",
+        fpa_screen(
+          "synth_oi_span",
+          fpa_ym_fr(frame$periode[[a]]),
+          fpa_ym_fr(frame$periode[[b]]),
+          fpa_synthese_eur(oi[[a]]),
+          fpa_synthese_eur(oi[[b]]),
+          paste0(sign, fpa_synthese_eur(abs(delta)))
+        )
+      ),
+      if (fpa_synth_year_closed(frame$etat)) shiny::tags$p(class = "fpa-bs-cmp-note", fpa_screen("synth_band_closed"))
     )
   })
 
@@ -22759,6 +22783,7 @@ server <- function(input, output, session) {
           if (nrow(case_r) > 1L) band <- case_r
         }
       }
+      if (is.null(band) || nrow(band) < 2L) band <- fpa_synth_flat_band(frame$periode, oi)
       axis <- fpa_synth_oi_axis(c(oi, if (!is.null(band)) c(band$ymin, band$ymax)))
       m_axis <- fpa_synth_oi_axis(margin)
       hover <- paste0(
@@ -22927,6 +22952,15 @@ server <- function(input, output, session) {
           cash_ribbon$ymax <- pmax(band$low, band$high)
         }
       }
+      if (is.null(cash_ribbon) || !nrow(cash_ribbon) || nrow(cash_ribbon) < 2L) {
+        flat <- fpa_synth_flat_band(cash$periode, cash$cash_close)
+        if (!is.null(flat)) {
+          cash_ribbon <- flat
+          cash_ribbon$xday <- fpa_shiny_month_end(cash_ribbon$periode)
+          cash_ribbon$low <- cash_ribbon$ymin
+          cash_ribbon$high <- cash_ribbon$ymax
+        }
+      }
       month_end_today <- as.Date(fpa_shiny_month_end(format(today, "%Y-%m")))
       today_txt <- format(today, "%Y-%m-%d")
       eom_txt <- format(month_end_today, "%Y-%m-%d")
@@ -22994,6 +23028,7 @@ server <- function(input, output, session) {
         chart <- plotly::add_ribbons(
           chart, data = cash_ribbon, x = ~xday, ymin = ~ymin, ymax = ~ymax,
           name = fpa_screen("cone_legend_band"),
+          showlegend = TRUE,
           line = list(width = 0),
           fillcolor = "rgba(31,78,95,0.16)",
           hoverinfo = "skip"
@@ -23034,7 +23069,7 @@ server <- function(input, output, session) {
           chart, data = act_plot, x = ~xday, y = ~cash_close,
           type = "scatter", mode = "lines", name = fpa_synth_origin("rebuilt"),
           line = list(color = "#1f4e5f", width = 2.4),
-          hovertext = hover_act, hoverinfo = "text"
+          hovertext = hover_act, hoverinfo = "text", showlegend = FALSE
         )
       }
       if (!is.null(fc_plot)) {
@@ -23046,7 +23081,7 @@ server <- function(input, output, session) {
           chart, data = fc_plot, x = ~xday, y = ~cash_close,
           type = "scatter", mode = "lines", name = fpa_synth_origin("forecast"),
           line = list(color = "#1f4e5f", width = 2.4, dash = "dot"),
-          hovertext = hover_fc, hoverinfo = "text"
+          hovertext = hover_fc, hoverinfo = "text", showlegend = FALSE
         )
       }
       shapes <- list(list(
