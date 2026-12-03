@@ -13250,192 +13250,7 @@ ui <- bslib::page_navbar(
         if (el) el.open = true;
       });
     ")),
-    shiny::tags$script(HTML("
-      window.fpaCopperToggle = function() {
-        var card = document.getElementById('copperCard');
-        if (!card) return;
-        var open = card.style.display === 'none';
-        card.style.display = open ? 'block' : 'none';
-        var tile = document.getElementById('copperTile');
-        if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
-        if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
-        if (open && window.Shiny) Shiny.setInputValue('copper_open', Date.now(), { priority: 'event' });
-      };
-      window.fpaCopperFields = function(force) {
-        var box = document.getElementById('copperFields');
-        var btn = document.getElementById('copperEdit');
-        if (!box) return;
-        var open = typeof force === 'boolean' ? force : box.style.display === 'none';
-        box.style.display = open ? 'block' : 'none';
-        if (btn) {
-          btn.textContent = open ? btn.getAttribute('data-done') : btn.getAttribute('data-edit');
-          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
-      };
-      window.fpaHireToggle = function() {
-        var card = document.getElementById('hireCard');
-        if (!card) return;
-        var open = card.style.display === 'none';
-        card.style.display = open ? 'block' : 'none';
-        var tile = document.getElementById('hireTile');
-        if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
-        if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
-        if (open) window.dispatchEvent(new Event('resize'));
-      };
-    ")),
-    shiny::uiOutput("copper_strip"),
-    shiny::div(
-      id = "copperCard", class = "fpa-runway", style = "display:none;",
-      shiny::uiOutput("copper_banner"),
-      shiny::uiOutput("copper_warn"),
-      shiny::uiOutput("copper_price_box", class = "shiny-report-size"),
-      shiny::tags$p(class = "fpa-cu-h", fpa_screen("copper_shock_title")),
-      shiny::div(class = "lever-head", fpa_screen("copper_lab_dp")),
-      shiny::div(
-        class = "num-row",
-        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperDpRange", `data-dir` = "-1", `data-min` = "-30", `data-max` = "30", "\u2212"),
-        shiny::tags$div(
-          class = "range-wrap dso-wrap flat", id = "copperDpWrap", style = "flex:1 1 auto;",
-          shiny::tags$input(type = "range", id = "copperDpRange", min = "-30", max = "30", step = "1", value = "5", `aria-valuemin` = "-30", `aria-valuemax` = "30", `aria-valuenow` = "5")
-        ),
-        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperDpRange", `data-dir` = "1", `data-min` = "-30", `data-max` = "30", "+")
-      ),
-      shiny::tags$p(id = "copperDpHint", class = "hint"),
-      shiny::div(class = "lever-head", fpa_screen("copper_lab_pass")),
-      shiny::div(
-        class = "num-row",
-        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperPassRange", `data-dir` = "-5", `data-min` = "0", `data-max` = "100", "\u2212"),
-        shiny::tags$div(
-          class = "range-wrap dso-wrap free", id = "copperPassWrap", style = "flex:1 1 auto;",
-          shiny::tags$input(type = "range", id = "copperPassRange", min = "0", max = "100", step = "5", value = "20", `aria-valuemin` = "0", `aria-valuemax` = "100", `aria-valuenow` = "20")
-        ),
-        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperPassRange", `data-dir` = "5", `data-min` = "0", `data-max` = "100", "+")
-      ),
-      shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
-      shiny::div(
-        class = "fpa-cu-company",
-        shiny::tags$p(class = "fpa-cu-h", fpa_screen("copper_company_title")),
-        shiny::uiOutput("copper_summary"),
-        shiny::tags$button(
-          id = "copperEdit", type = "button", class = "btn fpa-cu-edit", `aria-expanded` = "true",
-          `data-edit` = fpa_screen("copper_company_edit"), `data-done` = fpa_screen("copper_company_done"),
-          onclick = "if (window.fpaCopperFields) fpaCopperFields();",
-          fpa_screen("copper_company_done")
-        )
-      ),
-      shiny::div(
-        id = "copperFields",
-        shiny::div(
-          class = "fields",
-          shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""),
-          shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""),
-          shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""),
-          shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = "")
-        ),
-        shiny::uiOutput("copper_hints"),
-        shiny::tags$details(
-          shiny::tags$summary(fpa_screen("copper_adv")),
-          shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""),
-          shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = "")
-        )
-      ),
-      shiny::actionButton("copper_save", fpa_screen("copper_save"), class = "btn"),
-      shiny::uiOutput("copper_saved"),
-      shiny::uiOutput("copper_table")
-    ),
-    shiny::tags$script(HTML('
-      function fpaCopperPaint() {
-        var dp = document.getElementById("copperDpRange");
-        var pass = document.getElementById("copperPassRange");
-        var dw = document.getElementById("copperDpWrap");
-        var pw = document.getElementById("copperPassWrap");
-        if (dp && dw) {
-          dw.style.setProperty("--ref", "0.5");
-          dw.style.setProperty("--new", String((+dp.value + 30) / 60));
-          dp.setAttribute("aria-valuenow", dp.value);
-        }
-        if (pass && pw) {
-          pw.style.setProperty("--ref", "0");
-          pw.style.setProperty("--new", String((+pass.value || 0) / 100));
-          pw.className = "range-wrap dso-wrap " + ((+pass.value || 0) > 0 ? "free" : "flat");
-          pass.setAttribute("aria-valuenow", pass.value);
-        }
-      }
-      $(document).on("input", "#copperDpRange, #copperPassRange", function() {
-        var key = this.id === "copperDpRange" ? "copper_dp" : "copper_pass";
-        if (window.Shiny) Shiny.setInputValue(key, +this.value, { priority: "event" });
-        fpaCopperPaint();
-      });
-      $(document).on("click", ".fpa-cu-step", function() {
-        var el = document.getElementById($(this).data("target"));
-        if (!el) return;
-        var next = Math.min(+$(this).data("max"), Math.max(+$(this).data("min"), (+el.value || 0) + (+$(this).data("dir"))));
-        el.value = String(next);
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      function fpaCopperBind() {
-        if (window.__fpaCopperBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
-        window.__fpaCopperBound = true;
-        Shiny.addCustomMessageHandler("fpa-copper-paint", function(msg) {
-          var wrap = document.getElementById("copperDpWrap");
-          if (wrap) wrap.className = "range-wrap dso-wrap " + (msg.tone || "flat");
-          var hint = document.getElementById("copperDpHint");
-          if (hint) hint.textContent = msg.hint || "";
-          var dp = document.getElementById("copperDpRange");
-          if (dp && msg.aria_dp) dp.setAttribute("aria-valuetext", msg.aria_dp);
-          var pass = document.getElementById("copperPassRange");
-          if (pass && msg.aria_pass) pass.setAttribute("aria-valuetext", msg.aria_pass);
-          fpaCopperPaint();
-        });
-        Shiny.addCustomMessageHandler("fpa-copper-fields", function(msg) {
-          if (window.fpaCopperFields) fpaCopperFields(!!msg.open);
-        });
-        var dp0 = document.getElementById("copperDpRange");
-        var pass0 = document.getElementById("copperPassRange");
-        if (dp0) Shiny.setInputValue("copper_dp", +dp0.value, { priority: "event" });
-        if (pass0) Shiny.setInputValue("copper_pass", +pass0.value, { priority: "event" });
-      }
-      $(document).on("shiny:connected", function() { fpaCopperBind(); fpaCopperPaint(); });
-      fpaCopperBind();
-      fpaCopperPaint();
-    ')),
-    shiny::uiOutput("hire_strip"),
-    shiny::div(
-      id = "hireCard", class = "fpa-runway", style = "display:none;",
-      shiny::uiOutput("hire_banner"),
-      shiny::div(
-        class = "fields",
-        shiny::textInput("hire_gross", fpa_screen("hire_lab_gross"), value = ""),
-        shiny::textInput("hire_rate", fpa_screen("hire_lab_rate"), value = "")
-      ),
-      shiny::uiOutput("hire_hints"),
-      shiny::radioButtons(
-        "hire_kind", fpa_screen("hire_kind_q"),
-        choices = stats::setNames(
-          c("unset", "rev", "cost", "none"),
-          c(fpa_screen("hire_kind_unset"), fpa_screen("hire_kind_rev"), fpa_screen("hire_kind_cost"), fpa_screen("hire_kind_none"))
-        ),
-        selected = "unset", inline = TRUE
-      ),
-      shiny::conditionalPanel(
-        "input.hire_kind == 'rev'",
-        shiny::textInput("hire_margin", fpa_screen("hire_lab_margin"), value = "")
-      ),
-      shiny::conditionalPanel(
-        "input.hire_kind == 'cost'",
-        shiny::textInput("hire_savings", fpa_screen("hire_lab_savings"), value = "")
-      ),
-      shiny::sliderInput("hire_ramp", fpa_screen("hire_lab_ramp"), min = 1, max = 12, value = 4, step = 1, width = "100%"),
-      shiny::tags$p(class = "hint", fpa_screen("hire_ramp_hint")),
-      shiny::sliderInput("hire_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
-      shiny::uiOutput("hire_suggest"),
-      shiny::actionButton("hire_apply", fpa_screen("hire_apply"), class = "btn"),
-      shiny::textInput("hire_save_name", fpa_screen("saved_name"), value = ""),
-      shiny::actionButton("hire_save", fpa_screen("saved_save"), class = "btn"),
-      shiny::uiOutput("hire_saved_ui"),
-      if (FPA_HAS_PLOTLY) plotly::plotlyOutput("hire_plot", height = "230px") else shiny::plotOutput("hire_plot", height = "230px"),
-      shiny::uiOutput("hire_fy")
-    ),
+    shiny::tags$p(class = "fpa-sim-link", shiny::tags$a(href = "#", onclick = "Shiny.setInputValue('fpa_go',{tab:'Simulations',line:'',open:'',periode:''},{priority:'event'}); return false;", fpa_screen("sim_link"))),
     shiny::uiOutput("pnl_headline"),
     shiny::div(
       class = "fpa-chart-open",
@@ -13797,7 +13612,364 @@ ui <- bslib::page_navbar(
     ")),
     shiny::div(
       class = "fpa-cash",
-      shiny::uiOutput("equip_strip"),
+      shiny::tags$p(class = "fpa-sim-link", shiny::tags$a(href = "#", onclick = "Shiny.setInputValue('fpa_go',{tab:'Simulations',line:'',open:'',periode:''},{priority:'event'}); return false;", fpa_screen("sim_link"))),
+      shiny::tags$details(
+        id = "fpa-out-fold",
+        class = "fpa-out",
+        shiny::tags$summary(fpa_screen("out_sum")),
+        shiny::div(
+          class = "fpa-out-block fpa-out-balance",
+          shiny::tags$p(class = "fpa-out-kicker", fpa_screen("out_balance_kicker")),
+          shiny::tags$h4(fpa_screen("out_balance_k")),
+          shiny::tags$p(fpa_screen("out_balance_one")),
+          shiny::div(
+            class = "fpa-out-row",
+            shiny::dateInput("out_asof", fpa_screen("out_asof"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "150px"),
+            shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px"),
+            shiny::actionButton(
+              "out_save_btn", fpa_screen("out_save_btn"),
+              style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
+            )
+          )
+        ),
+        shiny::uiOutput("out_gap"),
+        shiny::uiOutput("out_moves_count"),
+        shiny::tags$details(
+          id = "fpa-out-moves",
+          class = "fpa-out-moves-fold",
+          shiny::tags$summary(fpa_screen("out_moves_toggle")),
+          shiny::div(
+            id = "fpa-manual-home",
+            class = "fpa-out-block fpa-out-moves",
+            shiny::uiOutput("out_moves_use"),
+            shiny::div(
+              class = "fpa-out-row",
+              shiny::div(
+                class = "fpa-out-field",
+                shiny::selectInput(
+                  "out_nature", fpa_screen("man_nature"),
+                  choices = stats::setNames(
+                    c("nouveau", "decalage"),
+                    c(fpa_screen("man_nouveau"), fpa_screen("man_decalage"))
+                  ),
+                  selected = "nouveau", width = "180px", selectize = FALSE
+                ),
+                shiny::tags$p(class = "fpa-out-help", fpa_screen("out_moves_lead"))
+              ),
+              shiny::div(
+                class = "fpa-out-field",
+                shiny::selectInput(
+                  "out_kind", fpa_screen("out_kind"),
+                  choices = stats::setNames(c("in", "out"), c(fpa_screen("out_in"), fpa_screen("out_out"))),
+                  selected = "out", width = "150px", selectize = FALSE
+                ),
+                shiny::tags$p(class = "fpa-out-help", fpa_screen("out_kind_hint"))
+              ),
+              shiny::textInput("out_label", fpa_screen("out_label"), width = "180px"),
+              shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px"),
+              shiny::dateInput("out_when", fpa_screen("out_when"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "140px")
+            ),
+            shiny::conditionalPanel(
+              condition = "input.out_nature == 'decalage'",
+              shiny::div(
+                class = "fpa-out-row",
+                shiny::dateInput(
+                  "out_prevue", fpa_screen("man_prevue"),
+                  value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "160px"
+                )
+              )
+            ),
+            shiny::conditionalPanel(
+              condition = "input.out_nature == 'nouveau'",
+              shiny::div(
+                class = "fpa-out-field",
+                shiny::selectInput(
+                  "out_ligne", fpa_screen("man_ligne"),
+                  choices = stats::setNames(
+                    c("OTHER_OP_INC", "OPEX_OTHER", "REV", "COGS", "PAYROLL", "FIN", "EXCEP"),
+                    c(
+                      fpa_screen("man_ligne_other_inc"), fpa_screen("man_ligne_opex"),
+                      fpa_screen("man_ligne_rev"), fpa_screen("man_ligne_cogs"),
+                      fpa_screen("man_ligne_pay"), fpa_screen("man_ligne_fin"), fpa_screen("man_ligne_excep")
+                    )
+                  ),
+                  selected = "OPEX_OTHER", width = "220px", selectize = FALSE
+                ),
+                shiny::tags$p(class = "fpa-out-help", fpa_screen("man_line_hint"))
+              )
+            ),
+            shiny::div(
+              class = "fpa-out-row",
+              shiny::actionButton(
+                "out_add", fpa_screen("man_apply"),
+                style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
+              )
+            ),
+            shiny::uiOutput("out_warn"),
+            shiny::uiOutput("out_items"),
+            shiny::uiOutput("out_ack")
+          )
+        ),
+        shiny::uiOutput("out_board"),
+        shiny::actionButton(
+          "out_journal", fpa_screen("out_journal_keep"),
+          style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;margin-top:6px;"
+        )
+      ),
+      shiny::uiOutput("scenario_cash_pick"),
+      shiny::uiOutput("bridge_ui"),
+      shiny::uiOutput("bridge_caption"),
+      fpa_scn_host("bridge", plot = TRUE, shiny::uiOutput("bridge_plot")),
+      shiny::tags$div(
+        class = "fpa-synth-yscale",
+        shiny::actionButton(
+          "bridge_yscale_btn", fpa_screen("synth_yscale_fit"),
+          class = "fpa-yscale-btn",
+          title = fpa_screen("synth_yscale_k")
+        )
+      ),
+      shiny::div(
+        class = "fpa-stmt-modes",
+        shiny::radioButtons(
+          "cash_mode", NULL,
+          choices = stats::setNames(c("abs", "pct", "pop"), c(fpa_screen("stmt_abs"), fpa_screen("stmt_pct"), fpa_screen("stmt_pop"))),
+          selected = "abs", inline = TRUE
+        ),
+        shiny::uiOutput("cash_opfin_ctrls")
+      ),
+      fpa_scn_host("cashtable", shiny::uiOutput("cash_table"))
+    )
+  ),
+  bslib::nav_panel(
+    title = fpa_screen("sim_tab"),
+    value = "Simulations",
+    shiny::tags$style(HTML("
+      .tab-pane:has(.fpa-sim) { height:auto !important; overflow:visible !important; }
+      .fpa-sim { padding-bottom:2rem; width:100%; }
+      .fpa-sim .js-plotly-plot, .fpa-sim .plot-container, .fpa-sim .svg-container { width:100% !important; max-width:none !important; }
+      .fpa-sim-groups { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap:10px 16px; margin:0 0 14px; }
+      .fpa-sim-h { margin:0 0 4px; font-size:13px; font-weight:700; color:#0f2f3a; }
+      .fpa-sim-row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+      .fpa-sim-row > .shiny-html-output { min-width:0; }
+      .fpa-sim-row .fpa-uc-strip { margin:0; height:100%; }
+      .fpa-sim-row .fpa-uc-card { width:100%; height:100%; }
+      .fpa-sim-link { margin:0 0 10px; font-size:13px; }
+      .fpa-sim-link a { color:#1f4e5f; font-weight:600; text-decoration:underline; }
+    ")),
+    shiny::tags$script(HTML("
+      document.addEventListener('click', function(ev) {
+        var tile = ev.target && ev.target.closest ? ev.target.closest('.fpa-sim .fpa-uc-card') : null;
+        if (!tile) return;
+        var map = {
+          copperTile: ['copperCard', 'fpaCopperToggle'], hireTile: ['hireCard', 'fpaHireToggle'],
+          equipTile: ['equipCard', 'fpaEquipToggle'], runwayTile: ['runwayCard', 'fpaRunwayToggle']
+        };
+        Object.keys(map).forEach(function(id) {
+          if (id === tile.id) return;
+          var card = document.getElementById(map[id][0]);
+          if (card && card.style.display !== 'none' && window[map[id][1]]) window[map[id][1]]();
+        });
+      }, true);
+    ")),
+    shiny::tags$script(HTML("
+      window.fpaCopperToggle = function() {
+        var card = document.getElementById('copperCard');
+        if (!card) return;
+        var open = card.style.display === 'none';
+        card.style.display = open ? 'block' : 'none';
+        var tile = document.getElementById('copperTile');
+        if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
+        if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
+        if (open && window.Shiny) Shiny.setInputValue('copper_open', Date.now(), { priority: 'event' });
+      };
+      window.fpaCopperFields = function(force) {
+        var box = document.getElementById('copperFields');
+        var btn = document.getElementById('copperEdit');
+        if (!box) return;
+        var open = typeof force === 'boolean' ? force : box.style.display === 'none';
+        box.style.display = open ? 'block' : 'none';
+        if (btn) {
+          btn.textContent = open ? btn.getAttribute('data-done') : btn.getAttribute('data-edit');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+      };
+      window.fpaHireToggle = function() {
+        var card = document.getElementById('hireCard');
+        if (!card) return;
+        var open = card.style.display === 'none';
+        card.style.display = open ? 'block' : 'none';
+        var tile = document.getElementById('hireTile');
+        if (tile) tile.className = tile.className.replace(' is-open', '') + (open ? ' is-open' : '');
+        if (window.jQuery) jQuery(card).trigger(open ? 'shown' : 'hidden');
+        if (open) window.dispatchEvent(new Event('resize'));
+      };
+    ")),
+    shiny::div(
+      class = "fpa-sim",
+      shiny::div(
+        class = "fpa-sim-groups",
+        shiny::div(
+          class = "fpa-sim-group",
+          shiny::tags$p(class = "fpa-sim-h", fpa_screen("sim_group_projects")),
+          shiny::div(class = "fpa-sim-row", shiny::uiOutput("equip_strip"), shiny::uiOutput("hire_strip"))
+        ),
+        shiny::div(
+          class = "fpa-sim-group",
+          shiny::tags$p(class = "fpa-sim-h", fpa_screen("sim_group_levers")),
+          shiny::div(class = "fpa-sim-row", shiny::uiOutput("copper_strip"), shiny::uiOutput("runway_strip"))
+        )
+      ),
+    shiny::div(
+      id = "copperCard", class = "fpa-runway", style = "display:none;",
+      shiny::uiOutput("copper_banner"),
+      shiny::uiOutput("copper_warn"),
+      shiny::uiOutput("copper_price_box", class = "shiny-report-size"),
+      shiny::tags$p(class = "fpa-cu-h", fpa_screen("copper_shock_title")),
+      shiny::div(class = "lever-head", fpa_screen("copper_lab_dp")),
+      shiny::div(
+        class = "num-row",
+        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperDpRange", `data-dir` = "-1", `data-min` = "-30", `data-max` = "30", "\u2212"),
+        shiny::tags$div(
+          class = "range-wrap dso-wrap flat", id = "copperDpWrap", style = "flex:1 1 auto;",
+          shiny::tags$input(type = "range", id = "copperDpRange", min = "-30", max = "30", step = "1", value = "5", `aria-valuemin` = "-30", `aria-valuemax` = "30", `aria-valuenow` = "5")
+        ),
+        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperDpRange", `data-dir` = "1", `data-min` = "-30", `data-max` = "30", "+")
+      ),
+      shiny::tags$p(id = "copperDpHint", class = "hint"),
+      shiny::div(class = "lever-head", fpa_screen("copper_lab_pass")),
+      shiny::div(
+        class = "num-row",
+        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperPassRange", `data-dir` = "-5", `data-min` = "0", `data-max` = "100", "\u2212"),
+        shiny::tags$div(
+          class = "range-wrap dso-wrap free", id = "copperPassWrap", style = "flex:1 1 auto;",
+          shiny::tags$input(type = "range", id = "copperPassRange", min = "0", max = "100", step = "5", value = "20", `aria-valuemin` = "0", `aria-valuemax` = "100", `aria-valuenow` = "20")
+        ),
+        shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperPassRange", `data-dir` = "5", `data-min` = "0", `data-max` = "100", "+")
+      ),
+      shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
+      shiny::div(
+        class = "fpa-cu-company",
+        shiny::tags$p(class = "fpa-cu-h", fpa_screen("copper_company_title")),
+        shiny::uiOutput("copper_summary"),
+        shiny::tags$button(
+          id = "copperEdit", type = "button", class = "btn fpa-cu-edit", `aria-expanded` = "true",
+          `data-edit` = fpa_screen("copper_company_edit"), `data-done` = fpa_screen("copper_company_done"),
+          onclick = "if (window.fpaCopperFields) fpaCopperFields();",
+          fpa_screen("copper_company_done")
+        )
+      ),
+      shiny::div(
+        id = "copperFields",
+        shiny::div(
+          class = "fields",
+          shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""),
+          shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""),
+          shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""),
+          shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = "")
+        ),
+        shiny::uiOutput("copper_hints"),
+        shiny::tags$details(
+          shiny::tags$summary(fpa_screen("copper_adv")),
+          shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""),
+          shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = "")
+        )
+      ),
+      shiny::actionButton("copper_save", fpa_screen("copper_save"), class = "btn"),
+      shiny::uiOutput("copper_saved"),
+      shiny::uiOutput("copper_table")
+    ),
+    shiny::tags$script(HTML('
+      function fpaCopperPaint() {
+        var dp = document.getElementById("copperDpRange");
+        var pass = document.getElementById("copperPassRange");
+        var dw = document.getElementById("copperDpWrap");
+        var pw = document.getElementById("copperPassWrap");
+        if (dp && dw) {
+          dw.style.setProperty("--ref", "0.5");
+          dw.style.setProperty("--new", String((+dp.value + 30) / 60));
+          dp.setAttribute("aria-valuenow", dp.value);
+        }
+        if (pass && pw) {
+          pw.style.setProperty("--ref", "0");
+          pw.style.setProperty("--new", String((+pass.value || 0) / 100));
+          pw.className = "range-wrap dso-wrap " + ((+pass.value || 0) > 0 ? "free" : "flat");
+          pass.setAttribute("aria-valuenow", pass.value);
+        }
+      }
+      $(document).on("input", "#copperDpRange, #copperPassRange", function() {
+        var key = this.id === "copperDpRange" ? "copper_dp" : "copper_pass";
+        if (window.Shiny) Shiny.setInputValue(key, +this.value, { priority: "event" });
+        fpaCopperPaint();
+      });
+      $(document).on("click", ".fpa-cu-step", function() {
+        var el = document.getElementById($(this).data("target"));
+        if (!el) return;
+        var next = Math.min(+$(this).data("max"), Math.max(+$(this).data("min"), (+el.value || 0) + (+$(this).data("dir"))));
+        el.value = String(next);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      function fpaCopperBind() {
+        if (window.__fpaCopperBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
+        window.__fpaCopperBound = true;
+        Shiny.addCustomMessageHandler("fpa-copper-paint", function(msg) {
+          var wrap = document.getElementById("copperDpWrap");
+          if (wrap) wrap.className = "range-wrap dso-wrap " + (msg.tone || "flat");
+          var hint = document.getElementById("copperDpHint");
+          if (hint) hint.textContent = msg.hint || "";
+          var dp = document.getElementById("copperDpRange");
+          if (dp && msg.aria_dp) dp.setAttribute("aria-valuetext", msg.aria_dp);
+          var pass = document.getElementById("copperPassRange");
+          if (pass && msg.aria_pass) pass.setAttribute("aria-valuetext", msg.aria_pass);
+          fpaCopperPaint();
+        });
+        Shiny.addCustomMessageHandler("fpa-copper-fields", function(msg) {
+          if (window.fpaCopperFields) fpaCopperFields(!!msg.open);
+        });
+        var dp0 = document.getElementById("copperDpRange");
+        var pass0 = document.getElementById("copperPassRange");
+        if (dp0) Shiny.setInputValue("copper_dp", +dp0.value, { priority: "event" });
+        if (pass0) Shiny.setInputValue("copper_pass", +pass0.value, { priority: "event" });
+      }
+      $(document).on("shiny:connected", function() { fpaCopperBind(); fpaCopperPaint(); });
+      fpaCopperBind();
+      fpaCopperPaint();
+    ')),
+    shiny::div(
+      id = "hireCard", class = "fpa-runway", style = "display:none;",
+      shiny::uiOutput("hire_banner"),
+      shiny::div(
+        class = "fields",
+        shiny::textInput("hire_gross", fpa_screen("hire_lab_gross"), value = ""),
+        shiny::textInput("hire_rate", fpa_screen("hire_lab_rate"), value = "")
+      ),
+      shiny::uiOutput("hire_hints"),
+      shiny::radioButtons(
+        "hire_kind", fpa_screen("hire_kind_q"),
+        choices = stats::setNames(
+          c("unset", "rev", "cost", "none"),
+          c(fpa_screen("hire_kind_unset"), fpa_screen("hire_kind_rev"), fpa_screen("hire_kind_cost"), fpa_screen("hire_kind_none"))
+        ),
+        selected = "unset", inline = TRUE
+      ),
+      shiny::conditionalPanel(
+        "input.hire_kind == 'rev'",
+        shiny::textInput("hire_margin", fpa_screen("hire_lab_margin"), value = "")
+      ),
+      shiny::conditionalPanel(
+        "input.hire_kind == 'cost'",
+        shiny::textInput("hire_savings", fpa_screen("hire_lab_savings"), value = "")
+      ),
+      shiny::sliderInput("hire_ramp", fpa_screen("hire_lab_ramp"), min = 1, max = 12, value = 4, step = 1, width = "100%"),
+      shiny::tags$p(class = "hint", fpa_screen("hire_ramp_hint")),
+      shiny::sliderInput("hire_start", fpa_screen("hire_lab_start"), min = 0, max = 17, value = 0, step = 1, width = "100%"),
+      shiny::uiOutput("hire_suggest"),
+      shiny::actionButton("hire_apply", fpa_screen("hire_apply"), class = "btn"),
+      shiny::textInput("hire_save_name", fpa_screen("saved_name"), value = ""),
+      shiny::actionButton("hire_save", fpa_screen("saved_save"), class = "btn"),
+      shiny::uiOutput("hire_saved_ui"),
+      if (FPA_HAS_PLOTLY) plotly::plotlyOutput("hire_plot", height = "230px") else shiny::plotOutput("hire_plot", height = "230px"),
+      shiny::uiOutput("hire_fy")
+    ),
       shiny::div(
         id = "equipCard", class = "fpa-runway", style = "display:none;",
         shiny::uiOutput("equip_banner"),
@@ -13837,7 +14009,6 @@ ui <- bslib::page_navbar(
         shiny::uiOutput("equip_saved_ui"),
         if (FPA_HAS_PLOTLY) plotly::plotlyOutput("equip_plot", height = "280px") else shiny::plotOutput("equip_plot", height = "280px")
       ),
-      shiny::uiOutput("runway_strip"),
       shiny::div(
         id = "runwayCard",
         style = "display:none;",
@@ -14009,131 +14180,7 @@ ui <- bslib::page_navbar(
         "))
       )
       ),
-      shiny::tags$details(
-        id = "fpa-out-fold",
-        class = "fpa-out",
-        shiny::tags$summary(fpa_screen("out_sum")),
-        shiny::div(
-          class = "fpa-out-block fpa-out-balance",
-          shiny::tags$p(class = "fpa-out-kicker", fpa_screen("out_balance_kicker")),
-          shiny::tags$h4(fpa_screen("out_balance_k")),
-          shiny::tags$p(fpa_screen("out_balance_one")),
-          shiny::div(
-            class = "fpa-out-row",
-            shiny::dateInput("out_asof", fpa_screen("out_asof"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "150px"),
-            shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px"),
-            shiny::actionButton(
-              "out_save_btn", fpa_screen("out_save_btn"),
-              style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
-            )
-          )
-        ),
-        shiny::uiOutput("out_gap"),
-        shiny::uiOutput("out_moves_count"),
-        shiny::tags$details(
-          id = "fpa-out-moves",
-          class = "fpa-out-moves-fold",
-          shiny::tags$summary(fpa_screen("out_moves_toggle")),
-          shiny::div(
-            id = "fpa-manual-home",
-            class = "fpa-out-block fpa-out-moves",
-            shiny::uiOutput("out_moves_use"),
-            shiny::div(
-              class = "fpa-out-row",
-              shiny::div(
-                class = "fpa-out-field",
-                shiny::selectInput(
-                  "out_nature", fpa_screen("man_nature"),
-                  choices = stats::setNames(
-                    c("nouveau", "decalage"),
-                    c(fpa_screen("man_nouveau"), fpa_screen("man_decalage"))
-                  ),
-                  selected = "nouveau", width = "180px", selectize = FALSE
-                ),
-                shiny::tags$p(class = "fpa-out-help", fpa_screen("out_moves_lead"))
-              ),
-              shiny::div(
-                class = "fpa-out-field",
-                shiny::selectInput(
-                  "out_kind", fpa_screen("out_kind"),
-                  choices = stats::setNames(c("in", "out"), c(fpa_screen("out_in"), fpa_screen("out_out"))),
-                  selected = "out", width = "150px", selectize = FALSE
-                ),
-                shiny::tags$p(class = "fpa-out-help", fpa_screen("out_kind_hint"))
-              ),
-              shiny::textInput("out_label", fpa_screen("out_label"), width = "180px"),
-              shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px"),
-              shiny::dateInput("out_when", fpa_screen("out_when"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "140px")
-            ),
-            shiny::conditionalPanel(
-              condition = "input.out_nature == 'decalage'",
-              shiny::div(
-                class = "fpa-out-row",
-                shiny::dateInput(
-                  "out_prevue", fpa_screen("man_prevue"),
-                  value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "160px"
-                )
-              )
-            ),
-            shiny::conditionalPanel(
-              condition = "input.out_nature == 'nouveau'",
-              shiny::div(
-                class = "fpa-out-field",
-                shiny::selectInput(
-                  "out_ligne", fpa_screen("man_ligne"),
-                  choices = stats::setNames(
-                    c("OTHER_OP_INC", "OPEX_OTHER", "REV", "COGS", "PAYROLL", "FIN", "EXCEP"),
-                    c(
-                      fpa_screen("man_ligne_other_inc"), fpa_screen("man_ligne_opex"),
-                      fpa_screen("man_ligne_rev"), fpa_screen("man_ligne_cogs"),
-                      fpa_screen("man_ligne_pay"), fpa_screen("man_ligne_fin"), fpa_screen("man_ligne_excep")
-                    )
-                  ),
-                  selected = "OPEX_OTHER", width = "220px", selectize = FALSE
-                ),
-                shiny::tags$p(class = "fpa-out-help", fpa_screen("man_line_hint"))
-              )
-            ),
-            shiny::div(
-              class = "fpa-out-row",
-              shiny::actionButton(
-                "out_add", fpa_screen("man_apply"),
-                style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
-              )
-            ),
-            shiny::uiOutput("out_warn"),
-            shiny::uiOutput("out_items"),
-            shiny::uiOutput("out_ack")
-          )
-        ),
-        shiny::uiOutput("out_board"),
-        shiny::actionButton(
-          "out_journal", fpa_screen("out_journal_keep"),
-          style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;margin-top:6px;"
-        )
-      ),
-      shiny::uiOutput("scenario_cash_pick"),
-      shiny::uiOutput("bridge_ui"),
-      shiny::uiOutput("bridge_caption"),
-      fpa_scn_host("bridge", plot = TRUE, shiny::uiOutput("bridge_plot")),
-      shiny::tags$div(
-        class = "fpa-synth-yscale",
-        shiny::actionButton(
-          "bridge_yscale_btn", fpa_screen("synth_yscale_fit"),
-          class = "fpa-yscale-btn",
-          title = fpa_screen("synth_yscale_k")
-        )
-      ),
-      shiny::div(
-        class = "fpa-stmt-modes",
-        shiny::radioButtons(
-          "cash_mode", NULL,
-          choices = stats::setNames(c("abs", "pct", "pop"), c(fpa_screen("stmt_abs"), fpa_screen("stmt_pct"), fpa_screen("stmt_pop"))),
-          selected = "abs", inline = TRUE
-        ),
-        shiny::uiOutput("cash_opfin_ctrls")
-      ),
-      fpa_scn_host("cashtable", shiny::uiOutput("cash_table"))
+      NULL
     )
   ),
   bslib::nav_panel(
