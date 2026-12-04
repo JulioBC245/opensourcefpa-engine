@@ -4079,6 +4079,10 @@ fpa_copy <- list(
     fr = "À noter : « %s » démarre en %s, après la période simulée (jusqu’à %s) : effet 0 sur cette période.",
     en = "Note: « %s » starts in %s, after the simulated period (up to %s): no effect on this period."
   ),
+  obj_mix_ready = c(
+    fr = "%s mix pour %s en %s. Le plus proche atteint %s EUR (écart %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
+    en = "%s mix for %s in %s. The closest reaches %s EUR (gap %s). Add a mix to the scenarios to set it on the dials."
+  ),
   obj_mixes_ready = c(
     fr = "%s mixes pour %s en %s. Le plus proche atteint %s EUR (écart %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
     en = "%s mixes for %s in %s. The closest reaches %s EUR (gap %s). Add a mix to the scenarios to set it on the dials."

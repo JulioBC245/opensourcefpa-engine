@@ -35,6 +35,11 @@ say(identical(fpa_header_one("44561"), "Dec-31-2021"), "a date serial stored as 
 
 say(identical(fpa_screen("impact_calcul", "1"), "1 calcul"), "one calculation is singular")
 say(identical(fpa_screen("impact_calculs", "4"), "4 calculs"), "several calculations stay plural")
+say(identical(fpa_screen("obj_mix_ready", "1", "Résultat", "2026-12", "1", "+1"),
+             "1 mix pour Résultat en 2026-12. Le plus proche atteint 1 EUR (écart +1). Ajoutez un mix aux scénarios pour le poser sur les curseurs."),
+    "one mix is singular")
+say(grepl("^2 mixes ", fpa_screen("obj_mixes_ready", "2", "Résultat", "2026-12", "1", "+1")),
+    "several mixes stay plural")
 
 if (requireNamespace("openxlsx", quietly = TRUE) && requireNamespace("readxl", quietly = TRUE)) {
   path <- file.path(tempdir(), "fpa-declared-header.xlsx")
