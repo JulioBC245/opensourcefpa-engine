@@ -9840,7 +9840,7 @@ fpa_shiny_manual_file <- function(df, edit = FALSE, note = "", guide = "") {
             paste0("maned_sens_", i), fpa_screen("out_kind"),
             choices = sens_ch, selected = sens, width = "100%", selectize = FALSE
           ),
-          shiny::numericInput(paste0("maned_amt_", i), fpa_screen("out_amount"), value = amt, min = 0, step = 100, width = "100%"),
+          fpa_mark_amount(shiny::numericInput(paste0("maned_amt_", i), fpa_screen("out_amount"), value = amt, min = 0, step = 100, width = "100%")),
           shiny::dateInput(
             paste0("maned_date_", i), fpa_screen("out_when"),
             value = if (is.finite(d_eff)) d_eff else Sys.Date(),
@@ -10956,6 +10956,11 @@ fpa_shiny_map_tree <- function(config) {
   )
 }
 
+# A typed amount waits. The − / + buttons and sliders do not: they send at once.
+fpa_mark_amount <- function(tag) {
+  htmltools::tagQuery(tag)$find("input")$addClass("fpa-amount")$allTags()
+}
+
 runway_field <- function(id, label_key, step) {
   shiny::div(
     class = "field",
@@ -10967,7 +10972,7 @@ runway_field <- function(id, label_key, step) {
         `data-target` = id, `data-dir` = "-1", `data-step` = step,
         `aria-label` = fpa_screen("runway_dec", fpa_screen(label_key)), "\u2212"
       ),
-      shiny::textInput(id, NULL, value = "", width = "100%"),
+      fpa_mark_amount(shiny::textInput(id, NULL, value = "", width = "100%")),
       shiny::tags$button(
         type = "button", class = "fpa-step fpa-runway-step",
         `data-target` = id, `data-dir` = "1", `data-step` = step,
@@ -13782,7 +13787,7 @@ ui <- bslib::page_navbar(
           shiny::div(
             class = "fpa-out-row",
             shiny::dateInput("out_asof", fpa_screen("out_asof"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "150px"),
-            shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px"),
+            fpa_mark_amount(shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px")),
             shiny::actionButton(
               "out_save_btn", fpa_screen("out_save_btn"),
               style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
@@ -13823,7 +13828,7 @@ ui <- bslib::page_navbar(
                 shiny::tags$p(class = "fpa-out-help", fpa_screen("out_kind_hint"))
               ),
               shiny::textInput("out_label", fpa_screen("out_label"), width = "180px"),
-              shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px"),
+              fpa_mark_amount(shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px")),
               shiny::dateInput("out_when", fpa_screen("out_when"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "140px")
             ),
             shiny::conditionalPanel(
@@ -14020,15 +14025,15 @@ ui <- bslib::page_navbar(
         # One help block under each field, as on the website.
         shiny::div(
           class = "fields cu-fields",
-          shiny::div(class = "cu-field", shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = ""), shiny::uiOutput("copper_hint_ca")),
-          shiny::div(class = "cu-field", shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = ""), shiny::uiOutput("copper_hint_mat")),
-          shiny::div(class = "cu-field", shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = ""), shiny::uiOutput("copper_hint_tonnes")),
-          shiny::div(class = "cu-field", shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = ""), shiny::uiOutput("copper_hint_price"))
+          shiny::div(class = "cu-field", fpa_mark_amount(shiny::textInput("copper_ca", fpa_screen("copper_lab_ca"), value = "")), shiny::uiOutput("copper_hint_ca")),
+          shiny::div(class = "cu-field", fpa_mark_amount(shiny::textInput("copper_mat", fpa_screen("copper_lab_mat"), value = "")), shiny::uiOutput("copper_hint_mat")),
+          shiny::div(class = "cu-field", fpa_mark_amount(shiny::textInput("copper_tonnes", fpa_screen("copper_lab_tonnes"), value = "")), shiny::uiOutput("copper_hint_tonnes")),
+          shiny::div(class = "cu-field", fpa_mark_amount(shiny::textInput("copper_price", fpa_screen("copper_lab_price"), value = "")), shiny::uiOutput("copper_hint_price"))
         ),
         shiny::tags$details(
           shiny::tags$summary(fpa_screen("copper_adv")),
-          shiny::div(class = "cu-field", shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = ""), shiny::uiOutput("copper_hint_other")),
-          shiny::div(class = "cu-field", shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = ""), shiny::uiOutput("copper_hint_opex"))
+          shiny::div(class = "cu-field", fpa_mark_amount(shiny::textInput("copper_other", fpa_screen("copper_lab_other"), value = "")), shiny::uiOutput("copper_hint_other")),
+          shiny::div(class = "cu-field", fpa_mark_amount(shiny::textInput("copper_opex", fpa_screen("copper_lab_opex"), value = "")), shiny::uiOutput("copper_hint_opex"))
         )
       ),
       shiny::actionButton("copper_save", fpa_screen("copper_save"), class = "btn"),
@@ -14415,6 +14420,61 @@ ui <- bslib::page_navbar(
           )
         ),
         shiny::tags$script(HTML("
+          function fpaRegisterAmount() {
+            if (window.__fpaAmountBound || !window.Shiny || !Shiny.inputBindings) return;
+            window.__fpaAmountBound = true;
+            var binding = new Shiny.InputBinding();
+            $.extend(binding, {
+              find: function(scope) { return $(scope).find('input.fpa-amount'); },
+              getId: function(el) { return el.id; },
+              getValue: function(el) {
+                if (el.type === 'number') {
+                  var raw = el.value;
+                  if (/^\\s*$/.test(raw)) return null;
+                  var n = Number(raw);
+                  return isNaN(n) ? raw : n;
+                }
+                return el.value;
+              },
+              subscribe: function(el, callback) {
+                var timer = null;
+                function commit() {
+                  if (timer) { clearTimeout(timer); timer = null; }
+                  el.dataset.fpaEditing = '0';
+                  callback(true);
+                }
+                function typed(e) {
+                  var oe = e.originalEvent;
+                  var t = oe && oe.inputType;
+                  return t === 'insertText' || t === 'deleteContentBackward' || t === 'deleteContentForward' || t === 'insertCompositionText' || t === 'insertFromPaste' || t === 'deleteByCut';
+                }
+                $(el).on('input.fpaAmount', function(e) {
+                  if (typed(e)) {
+                    el.dataset.fpaEditing = '1';
+                    if (timer) clearTimeout(timer);
+                    timer = setTimeout(commit, 1000);
+                  } else {
+                    commit();
+                  }
+                });
+                $(el).on('keydown.fpaAmount', function(e) {
+                  if (e.key === 'Enter') commit();
+                });
+                $(el).on('change.fpaAmount', function() { commit(); });
+              },
+              unsubscribe: function(el) { $(el).off('.fpaAmount'); },
+              receiveMessage: function(el, data) {
+                if (!data || !Object.prototype.hasOwnProperty.call(data, 'value')) return;
+                if (el.dataset.fpaEditing === '1' && document.activeElement === el) return;
+                var v = data.value;
+                el.value = (v === null || typeof v === 'undefined') ? '' : String(v);
+              },
+              getRatePolicy: function() { return { policy: 'direct' }; }
+            });
+            Shiny.inputBindings.register(binding, 'fpa.amount', 10);
+          }
+          fpaRegisterAmount();
+          document.addEventListener('DOMContentLoaded', fpaRegisterAmount);
           $(document).on('click', '.fpa-runway-step', function() {
             var el = document.getElementById($(this).data('target'));
             if (!el) return;
@@ -23816,7 +23876,7 @@ server <- function(input, output, session) {
       if (is.finite(rev) && abs(rev) > 1 && is.finite(cogs)) var0 <- round(100 * cogs / rev, 1)
     }
     num <- function(id, value, step) {
-      shiny::numericInput(id, NULL, value = value, step = step, width = "76px")
+      fpa_mark_amount(shiny::numericInput(id, NULL, value = value, step = step, width = "76px"))
     }
     cells <- lapply(open, function(per) {
       hit <- which(as.character(vol$periode) == per)
@@ -24431,7 +24491,7 @@ server <- function(input, output, session) {
     months <- as.character(pnl$periode)
     open <- fpa_shiny_open_months(pnl, p$finance$period_status)
     num <- function(id, value) {
-      shiny::numericInput(id, NULL, value = value, min = 0, max = 90, step = 1, width = "36px")
+      fpa_mark_amount(shiny::numericInput(id, NULL, value = value, min = 0, max = 90, step = 1, width = "36px"))
     }
     head_style <- "background:#1f4e5f;color:#fff;font-size:11px;font-weight:600;padding:4px 2px;text-align:center;"
     closed <- setdiff(months, open)
@@ -24533,7 +24593,7 @@ server <- function(input, output, session) {
               selected = "both", inline = TRUE
             )
           ),
-          shiny::numericInput("rng_batch_pct", fpa_screen("rng_batch_pct"), value = 10, min = 0, max = 90, step = 1),
+          fpa_mark_amount(shiny::numericInput("rng_batch_pct", fpa_screen("rng_batch_pct"), value = 10, min = 0, max = 90, step = 1)),
           shiny::tags$span(),
           shiny::div(
             class = "fpa-rng-rows",
@@ -27636,10 +27696,10 @@ server <- function(input, output, session) {
               shiny::tags$li(fpa_screen("scn_floor_s3"))
             ),
             shiny::tags$p(class = "fpa-scn-floor-ex", fpa_screen("scn_floor_ex")),
-            shiny::numericInput(
+            fpa_mark_amount(shiny::numericInput(
               "cash_floor", fpa_screen("scn_floor_label"),
               value = fpa_cash_floor_read(pack()$config), step = 1000, width = "160px"
-            )
+            ))
           )
         ),
         shiny::tags$details(
@@ -27869,10 +27929,10 @@ server <- function(input, output, session) {
               shiny::uiOutput("obj_metric_ui"),
               shiny::div(
                 class = "fpa-obj-ask",
-                shiny::numericInput(
+                fpa_mark_amount(shiny::numericInput(
                   "obj_target", fpa_screen("obj_target"),
                   value = NA_real_, step = 1000, width = "100%"
-                ),
+                )),
                 shiny::uiOutput("obj_run_btn")
               ),
               shiny::div(
