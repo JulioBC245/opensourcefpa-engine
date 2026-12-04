@@ -40,6 +40,21 @@ fpa_detect_root <- function() {
   )
 }
 
+#' Where calculated books live.
+#' A folder that already ran the published engine keeps them under _FPA.
+#' A root work/pnl-monthly.csv wins when both copies exist.
+#' A new folder, and the engine repo, stay on work/ at the project root.
+fpa_output_home <- function(working) {
+  working <- normalizePath(working, winslash = "/", mustWork = FALSE)
+  legacy <- file.path(working, "_FPA")
+  legacy_books <- file.path(legacy, "work", "pnl-monthly.csv")
+  root_books <- file.path(working, "work", "pnl-monthly.csv")
+  if (file.exists(legacy_books) && !file.exists(root_books)) {
+    return(normalizePath(legacy, winslash = "/", mustWork = TRUE))
+  }
+  working
+}
+
 #' Build a named path list for the engine.
 #' @param config Parsed fpa-config list (from fpa_load_config).
 #' @param root Project root override.
@@ -54,6 +69,7 @@ fpa_paths <- function(config = NULL, root = fpa_detect_root()) {
       working <- normalizePath(hint, winslash = "/", mustWork = TRUE)
     }
   }
+  home <- fpa_output_home(working)
   # Outputs follow the declared working folder, not wherever the engine file
   # happens to sit, so results land next to the inputs the user was told about.
   list(
@@ -63,9 +79,9 @@ fpa_paths <- function(config = NULL, root = fpa_detect_root()) {
     data = file.path(root, "data"),
     fixtures = file.path(root, "data", "fixtures"),
     tests = file.path(root, "tests"),
-    work = file.path(working, "work"),
-    reports = file.path(working, "reports"),
-    exports = file.path(working, "exports"),
+    work = file.path(home, "work"),
+    reports = file.path(home, "reports"),
+    exports = file.path(home, "exports"),
     working = working,
     input = file.path(working, "input")
   )

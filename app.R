@@ -24823,7 +24823,7 @@ server <- function(input, output, session) {
     end <- month_end(format(today, "%Y-%m"))
     v <- pnl_view()
     year <- fpa_pnl_cone_year(v$base, v$open)
-    year_start <- as.Date(paste0(year, "-01-01"))
+    year_start <- fpa_cone_year_start(year)
     year_end <- if (is.na(year_start)) as.Date(NA) else seq(year_start, by = "year", length.out = 2L)[[2]]
     today_in <- !is.na(year_start) && today >= year_start && today < year_end
     caption <- if (today_in || !nzchar(year)) {

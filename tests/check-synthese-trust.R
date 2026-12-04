@@ -121,6 +121,9 @@ find_floor <- fpa_synth_finding(
   model_cash_at_asof = 10000
 )
 say(identical(find_floor$id, "cash_floor"), "year-end under floor is cash_floor")
+empty_trust <- fpa_synth_trust(list(ok = FALSE), NULL)
+say(identical(empty_trust$oi, "ok") && identical(empty_trust$rev, "ok") && is.na(empty_trust$declared_model_gap),
+    "an empty landing does not throw")
 
 ctr <- fpa_run_contract_ok()
 say(isTRUE(ctr$ok), paste0("fpa_run contract loaded (", length(fpa_run_required_funs()), " funs)"))

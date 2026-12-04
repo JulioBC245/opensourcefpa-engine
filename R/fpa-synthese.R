@@ -597,14 +597,17 @@ fpa_synth_trust <- function(L, outlook, cash_floor = 0, model_cash_at_asof = NA_
   }
   if (!is.null(outlook) && identical(outlook$state, "balance_only")) {
     age <- suppressWarnings(as.integer(outlook$age_days %||% NA_integer_))
+    if (length(age) != 1L) age <- NA_integer_
     fresh <- !isTRUE(outlook$planned) && is.finite(age) && age >= 0L && age <= 7L
     if (!fresh) reasons <- c(reasons, fpa_txt("synth_trust_balance_only"))
   }
   gap <- NA_real_
-  if (!is.null(outlook) && is.finite(outlook$opening) && is.finite(model_cash_at_asof)) {
-    gap <- outlook$opening - model_cash_at_asof
-    thr <- fpa_synth_gap_thr(outlook$opening)
-    if (abs(gap) > thr) {
+  opening <- suppressWarnings(as.numeric(if (is.null(outlook)) NA_real_ else outlook$opening))
+  model_at <- suppressWarnings(as.numeric(model_cash_at_asof))
+  if (length(opening) == 1L && length(model_at) == 1L && is.finite(opening) && is.finite(model_at)) {
+    gap <- opening - model_at
+    thr <- fpa_synth_gap_thr(opening)
+    if (length(thr) == 1L && is.finite(thr) && abs(gap) > thr) {
       cash <- "limited"
       reasons <- c(reasons, fpa_txt("synth_trust_cash_gap", fpa_synthese_eur(abs(gap))))
     }
@@ -616,7 +619,8 @@ fpa_synth_trust <- function(L, outlook, cash_floor = 0, model_cash_at_asof = NA_
   if (!isTRUE(L$bud_covers)) {
     if (!"limited" %in% rev) rev <- if (identical(rev, "ok")) "ok" else rev
   }
-  if (is.finite(L$n_unknown) && L$n_unknown > 0L) {
+  n_unknown <- suppressWarnings(as.integer(L$n_unknown %||% 0L))
+  if (length(n_unknown) == 1L && is.finite(n_unknown) && n_unknown > 0L) {
     oi <- "limited"
     rev <- "limited"
     reasons <- c(reasons, fpa_txt("synth_trust_unknown_months", as.character(L$n_unknown)))
