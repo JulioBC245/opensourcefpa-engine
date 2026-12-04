@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # Assemble the subscriber fpa-engine.R (one readable file) from R/ modules.
-# LAST CHANGE: 2026-09-30 — the module list is engine-modules.txt only.
+# LAST CHANGE: 2026-12-04. The build copies www/ beside the assembled engine.
 #
 # Usage, from the opensourcefpa-engine repository root:
 #   Rscript tools/assemble-engine.R path/to/fpa-engine.R
@@ -93,3 +93,27 @@ if (length(missing)) {
   stop("Assemble a omis: ", paste(missing, collapse = ", "))
 }
 message("Wrote ", dest, " (", length(mods), " modules)")
+
+# A subscriber folder that only has the two R files falls back to the old theme.
+# www/ has to sit beside fpa-engine.R. Skip the copy when the destination is the repo itself.
+www_src <- file.path(root, "www")
+if (!dir.exists(www_src)) stop("www/ is missing from the repository")
+www_rels <- list.files(www_src, recursive = TRUE)
+if (!length(www_rels)) stop("www/ has no files")
+dest_dir <- dirname(normalizePath(dest, winslash = "/", mustWork = TRUE))
+www_target <- file.path(dest_dir, "www")
+www_src_norm <- normalizePath(www_src, winslash = "/", mustWork = TRUE)
+same_www <- dir.exists(www_target) && identical(
+  www_src_norm,
+  normalizePath(www_target, winslash = "/", mustWork = TRUE)
+)
+if (!same_www) {
+  dir.create(www_target, recursive = TRUE, showWarnings = FALSE)
+  copied_www <- vapply(www_rels, function(rel) {
+    to <- file.path(www_target, rel)
+    dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+    isTRUE(file.copy(file.path(www_src, rel), to, overwrite = TRUE, copy.date = TRUE))
+  }, logical(1))
+  if (any(!copied_www)) stop("www/ was not copied beside the assembled engine")
+  message("Copied www/ beside ", dest, " (", sum(copied_www), " files)")
+}
