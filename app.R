@@ -28118,8 +28118,8 @@ server <- function(input, output, session) {
     ye <- if (!is.null(held)) held$info$close else fpa_shiny_obj_info(p)$close
     base_v <- fpa_objectif_read(src, metric, ye)
     if (!is.finite(base_v)) return(NULL)
-    target <- suppressWarnings(as.numeric(input$obj_target))
-    if (!is.finite(target)) return(NULL)
+    target <- suppressWarnings(as.numeric(input$obj_target %||% NA_real_))
+    if (length(target) != 1L || !is.finite(target)) return(NULL)
     eur_txt <- function(v) {
       s <- fpa_shiny_eur(abs(v))
       if (is.finite(v) && v < -0.5) s <- paste0("\u2212", s)
@@ -28452,7 +28452,10 @@ server <- function(input, output, session) {
       obj_note(list(
         ok = identical(got$reason, "hit") || (is.finite(gap) && abs(gap) <= tol),
         text = fpa_impact_footer(
-          fpa_screen("obj_mixes_ready", as.character(length(mixes)), metric_lab, ye_shown, eur(best$value), gap_s),
+          fpa_screen(
+            if (length(mixes) == 1L) "obj_mix_ready" else "obj_mixes_ready",
+            as.character(length(mixes)), metric_lab, ye_shown, eur(best$value), gap_s
+          ),
           got$runs, impact_skip_labs(lv, got$skipped)
         )
       ))
