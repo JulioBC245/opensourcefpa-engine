@@ -672,6 +672,14 @@ fpa_shiny_bridge_tiers <- function(built) {
   )
 }
 
+#' On-bar euro labels need this width. Below it, hover and the table keep the same amounts.
+fpa_bridge_label_min_px <- 640L
+
+fpa_shiny_bridge_values_visible <- function(width_px) {
+  w <- suppressWarnings(as.numeric(width_px)[1])
+  length(w) == 1L && is.finite(w) && w >= fpa_bridge_label_min_px
+}
+
 fpa_shiny_cash_cols <- list(
   list(key = "cash_open", label = "Ouverture", kind = "balance"),
   list(key = "NI", label = "Résultat net", kind = "step"),
@@ -21488,7 +21496,10 @@ server <- function(input, output, session) {
       fpa_screen("loc_each_month_zero")
     }
     grain <- if (isTRUE(built$monthly)) fpa_screen("loc_bar_per_month_sp") else fpa_screen("loc_bar_per_line_sp")
-    detail <- if (isTRUE(tiers$zoom)) fpa_screen("loc_hover_or_zoom") else ""
+    detail <- paste0(
+      if (isTRUE(tiers$zoom)) fpa_screen("loc_hover_or_zoom") else "",
+      if (isTRUE(tiers$values)) fpa_screen("loc_bridge_narrow_values") else ""
+    )
     shiny::tagList(
       shiny::tags$p(
         style = "margin:0.7rem 0 0.2rem;",
@@ -23571,12 +23582,25 @@ server <- function(input, output, session) {
         scrollZoom = TRUE,
         doubleClick = "reset"
       )
-      htmlwidgets::onRender(p, "
+      htmlwidgets::onRender(p, sprintf("
         function(el) {
+          var hideBelow = %d;
           function fit() {
             var host = el.closest('.fpa-cash') || el.parentElement;
             var w = host ? host.clientWidth : 0;
-            if (w > 80 && window.Plotly) Plotly.relayout(el, {width: w});
+            if (!(w > 80 && window.Plotly)) return;
+            Plotly.relayout(el, {width: w});
+            var traces = el.data || [];
+            if (!el._fpaTextPos) {
+              el._fpaTextPos = traces.map(function(t) { return t.textposition || 'none'; });
+            }
+            var narrow = w < hideBelow;
+            var next = el._fpaTextPos.map(function(pos) { return narrow ? 'none' : pos; });
+            var changed = false;
+            for (var i = 0; i < traces.length; i++) {
+              if ((traces[i].textposition || 'none') !== next[i]) changed = true;
+            }
+            if (changed) Plotly.restyle(el, {textposition: next});
           }
           fit();
           if (window.ResizeObserver) {
@@ -23584,7 +23608,7 @@ server <- function(input, output, session) {
           }
           window.addEventListener('resize', fit);
         }
-      ")
+      ", fpa_bridge_label_min_px))
     }
     fig_cash_bridge <- shiny::reactive(bridge_fig_make(NULL))
     output$plot_bridge <- plotly::renderPlotly({

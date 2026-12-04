@@ -5867,6 +5867,10 @@ fpa_copy <- list(
     fr = " Survolez une barre, ou tracez un cadre pour zoomer.",
     en = " Hover a bar, or draw a box to zoom."
   ),
+  loc_bridge_narrow_values = c(
+    fr = " Sur un écran étroit, les montants quittent les barres. Survolez une barre, ou lisez le tableau : les euros sont les mêmes.",
+    en = " On a narrow screen the amounts leave the bars. Hover a bar, or read the table: the euros are the same."
+  ),
   loc_rev_actual = c(
     fr = "Chiffre d'affaires réalisé",
     en = "Actual revenue"
