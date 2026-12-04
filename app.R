@@ -11251,16 +11251,6 @@ ui <- bslib::page_navbar(
         padding:8px 12px 0 10px !important;
         max-width:100%;
       }
-      @media (max-width: 520px) {
-        html, body { overflow-x: clip; }
-        .navbar > .container-fluid {
-          grid-template-columns: minmax(0, 1fr) !important;
-          grid-template-areas: 'brand' 'tools' 'year' 'tabs' !important;
-        }
-        .fpa-year-left, .fpa-year-track { display: none !important; }
-        .navbar > .container-fluid > li.fpa-g-year,
-        .navbar > .container-fluid > li.fpa-g-tools { max-width: 100%; min-width: 0; }
-      }
       .navbar > .container-fluid > .navbar-header .navbar-brand,
       .navbar > .container-fluid > .navbar-brand {
         position:static !important; top:auto; left:auto; z-index:8;
@@ -11424,6 +11414,20 @@ ui <- bslib::page_navbar(
         .fpa-menu-btn:hover, .fpa-menu-btn:focus { background:rgba(255,255,255,0.16); outline:none; }
         .fpa-menu-btn[aria-expanded=true] { background:#fff; color:#0f2f3a; border-color:#fff; }
         body.fpa-params-mode .fpa-menu-btn { display:none; }
+      }
+      @media (orientation: portrait) and (max-width: 520px) {
+        html, body { overflow-x: clip; }
+        .navbar > .container-fluid {
+          grid-template-columns: auto auto minmax(0, 1fr) !important;
+          grid-template-areas: 'brand menu tools' 'year year year' !important;
+          row-gap: 6px !important;
+        }
+        .navbar > .container-fluid > li.fpa-g-year {
+          width: 100% !important; max-width: 100% !important; justify-self: stretch !important;
+        }
+        .fpa-year { max-width: 100%; }
+        .fpa-year-left, .fpa-year-track { display: none !important; }
+        .navbar > .container-fluid > li.fpa-g-tools { max-width: 100%; }
       }
       /* The icon fills a 34 px square (36 px button less its border). The
          label never shrinks: when it does not fit beside the icon it wraps
