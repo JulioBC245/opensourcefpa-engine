@@ -13523,7 +13523,7 @@ ui <- bslib::page_navbar(
       shiny::uiOutput("pnl_year_picks"),
       shiny::uiOutput("pnl_season"),
       shiny::uiOutput("pnl_season_note"),
-      fpa_scn_host("cone", plot = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "480px")),
+      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "480px")),
       shiny::uiOutput("pnl_cone_note")
     ),
     shiny::div(
