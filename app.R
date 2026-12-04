@@ -10961,23 +10961,25 @@ fpa_mark_amount <- function(tag) {
   htmltools::tagQuery(tag)$find("input")$addClass("fpa-amount")$allTags()
 }
 
-runway_field <- function(id, label_key, step) {
+runway_field <- function(id, label_key, step, unit = NULL) {
+  if (is.null(unit) || !nzchar(unit)) {
+    unit <- if (step >= 100) "euro" else if (step < 1) "pct" else "year"
+  }
+  step_btn <- function(dir, sign, aria_key) {
+    shiny::tags$button(
+      type = "button", class = "fpa-step fpa-runway-step",
+      `data-target` = id, `data-dir` = dir, `data-step` = step, `data-unit` = unit,
+      `aria-label` = fpa_screen(aria_key, fpa_screen(label_key)), sign
+    )
+  }
   shiny::div(
     class = "field",
     shiny::tags$label(`for` = id, fpa_screen(label_key)),
     shiny::div(
       class = "num-row",
-      shiny::tags$button(
-        type = "button", class = "fpa-step fpa-runway-step",
-        `data-target` = id, `data-dir` = "-1", `data-step` = step,
-        `aria-label` = fpa_screen("runway_dec", fpa_screen(label_key)), "\u2212"
-      ),
+      step_btn("-1", "\u2212", "runway_dec"),
       fpa_mark_amount(shiny::textInput(id, NULL, value = "", width = "100%")),
-      shiny::tags$button(
-        type = "button", class = "fpa-step fpa-runway-step",
-        `data-target` = id, `data-dir` = "1", `data-step` = step,
-        `aria-label` = fpa_screen("runway_inc", fpa_screen(label_key)), "+"
-      )
+      step_btn("1", "+", "runway_inc")
     )
   )
 }
@@ -14370,7 +14372,7 @@ ui <- bslib::page_navbar(
                 shiny::div(class = "tr-field", runway_field("runway_bank", "runway_lab_bank", 1000), shiny::uiOutput("runway_note_bank")),
                 shiny::div(class = "tr-field", runway_field("runway_flow", "runway_lab_flow", 500), shiny::uiOutput("runway_note_flow")),
                 shiny::div(class = "tr-field", runway_field("runway_floor", "runway_lab_floor", 1000), shiny::uiOutput("runway_note_floor")),
-                shiny::div(class = "tr-field", runway_field("runway_dso_cur", "runway_lab_dso_cur", 1), shiny::uiOutput("runway_note_dso_cur")),
+                shiny::div(class = "tr-field", runway_field("runway_dso_cur", "runway_lab_dso_cur", 1, "day"), shiny::uiOutput("runway_note_dso_cur")),
                 shiny::div(class = "tr-field", runway_field("runway_sales", "runway_lab_sales", 1000), shiny::uiOutput("runway_note_sales"))
               ),
               shiny::div(
@@ -14475,13 +14477,29 @@ ui <- bslib::page_navbar(
           }
           fpaRegisterAmount();
           document.addEventListener('DOMContentLoaded', fpaRegisterAmount);
+          function fpaNiceEuroStep(value) {
+            var v = Math.abs(value);
+            if (!isFinite(v) || v < 10) return 1;
+            var target = v * 0.1;
+            var exp = Math.floor(Math.log10(target));
+            var base = Math.pow(10, exp);
+            var n = target / base;
+            var nice = n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10;
+            return Math.max(1, Math.round(nice * base));
+          }
           $(document).on('click', '.fpa-runway-step', function() {
-            var el = document.getElementById($(this).data('target'));
+            var el = document.getElementById(this.getAttribute('data-target'));
             if (!el) return;
-            var raw = String(el.value || '').replace(/[\\s\\u00a0\\u202f€]/g, '').replace('\\u2212', '-').replace(',', '.');
+            var raw = String(el.value || '').replace(/[\\s\\u00a0\\u202f\\u2007\\u2009€%]/g, '').replace(/\\u2212/g, '-').replace(',', '.');
             var cur = parseFloat(raw);
             if (!isFinite(cur)) cur = 0;
-            var next = cur + (+$(this).data('dir')) * (+$(this).data('step'));
+            var unit = this.getAttribute('data-unit') || 'euro';
+            var dir = +(this.getAttribute('data-dir') || '1');
+            var step = unit === 'euro' ? fpaNiceEuroStep(cur) : unit === 'day' ? 5 : unit === 'pct' ? 1 : (+this.getAttribute('data-step') || 1);
+            var next = cur + dir * step;
+            if (next < 0) next = 0;
+            if (unit !== 'pct') next = Math.round(next);
+            el.dataset.fpaEditing = '0';
             el.value = String(next).replace('-', '\\u2212');
             $(el).trigger('change');
           });
