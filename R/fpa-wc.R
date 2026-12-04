@@ -65,6 +65,17 @@ fpa_build_wc <- function(pnl, assum_wide, config, opening = NULL) {
   list(AR = ar, AP = ap, INV = inv, OTHER_CL = ocl)
 }
 
+#' Payroll accrual only. A statutory other-liability total far from the 15-day
+#' accrual is not that stock, so it does not hit the first month's cash.
+fpa_wc_open_ocl <- function(opening, model_ocl) {
+  open <- fpa_open_num(opening, "OTHER_CL", default = NA_real_)
+  model_ocl <- suppressWarnings(as.numeric(model_ocl))
+  if (!is.finite(model_ocl)) model_ocl <- 0
+  if (!is.finite(open)) return(model_ocl)
+  if (abs(open) >= 1 && abs(open - model_ocl) > 0.5 * abs(open)) return(model_ocl)
+  open
+}
+
 #' Cash collected in the first month because the opening stock is not the stock
 #' this month's own flow would carry. Later months are zero. A matching opening
 #' gives zero.
@@ -76,7 +87,7 @@ fpa_wc_opening_release <- function(wc, periods, opening = NULL) {
   out[[p0]] <- (fpa_open_num(opening, "AR") - wc$AR[[p0]]) +
     (fpa_open_num(opening, "INV") - wc$INV[[p0]]) -
     (fpa_open_num(opening, "AP") - wc$AP[[p0]]) -
-    (fpa_open_num(opening, "OTHER_CL") - ocl[[p0]])
+    (fpa_wc_open_ocl(opening, ocl[[p0]]) - ocl[[p0]])
   out
 }
 
@@ -134,7 +145,7 @@ fpa_wc_cash_impact <- function(wc, periods, opening = NULL) {
   if (!is.null(opening) && length(opening)) {
     p0 <- periods[[1]]
     out[[p0]] <- step(p0, fpa_open_num(opening, "AR"), fpa_open_num(opening, "AP"),
-                      fpa_open_num(opening, "INV"), fpa_open_num(opening, "OTHER_CL"))
+                      fpa_open_num(opening, "INV"), fpa_wc_open_ocl(opening, ocl[[p0]]))
     prev_ar <- wc$AR[[p0]]
     prev_ap <- wc$AP[[p0]]
     prev_inv <- wc$INV[[p0]]

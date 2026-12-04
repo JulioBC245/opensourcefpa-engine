@@ -28325,6 +28325,30 @@ server <- function(input, output, session) {
     obj_mixes(list())
   }, ignoreInit = TRUE)
 
+  #' A failed first read is a file error only when the message says so.
+  #' Other failures stay on the calculation, and the detail is written to the session log.
+  obj_base_fail <- function(got) {
+    detail <- as.character(got$error %||% "")
+    detail <- if (length(detail) && nzchar(detail[[1]])) detail[[1]] else ""
+    if (nzchar(detail)) {
+      message("Objectif: ", detail)
+    } else {
+      message("Objectif: ", fpa_screen("obj_no_figure"))
+    }
+    fileish <- nzchar(detail) && grepl(
+      "fichier|introuvable|colonne|Format non reconnu|lisible",
+      detail, ignore.case = TRUE
+    )
+    text <- if (fileish) {
+      paste(fpa_screen("obj_fail"), detail)
+    } else if (nzchar(detail)) {
+      fpa_screen("obj_stopped", detail)
+    } else {
+      fpa_screen("obj_no_figure")
+    }
+    obj_note(list(ok = FALSE, text = text))
+  }
+
   shiny::observeEvent(input$obj_run, {
     p <- pack()
     lv <- scenario_levers()
@@ -28346,6 +28370,15 @@ server <- function(input, output, session) {
     base_fin <- if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else NULL
     metric_lab <- fpa_shiny_obj_metric_lab(metric, info)
     eur <- function(x) if (!is.finite(x)) "—" else fpa_shiny_eur(x)
+    obj_with_range <- function(text, got, rows) {
+      lo <- suppressWarnings(as.numeric(got$reachable_lo %||% NA_real_))
+      hi <- suppressWarnings(as.numeric(got$reachable_hi %||% NA_real_))
+      if (!is.finite(lo) || !is.finite(hi) || impact_flat(got)) return(text)
+      labs <- obj_lever_labs(lv, rows)
+      if (!length(labs)) return(text)
+      closest <- if (abs(lo - target) <= abs(hi - target)) lo else hi
+      paste(text, fpa_screen("obj_range_hit", paste(labs, collapse = ", "), eur(closest)))
+    }
     tol <- max(50, abs(target) * 0.002)
     now <- fpa_shiny_scn_read(lv, input)
     shiny::showNotification(
@@ -28378,7 +28411,13 @@ server <- function(input, output, session) {
       shiny::removeNotification("fpa-obj")
       if (inherits(got, "error") || is.null(got)) {
         obj_mixes(list())
-        obj_note(list(ok = FALSE, text = fpa_screen("obj_fail")))
+        detail <- if (inherits(got, "error")) conditionMessage(got) else ""
+        obj_base_fail(list(error = detail))
+        return()
+      }
+      if (identical(got$reason, "base_fail")) {
+        obj_mixes(list())
+        obj_base_fail(got)
         return()
       }
       if (identical(got$reason, "already")) {
@@ -28392,13 +28431,16 @@ server <- function(input, output, session) {
         obj_note(list(
           ok = FALSE,
           text = fpa_impact_footer(
-            if (impact_flat(got)) {
-              fpa_screen("impact_noop")
-            } else if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
-              fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
-            } else {
-              fpa_screen("obj_mix_none")
-            },
+            obj_with_range(
+              if (impact_flat(got)) {
+                fpa_screen("impact_noop")
+              } else if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
+                fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
+              } else {
+                fpa_screen("obj_mix_none")
+              },
+              got, pool
+            ),
             got$runs, impact_skip_labs(lv, got$skipped)
           )
         ))
@@ -28440,7 +28482,12 @@ server <- function(input, output, session) {
     shiny::removeNotification("fpa-obj")
     obj_mixes(list())
     if (inherits(got, "error") || is.null(got)) {
-      obj_note(list(ok = FALSE, text = fpa_screen("obj_fail")))
+      detail <- if (inherits(got, "error")) conditionMessage(got) else ""
+      obj_base_fail(list(error = detail))
+      return()
+    }
+    if (identical(got$reason, "base_fail")) {
+      obj_base_fail(got)
       return()
     }
     if (identical(got$reason, "already")) {
@@ -28463,6 +28510,7 @@ server <- function(input, output, session) {
       }
       hints <- obj_lever_hints(lv, levers, got$inert %||% list(), metric)
       if (length(hints)) text <- paste(c(text, hints), collapse = " ")
+      text <- obj_with_range(text, got, levers)
       text <- fpa_impact_footer(text, got$runs, impact_skip_labs(lv, got$skipped))
       obj_note(list(ok = FALSE, text = text))
       return()

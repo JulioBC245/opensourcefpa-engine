@@ -4044,6 +4044,7 @@ fpa_copy <- list(
     fr = "Aucun mix trouv\u00e9 dans la limite de 20 calculs.",
     en = "No mix found within the limit of 20 calculations."
   ),
+  impact_calcul = c(fr = "%s calcul", en = "%s calculation"),
   impact_calculs = c(fr = "%s calculs", en = "%s calculations"),
   impact_rank_low = c(
     fr = "Non testé dans cette recherche (rang bas) : %s",
@@ -4121,6 +4122,18 @@ fpa_copy <- list(
   obj_fail = c(
     fr = "Le calcul n'a pas abouti. Vérifiez les fichiers puis réessayez.",
     en = "The solve did not finish. Check the files and try again."
+  ),
+  obj_stopped = c(
+    fr = "Le calcul s\u2019est arr\u00eat\u00e9 : %s",
+    en = "The calculation stopped: %s"
+  ),
+  obj_no_figure = c(
+    fr = "La projection de d\u00e9part n\u2019a pas pu \u00eatre lue.",
+    en = "The starting projection could not be read."
+  ),
+  obj_range_hit = c(
+    fr = "En but\u00e9e de plage : %s. Le plus proche est %s EUR.",
+    en = "At the end of the range: %s. The closest is %s EUR."
   ),
   obj_bad_target = c(
     fr = "Indiquez un montant cible en euros.",
