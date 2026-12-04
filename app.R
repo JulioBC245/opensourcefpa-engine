@@ -11428,6 +11428,10 @@ ui <- bslib::page_navbar(
         .fpa-year { max-width: 100%; }
         .fpa-year-left, .fpa-year-track { display: none !important; }
         .navbar > .container-fluid > li.fpa-g-tools { max-width: 100%; }
+        .fpa-nav-tools {
+          grid-template-columns: max-content !important;
+          grid-template-areas: 'todo' 'params' 'saisies' 'sync' !important;
+        }
       }
       /* The icon fills a 34 px square (36 px button less its border). The
          label never shrinks: when it does not fit beside the icon it wraps
