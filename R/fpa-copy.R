@@ -8322,7 +8322,19 @@ fpa_copy <- list(
     fr = "Les résultats affichés ne correspondent plus aux fichiers actuels (%s). Relancez le calcul.",
     en = "The results on screen no longer match the current files (%s). Run the calculation again."
   ),
-  provenance_run = c(fr = "Relancer le calcul", en = "Run the calculation again")
+  provenance_run = c(fr = "Relancer le calcul", en = "Run the calculation again"),
+  sheet_ok = c(
+    fr = "%s : feuille « %s », %d lignes, colonnes %s.",
+    en = "%s: sheet \"%s\", %d rows, columns %s."
+  ),
+  sheet_stop = c(
+    fr = "Aucune feuille de %s ne contient les colonnes déclarées (%s). Le calcul s’arrête. Les résultats déjà enregistrés ne sont pas repris.",
+    en = "No sheet in %s contains the declared columns (%s). The calculation stops. Saved results are not used."
+  ),
+  sheet_role_pnl = c(fr = "Compte de résultat", en = "Income statement"),
+  sheet_role_bs = c(fr = "Bilan d’ouverture", en = "Opening balance sheet"),
+  sheet_role_budget = c(fr = "Budget", en = "Budget"),
+  sheet_role_monthly = c(fr = "Compte de résultat mensuel", en = "Monthly income statement")
 )
 
 #' Tab titles. The value stays the French word so navigation does not move.

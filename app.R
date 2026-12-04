@@ -841,6 +841,44 @@ fpa_shiny_provenance_ui <- function(p) {
   )
 }
 
+fpa_shiny_sheet_ui <- function(p) {
+  report <- if (is.list(p)) p$sheets else NULL
+  if (!is.list(report)) return(NULL)
+  if (!isTRUE(report$ok)) {
+    msg <- as.character(report$message %||% "")
+    if (!nzchar(msg)) return(NULL)
+    return(shiny::tags$p(
+      style = "margin:4px 0 12px; color:#8c3a3a; font-size:14px; line-height:1.45;",
+      msg
+    ))
+  }
+  excel <- Filter(function(it) identical(it$kind, "excel") && isTRUE(it$ok), report$items)
+  if (!length(excel)) return(NULL)
+  bits <- vapply(excel, function(it) {
+    role <- switch(as.character(it$role),
+      pnl_actuals = fpa_screen("sheet_role_pnl"),
+      opening_bs = fpa_screen("sheet_role_bs"),
+      budget = fpa_screen("sheet_role_budget"),
+      pnl_monthly = fpa_screen("sheet_role_monthly"),
+      as.character(it$role)
+    )
+    cols <- as.character(it$columns %||% character())
+    cols <- cols[nzchar(cols)]
+    shown <- if (!length(cols)) {
+      "aucune"
+    } else if (length(cols) > 8L) {
+      paste0(paste(cols[seq_len(8L)], collapse = ", "), " (+", length(cols) - 8L, ")")
+    } else {
+      paste(cols, collapse = ", ")
+    }
+    fpa_screen("sheet_ok", role, it$sheet, as.integer(it$rows %||% 0L), shown)
+  }, character(1))
+  shiny::tags$p(
+    style = "margin:4px 0 12px; color:#0f2f3a; font-size:14px; line-height:1.45;",
+    paste(bits, collapse = " ")
+  )
+}
+
 fpa_shiny_load <- function(config_path) {
   empty <- list(
     ok = FALSE, drivers_ok = FALSE, finance_ok = FALSE,
@@ -861,6 +899,13 @@ fpa_shiny_load <- function(config_path) {
     fpa_provenance_status(config, paths, config_path),
     error = function(e) list(recorded = FALSE, stale = FALSE, changed = character(0), saved_at = "")
   )
+  sheets <- tryCatch(fpa_source_sheet_report(config, paths), error = function(e) {
+    list(ok = FALSE, items = list(), message = conditionMessage(e))
+  })
+  if (!isTRUE(sheets$ok)) {
+    finance <- lapply(finance, function(x) if (is.data.frame(x)) x[0, , drop = FALSE] else x)
+    finance_ok <- FALSE
+  }
   root <- file.path(paths$work, "drivers")
   grades_path <- file.path(root, "driver-grades.csv")
   base <- list(
@@ -871,8 +916,12 @@ fpa_shiny_load <- function(config_path) {
     paths = paths,
     finance = finance,
     message = "",
-    provenance = provenance
+    provenance = provenance,
+    sheets = sheets
   )
+  if (!isTRUE(sheets$ok) && nzchar(as.character(sheets$message %||% ""))) {
+    base$message <- as.character(sheets$message)
+  }
   if (!file.exists(grades_path)) {
     base$drivers_ok <- FALSE
     base$message <- paste0(
@@ -881,6 +930,9 @@ fpa_shiny_load <- function(config_path) {
     )
     base$grades <- data.frame()
     base$profiles <- list()
+    if (!isTRUE(sheets$ok) && nzchar(as.character(sheets$message %||% ""))) {
+      base$message <- as.character(sheets$message)
+    }
     return(base)
   }
   read_csv <- function(name) {
@@ -906,7 +958,7 @@ fpa_shiny_load <- function(config_path) {
   }
   formulas <- read_csv("formula-checks.csv")
   grades <- tryCatch(fpa_driver_state(grades, formulas, config), error = function(e) grades)
-  c(base, list(
+  out <- c(base, list(
     drivers_ok = TRUE,
     grades = grades,
     formulas = formulas,
@@ -920,6 +972,10 @@ fpa_shiny_load <- function(config_path) {
       ""
     }
   ))
+  if (!isTRUE(sheets$ok) && nzchar(as.character(sheets$message %||% ""))) {
+    out$message <- as.character(sheets$message)
+  }
+  out
 }
 
 fpa_shiny_profile <- function(pack, series_id) {
@@ -12815,6 +12871,7 @@ ui <- bslib::page_navbar(
   bslib::nav_panel(
     title = fpa_screen("loc_summary"),
     value = "Synthèse",
+    shiny::uiOutput("source_sheet_line"),
     shiny::uiOutput("provenance_line"),
     fpa_scn_host("kpi", shiny::uiOutput("kpi_row")),
     shiny::tags$style(HTML("
@@ -13326,6 +13383,7 @@ ui <- bslib::page_navbar(
   bslib::nav_panel(
     title = fpa_screen("synth_go_pnl"),
     value = "Compte de résultat",
+    shiny::uiOutput("source_sheet_line_pnl"),
     shiny::tags$style(HTML("
       .tab-pane:has(.fpa-pnl) { height:auto !important; overflow-x:clip !important; max-width:100%; }
       .fpa-pnl-folds, .fpa-fold-body, .fpa-stmt-wf-pair { max-width:100%; min-width:0; }
@@ -22103,6 +22161,12 @@ server <- function(input, output, session) {
     )
   })
 
+  output$source_sheet_line <- shiny::renderUI({
+    fpa_shiny_sheet_ui(pack())
+  })
+  output$source_sheet_line_pnl <- shiny::renderUI({
+    fpa_shiny_sheet_ui(pack())
+  })
   output$provenance_line <- shiny::renderUI({
     fpa_shiny_provenance_ui(pack())
   })
@@ -22130,6 +22194,7 @@ server <- function(input, output, session) {
 
   output$kpi_row <- shiny::renderUI({
     p <- pack()
+    if (is.list(p$sheets) && !isTRUE(p$sheets$ok)) return(NULL)
     m <- synthese_model()
     if (is.null(m) || !isTRUE(m$ok)) {
       return(shiny::tags$p(fpa_screen("loc_no_monthly_pnl")))
