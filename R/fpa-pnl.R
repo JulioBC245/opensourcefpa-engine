@@ -44,6 +44,44 @@ fpa_build_pnl <- function(mapped_pnl, periods = NULL, overlays = NULL, da_extra 
   out
 }
 
+#' Open months keep the depreciation of the last closed month, plus new capex.
+#' A month that already carries at least that total is left as it is.
+#' A month that only has the new capex, or nothing, is raised to the run-rate plus capex.
+fpa_pnl_apply_da_runrate <- function(pnl, actual_periods, da_extra = NULL, forecast_periods = NULL) {
+  if (is.null(pnl) || !nrow(pnl) || !("D_A" %in% names(pnl))) return(pnl)
+  actual_periods <- as.character(actual_periods %||% character(0))
+  if (!length(actual_periods)) return(pnl)
+  last <- max(actual_periods)
+  i <- match(last, as.character(pnl$periode))
+  if (is.na(i)) return(pnl)
+  rate <- suppressWarnings(as.numeric(pnl$D_A[[i]]))
+  if (length(rate) != 1L || !is.finite(rate) || abs(rate) < 1) return(pnl)
+  open <- as.character(forecast_periods %||% setdiff(as.character(pnl$periode), actual_periods))
+  open <- open[nzchar(open)]
+  if (!length(open)) return(pnl)
+  touched <- FALSE
+  for (p in open) {
+    j <- match(p, as.character(pnl$periode))
+    if (is.na(j)) next
+    add <- 0
+    if (!is.null(da_extra) && !is.null(da_extra[[p]])) {
+      add <- suppressWarnings(as.numeric(da_extra[[p]]))
+      if (length(add) != 1L || !is.finite(add)) add <- 0
+    }
+    target <- rate + add
+    cur <- suppressWarnings(as.numeric(pnl$D_A[[j]]))
+    if (length(cur) != 1L || !is.finite(cur)) cur <- 0
+    if (cur + 1 >= target) next
+    pnl$D_A[[j]] <- target
+    touched <- TRUE
+  }
+  if (!touched) return(pnl)
+  if (!all(c("REV", "OTHER_OP_INC", "COGS", "PAYROLL", "OPEX_OTHER", "FIN", "EXCEP", "TAX") %in% names(pnl))) {
+    return(pnl)
+  }
+  fpa_pnl_derive(pnl)
+}
+
 #' Add calendar depreciation on forecast months, after the seasonal figure is in place.
 fpa_pnl_add_calendar_da <- function(pnl, da_extra, forecast_periods) {
   if (is.null(pnl) || !nrow(pnl) || is.null(da_extra) || !length(forecast_periods)) return(pnl)
