@@ -8324,8 +8324,8 @@ fpa_copy <- list(
   ),
   provenance_run = c(fr = "Relancer le calcul", en = "Run the calculation again"),
   sheet_ok = c(
-    fr = "%s : feuille « %s », %d lignes, colonnes %s.",
-    en = "%s: sheet \"%s\", %d rows, columns %s."
+    fr = "%s : feuille « %s », %d lignes, %d colonnes.",
+    en = "%s: sheet \"%s\", %d rows, %d columns."
   ),
   sheet_stop = c(
     fr = "Aucune feuille de %s ne contient les colonnes déclarées (%s). Le calcul s’arrête. Les résultats déjà enregistrés ne sont pas repris.",

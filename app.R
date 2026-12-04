@@ -864,16 +864,16 @@ fpa_shiny_sheet_ui <- function(p) {
     )
     cols <- as.character(it$columns %||% character())
     cols <- cols[nzchar(cols)]
-    shown <- if (!length(cols)) {
-      "aucune"
-    } else if (length(cols) > 8L) {
-      paste0(paste(cols[seq_len(8L)], collapse = ", "), " (+", length(cols) - 8L, ")")
-    } else {
-      paste(cols, collapse = ", ")
-    }
-    fpa_screen("sheet_ok", role, it$sheet, as.integer(it$rows %||% 0L), shown)
+    fpa_screen("sheet_ok", role, it$sheet, as.integer(it$rows %||% 0L), length(cols))
+  }, character(1))
+  titles <- vapply(excel, function(it) {
+    cols <- as.character(it$columns %||% character())
+    cols <- cols[nzchar(cols)]
+    if (!length(cols)) return("")
+    paste(cols, collapse = ", ")
   }, character(1))
   shiny::tags$p(
+    title = paste(titles[nzchar(titles)], collapse = " | "),
     style = "margin:4px 0 12px; color:#0f2f3a; font-size:14px; line-height:1.45;",
     paste(bits, collapse = " ")
   )
@@ -11284,6 +11284,16 @@ ui <- bslib::page_navbar(
         padding:8px 12px 0 10px !important;
         max-width:100%;
       }
+      @media (max-width: 520px) {
+        html, body { overflow-x: clip; }
+        .navbar > .container-fluid {
+          grid-template-columns: minmax(0, 1fr) !important;
+          grid-template-areas: "brand" "tools" "year" "tabs" !important;
+        }
+        .fpa-year-left, .fpa-year-track { display: none !important; }
+        .navbar > .container-fluid > li.fpa-g-year,
+        .navbar > .container-fluid > li.fpa-g-tools { max-width: 100%; min-width: 0; }
+      }
       .navbar > .container-fluid > .navbar-header .navbar-brand,
       .navbar > .container-fluid > .navbar-brand {
         position:static !important; top:auto; left:auto; z-index:8;
@@ -14055,7 +14065,7 @@ ui <- bslib::page_navbar(
       shiny::uiOutput("scenario_cash_pick"),
       shiny::uiOutput("bridge_ui"),
       shiny::uiOutput("bridge_caption"),
-      fpa_scn_host("bridge", plot = TRUE, shiny::uiOutput("bridge_plot")),
+      fpa_scn_host("bridge", plot = TRUE, dock_above = TRUE, shiny::uiOutput("bridge_plot")),
       shiny::tags$div(
         class = "fpa-synth-yscale",
         shiny::actionButton(
@@ -15380,7 +15390,7 @@ ui <- bslib::page_navbar(
       .fpa-scn-dock-out .fpa-scn-pop { left:auto; right:0; top:auto; bottom:46px; }
       .fpa-scn-dock-above { display:flex; flex-direction:column; }
       .fpa-scn-dock-above .fpa-scn-dock {
-        position:relative; top:auto; left:auto; z-index:5;
+        position:relative !important; top:auto !important; left:auto !important; z-index:5;
         margin:0 0 8px; align-self:flex-start;
       }
       .fpa-scn-dock-above .fpa-scn-pop { top:42px; left:0; }
@@ -25560,8 +25570,11 @@ server <- function(input, output, session) {
             bgcolor = "#f4f8f8", bordercolor = "#d6e1e5", borderwidth = 1
           )
         ),
-        legend = list(orientation = "h", y = -0.32, yanchor = "top", x = 0),
-        margin = list(t = 30, b = 36, r = 20)
+        legend = list(
+          orientation = "h", x = 0, y = 1.12, xanchor = "left", yanchor = "bottom",
+          bgcolor = "rgba(255,255,255,0.92)", font = list(size = 12, color = "#0f2f3a")
+        ),
+        margin = list(t = 64, b = 36, r = 20)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
