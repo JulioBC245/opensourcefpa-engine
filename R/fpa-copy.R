@@ -7735,6 +7735,10 @@ fpa_copy <- list(
   copper_share = c(fr = "soit %s des achats de matières au cours actuel.", en = "that is %s of materials purchases at the current price."),
   copper_warn = c(fr = "Le coût du cuivre dépasse les achats de matières. Vérifiez les deux chiffres.", en = "The copper cost exceeds materials purchases. Check both figures."),
   copper_hint_price = c(fr = "%s → %s", en = "%s → %s"),
+  copper_hint_pass = c(
+    fr = "%s r\u00e9percut\u00e9s \u2192 prix de vente %s",
+    en = "%s passed on \u2192 selling price %s"
+  ),
   copper_pnl_title = c(fr = "Compte de résultat simplifié", en = "Simplified income statement"),
   copper_col_today = c(fr = "Aujourd’hui", en = "Today"),
   copper_col_after = c(fr = "Après variation du cuivre", en = "After the copper move"),

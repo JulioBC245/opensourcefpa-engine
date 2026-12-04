@@ -14010,6 +14010,7 @@ ui <- bslib::page_navbar(
         ),
         shiny::tags$button(type = "button", class = "fpa-step fpa-cu-step", `data-target` = "copperPassRange", `data-dir` = "5", `data-min` = "0", `data-max` = "100", "+")
       ),
+      shiny::tags$p(id = "copperPassHint", class = "hint"),
       shiny::tags$p(class = "hint", fpa_screen("equip_ui_default")),
       shiny::div(
         class = "fpa-cu-company",
@@ -14084,6 +14085,8 @@ ui <- bslib::page_navbar(
           if (dp && msg.aria_dp) dp.setAttribute("aria-valuetext", msg.aria_dp);
           var pass = document.getElementById("copperPassRange");
           if (pass && msg.aria_pass) pass.setAttribute("aria-valuetext", msg.aria_pass);
+          var passHint = document.getElementById("copperPassHint");
+          if (passHint) passHint.textContent = msg.pass_hint || "";
           fpaCopperPaint();
         });
         Shiny.addCustomMessageHandler("fpa-copper-fields", function(msg) {
@@ -17077,14 +17080,23 @@ server <- function(input, output, session) {
     lang <- fpa_lang_current()
     tone <- if (is.null(res) || dp == 0) "flat" else if (isTRUE(res$dEbitda < 0)) "cost" else "free"
     dp_lab <- if (dp > 0) paste0("+", dp, " %") else if (dp < 0) paste0("\u2212", abs(dp), " %") else "0 %"
-    pass_lab <- paste0(pass, " %")
+    pass_lab <- fpa_copper_int_pct(pass, lang)
     dp_sign <- paste0(if (dp > 0) "+" else if (dp < 0) "\u2212" else "", fpa_copper_int_pct(abs(dp), lang))
     hint <- if (is.null(res)) "" else fpa_screen("copper_hint_price", dp_sign, paste0(fpa_treso_format_money(res$shocked, lang), "/t"))
+    rise <- if (is.null(res) || !is.finite(res$CA) || res$CA == 0) NA_real_ else res$dRev / res$CA * 100
+    rise_lab <- if (!is.finite(rise)) {
+      ""
+    } else {
+      sign <- if (rise > 0.005) "+" else if (rise < -0.005) "\u2212" else ""
+      paste0(sign, fpa_copper_int_pct(abs(rise), lang))
+    }
+    pass_hint <- if (nzchar(rise_lab)) fpa_screen("copper_hint_pass", pass_lab, rise_lab) else fpa_screen("copper_aria_pass", pass_lab)
     aria_px <- if (is.null(res)) "" else paste0(fpa_treso_format_money(res$shocked, lang), "/t")
     aria_dp <- if (dp == 0) fpa_screen("copper_aria_zero") else fpa_screen("copper_aria_dp", dp_lab, aria_px)
     session$sendCustomMessage("fpa-copper-paint", list(
       tone = tone, hint = hint, aria_dp = aria_dp,
-      aria_pass = fpa_screen("copper_aria_pass", pass_lab)
+      aria_pass = fpa_screen("copper_aria_pass", pass_lab),
+      pass_hint = pass_hint
     ))
   })
   output$hire_strip <- shiny::renderUI({
