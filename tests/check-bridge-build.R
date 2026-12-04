@@ -17,6 +17,16 @@ for (ex in parse(file.path(root, "app.R"))) {
   try(eval(ex, envir = env), silent = TRUE)
 }
 
+fail <- 0L
+say <- function(ok, msg) {
+  if (!ok) fail <<- fail + 1L
+  cat(if (ok) "ok   " else "FAIL ", msg, "\n", sep = "")
+}
+visible <- get("fpa_shiny_bridge_values_visible", envir = env)
+say(isTRUE(visible(1166)) && isTRUE(visible(640)), "wide and 640 px keep the on-bar amounts")
+say(!isTRUE(visible(388)) && !isTRUE(visible(639)) && !isTRUE(visible(NA)), "388 px and a missing width drop the on-bar amounts")
+if (fail) quit(save = "no", status = 1L)
+
 opt <- fpa_skip_if_no_optional_data("cash bridge build checks")
 cash <- utils::read.csv(
   file.path(opt, "work", "cash-bridge-monthly.csv"),
@@ -24,12 +34,6 @@ cash <- utils::read.csv(
 )
 build <- get("fpa_shiny_bridge_build", envir = env)
 tiers <- get("fpa_shiny_bridge_tiers", envir = env)
-
-fail <- 0L
-say <- function(ok, msg) {
-  if (!ok) fail <<- fail + 1L
-  cat(if (ok) "ok   " else "FAIL ", msg, "\n", sep = "")
-}
 
 b <- build(cash, "series", NULL, "6", "2026-07", "chain", "poste")
 last <- b$bars[nrow(b$bars), ]
