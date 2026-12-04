@@ -11255,7 +11255,7 @@ ui <- bslib::page_navbar(
         html, body { overflow-x: clip; }
         .navbar > .container-fluid {
           grid-template-columns: minmax(0, 1fr) !important;
-          grid-template-areas: "brand" "tools" "year" "tabs" !important;
+          grid-template-areas: 'brand' 'tools' 'year' 'tabs' !important;
         }
         .fpa-year-left, .fpa-year-track { display: none !important; }
         .navbar > .container-fluid > li.fpa-g-year,
