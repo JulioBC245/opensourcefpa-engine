@@ -535,11 +535,27 @@ fpa_map_amounts <- function(long_df, line_map) {
       montant = numeric(), stringsAsFactors = FALSE
     ))
   }
+  # A subtotal is a control total. It must not be added on top of the lines it already contains.
+  long_df <- fpa_pnl_align_net_sign(long_df)
+  flipped <- isTRUE(attr(long_df, "fpa_sign_flipped"))
+  is_control <- long_df$functional_label %in% c("SUBTOTAL", "SECTION", "IGNORE")
+  controls <- long_df[is_control, c("libelle", "functional_label", "period_end", "montant"), drop = FALSE]
+  long_df <- long_df[!is_control, , drop = FALSE]
+  if (!nrow(long_df)) {
+    empty <- data.frame(
+      functional_label = character(), period_end = character(), grain = character(),
+      montant = numeric(), stringsAsFactors = FALSE
+    )
+    attr(empty, "fpa_controls") <- controls
+    return(empty)
+  }
   agg <- aggregate(
     montant ~ functional_label + period_end + grain,
     data = long_df,
     FUN = function(x) sum(x, na.rm = TRUE)
   )
+  attr(agg, "fpa_controls") <- controls
+  if (flipped) attr(agg, "fpa_sign_flipped") <- TRUE
   agg
 }
 

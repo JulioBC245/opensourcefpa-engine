@@ -78,6 +78,10 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   if (identical(grain, "year")) {
     # Annual path: build annual P&L only, no monthly BS roll from annual
     pnl <- fpa_build_pnl(mapped)
+    findings <- rbind(findings, fpa_pnl_source_gate(pnl, mapped))
+    if (stop_on_error && fpa_has_errors(findings)) {
+      stop(fpa_format_findings(findings), call. = FALSE)
+    }
     # Treat period_end years as periode YYYY
     if (nrow(pnl)) {
       # already YYYY-MM from Dec 31
@@ -147,7 +151,14 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   }
 
   pnl <- fpa_build_pnl(mapped, periods = periods, overlays = overlays)
+  fresh <- pnl
   pnl <- fpa_apply_standing_lock(pnl, paths)
+  kept <- fpa_pnl_prefer_source(fresh, pnl, mapped, paths)
+  pnl <- kept$pnl
+  findings <- rbind(findings, kept$findings, fpa_pnl_source_gate(pnl, mapped))
+  if (stop_on_error && fpa_has_errors(findings)) {
+    stop(fpa_format_findings(findings), call. = FALSE)
+  }
   if (isTRUE(assum$ok)) {
     pnl <- fpa_pnl_apply_fixed(pnl, assum$wide, config)
     pnl <- fpa_pnl_apply_variable(pnl, assum$wide, config)

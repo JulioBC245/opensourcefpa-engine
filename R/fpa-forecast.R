@@ -39,7 +39,10 @@ fpa_drop_empty_tail <- function(mapped, tol = 0.5) {
   last <- max(which(alive))
   if (last >= length(uniq)) return(empty)
   drop <- uniq[(last + 1L):length(uniq)]
-  list(mapped = mapped[!pers %in% drop, , drop = FALSE], dropped = drop)
+  kept <- mapped[!pers %in% drop, , drop = FALSE]
+  attr(kept, "fpa_controls") <- attr(mapped, "fpa_controls")
+  attr(kept, "fpa_sign_flipped") <- attr(mapped, "fpa_sign_flipped")
+  list(mapped = kept, dropped = drop)
 }
 
 fpa_extend_periods <- function(periods, n) {
