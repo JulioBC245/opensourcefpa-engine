@@ -211,6 +211,9 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   }
   pnl <- fpa_pnl_restore_stored_forecast(pnl, paths, actual_periods)
   pnl <- fpa_pnl_apply_da_runrate(pnl, actual_periods, da_extra, forecast_periods)
+  if (isTRUE(assum$ok)) {
+    pnl <- fpa_pnl_apply_tax(pnl, assum$wide, config, forecast_periods)
+  }
   imported_ids <- if (!is.null(mapped) && nrow(mapped)) unique(mapped$functional_label) else character(0)
   explained <- c(seasonal_ids, "EXCEP")
   if (fpa_mechanism_on(config, "effective_tax_rate")) explained <- c(explained, "TAX")
