@@ -35,6 +35,8 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   reads <- fpa_run_memo("financial", c(cfg_files, fin_files), function() {
     fpa_read_all_financial(config, paths)
   })
+  blocked <- fpa_sheet_block(reads)
+  if (!is.null(blocked)) stop(blocked, call. = FALSE)
   opening_vec <- NULL
   if (!is.null(reads$opening_bs) && isTRUE(reads$opening_bs$ok)) {
     opening_vec <- fpa_mapped_to_bs_vec(reads$opening_bs$mapped)
