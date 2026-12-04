@@ -34,6 +34,21 @@ fpa_fy_months <- function(close) {
   sprintf("%04d-%02d", idx %/% 12L, idx %% 12L + 1L)
 }
 
+#' First month shown in the income-statement table.
+#' The current fiscal year when that month is on the frame. Otherwise the last span.
+fpa_pnl_window_start <- function(periods, config = NULL, status = NULL, span = 12L) {
+  pers <- as.character(periods %||% character())
+  pers <- pers[grepl("^[0-9]{4}-[0-9]{2}$", pers)]
+  n <- suppressWarnings(as.integer(span)[1])
+  if (length(n) != 1L || !is.finite(n) || n < 1L) n <- 12L
+  fallback <- if (length(pers)) pers[[max(1L, length(pers) - n + 1L)]] else ""
+  if (!length(pers)) return(fallback)
+  ye <- tryCatch(fpa_year_end_info(config %||% list(), status, pers), error = function(e) NULL)
+  start <- as.character(if (is.null(ye)) "" else ye$fy_start %||% "")
+  if (length(start) == 1L && nzchar(start) && start %in% pers) return(start)
+  fallback
+}
+
 #' Next fiscal close on or after the last closed month, and the month that can
 #' actually be read. The forecast horizon is not extended: when the close lies
 #' past the last month, `beyond` is TRUE and `measured` is that last month.

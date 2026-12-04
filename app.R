@@ -23952,7 +23952,8 @@ server <- function(input, output, session) {
     pnl <- pack()$finance$pnl
     if (is.null(pnl) || !nrow(pnl)) return(NULL)
     pers <- as.character(pnl$periode)
-    start_default <- pers[max(1L, length(pers) - 11L)]
+    fin <- pack()$finance
+    start_default <- fpa_pnl_window_start(pers, pack()$config, fin$period_status, 12L)
     shiny::div(
       style = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0.2rem 0 0.7rem;",
       shiny::selectInput(
@@ -24377,7 +24378,7 @@ server <- function(input, output, session) {
     }
     pers <- as.character(pnl$periode)
     span <- as.character(input$pnl_span %||% "12")
-    start <- as.character(input$pnl_start %||% pers[max(1L, length(pers) - 11L)])
+    start <- as.character(input$pnl_start %||% fpa_pnl_window_start(pers, p$config, p$finance$period_status, span))
     span_lab <- if (identical(span, "all")) "tout l'historique" else paste(span, "mois")
     v <- pnl_view()
     banked <- ""
@@ -25325,8 +25326,13 @@ server <- function(input, output, session) {
     nature <- fpa_line_nature(cfg, "pnl")
     show <- length(nature) > 0L && isTRUE(input$pnl_show_op_fin)
     scope <- if (length(nature) > 0L) as.character(input$pnl_op_fin_scope %||% "all") else "all"
+    span <- input$pnl_span %||% "12"
+    start <- input$pnl_start
+    if (is.null(start) || !nzchar(as.character(start)[1])) {
+      start <- fpa_pnl_window_start(v$pnl$periode, cfg, v$status, span)
+    }
     fpa_shiny_pnl_grid(
-      v$pnl, v$long, v$status, input$pnl_span, input$pnl_start, input$pnl_mode,
+      v$pnl, v$long, v$status, span, start, input$pnl_mode,
       nature = nature, show_op_fin = show, scope = scope
     )
   })
