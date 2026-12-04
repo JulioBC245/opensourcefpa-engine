@@ -29,6 +29,21 @@ copied <- file.copy(file.path(root, "app.R"), file.path(dest_dir, "app.R"), over
 if (!isTRUE(copied)) stop("app.R was not copied into the download folder")
 if (dir.exists(file.path(dest_dir, "R"))) stop("the download folder must not contain R/")
 if (!file.exists(dest)) stop("assembled engine missing")
+need_www <- c(
+  file.path("www", "fpa-theme.css"),
+  file.path("www", "fonts", "source-serif-OFL.txt"),
+  file.path("www", "fonts", "source-sans-OFL.txt"),
+  file.path("www", "fonts", "source-serif-4-latin-400-normal.woff2"),
+  file.path("www", "fonts", "source-serif-4-latin-600-normal.woff2"),
+  file.path("www", "fonts", "source-serif-4-latin-700-normal.woff2"),
+  file.path("www", "fonts", "source-sans-3-latin-400-normal.woff2"),
+  file.path("www", "fonts", "source-sans-3-latin-600-normal.woff2"),
+  file.path("www", "fonts", "source-sans-3-latin-700-normal.woff2")
+)
+miss_www <- need_www[!file.exists(file.path(dest_dir, need_www))]
+if (length(miss_www)) {
+  stop("download is missing www/: ", paste(miss_www, collapse = ", "), call. = FALSE)
+}
 
 probe <- file.path(dest_dir, "probe.R")
 probe_src <- sprintf('
