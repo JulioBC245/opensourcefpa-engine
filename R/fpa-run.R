@@ -368,7 +368,10 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
     manual = man,
     drivers = drivers
   )
-  if (write) fpa_write_outputs(result, paths)
+  if (write) {
+    fpa_write_outputs(result, paths)
+    tryCatch(fpa_provenance_write(config, paths, config_path), error = function(e) NULL)
+  }
   result
 }
 

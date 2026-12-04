@@ -8314,6 +8314,15 @@ fpa_copy <- list(
   emw_shiny_saved_hint = c(fr = "Chaque fiche enregistrée peut être ajoutée aux scénarios et choisie dans Impact.", en = "Each saved card can be added to the scenarios and chosen in Impact."),
   emw_shiny_kind_missing = c(fr = "Choisissez ce que l’embauche doit apporter pour voir le mois suggéré.", en = "Choose what the hire should bring to see the suggested month."),
   banner_hire_note_other = c(fr = "À noter : jugé sur d’autres critères qu’un mois d’équilibre.", en = "Note: judged on criteria other than a break-even month."),
+  provenance_missing = c(
+    fr = "Ces résultats n’ont pas de relevé des fichiers qui les ont produits. Relancez le calcul pour l’enregistrer.",
+    en = "These results have no record of the files that produced them. Run the calculation to record it."
+  ),
+  provenance_stale = c(
+    fr = "Les résultats affichés ne correspondent plus aux fichiers actuels (%s). Relancez le calcul.",
+    en = "The results on screen no longer match the current files (%s). Run the calculation again."
+  ),
+  provenance_run = c(fr = "Relancer le calcul", en = "Run the calculation again"),
   sheet_ok = c(
     fr = "%s : feuille « %s », %d lignes, colonnes %s.",
     en = "%s: sheet \"%s\", %d rows, columns %s."

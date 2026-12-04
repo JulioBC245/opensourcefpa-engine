@@ -813,6 +813,34 @@ fpa_shiny_cash_table_ui <- function(cash, periods, focus = NULL, mode = "abs",
   )
 }
 
+fpa_shiny_provenance_ui <- function(p) {
+  st <- if (is.list(p)) p$provenance else NULL
+  if (!is.list(st) || !isTRUE(st$stale)) return(NULL)
+  changed <- as.character(st$changed %||% character())
+  msg <- if (!isTRUE(st$recorded)) {
+    fpa_screen("provenance_missing")
+  } else {
+    shown <- if (length(changed) > 6L) {
+      paste0(paste(utils::head(changed, 6L), collapse = ", "), " (+", length(changed) - 6L, ")")
+    } else {
+      paste(changed, collapse = ", ")
+    }
+    fpa_screen("provenance_stale", shown)
+  }
+  shiny::tags$div(
+    style = "margin:4px 0 12px;",
+    shiny::tags$p(
+      style = "margin:0 0 8px; color:#8c3a3a; font-size:14px; line-height:1.45;",
+      msg
+    ),
+    shiny::actionButton(
+      "provenance_rerun",
+      fpa_screen("provenance_run"),
+      style = "background:#1f4e5f; color:#fff; border:0; border-radius:8px; padding:6px 12px;"
+    )
+  )
+}
+
 fpa_shiny_sheet_ui <- function(p) {
   report <- if (is.list(p)) p$sheets else NULL
   if (!is.list(report)) return(NULL)
@@ -867,6 +895,10 @@ fpa_shiny_load <- function(config_path) {
   fpa_shiny_set_series_meta(config)
   finance <- fpa_shiny_finance(paths)
   finance_ok <- nrow(finance$pnl) > 0
+  provenance <- tryCatch(
+    fpa_provenance_status(config, paths, config_path),
+    error = function(e) list(recorded = FALSE, stale = FALSE, changed = character(0), saved_at = "")
+  )
   sheets <- tryCatch(fpa_source_sheet_report(config, paths), error = function(e) {
     list(ok = FALSE, items = list(), message = conditionMessage(e))
   })
@@ -884,6 +916,7 @@ fpa_shiny_load <- function(config_path) {
     paths = paths,
     finance = finance,
     message = "",
+    provenance = provenance,
     sheets = sheets
   )
   if (!isTRUE(sheets$ok) && nzchar(as.character(sheets$message %||% ""))) {
@@ -12839,6 +12872,7 @@ ui <- bslib::page_navbar(
     title = fpa_screen("loc_summary"),
     value = "Synthèse",
     shiny::uiOutput("source_sheet_line"),
+    shiny::uiOutput("provenance_line"),
     fpa_scn_host("kpi", shiny::uiOutput("kpi_row")),
     shiny::tags$style(HTML("
       #synth_hero_mode_ui { margin:2px 0 12px; }
@@ -22133,6 +22167,30 @@ server <- function(input, output, session) {
   output$source_sheet_line_pnl <- shiny::renderUI({
     fpa_shiny_sheet_ui(pack())
   })
+  output$provenance_line <- shiny::renderUI({
+    fpa_shiny_provenance_ui(pack())
+  })
+
+  shiny::observeEvent(input$provenance_rerun, {
+    path <- cfg_path()
+    if (!nzchar(path)) path <- fpa_shiny_find_config()
+    if (!nzchar(path)) return()
+    cfg_path(path)
+    fpa_sync_show(fpa_screen("nav_sync_busy"), fpa_screen("sync_wait_files"), waiting = TRUE)
+    fpa_sync_later({
+      got <- tryCatch(
+        fpa_shiny_sync(path, pull = list(status = "files", changed = FALSE, message = ""), force = TRUE),
+        error = function(e) list(pack = shiny::isolate(pack()), status = "run_fail", detail = conditionMessage(e))
+      )
+      if (!is.null(got$pack)) pack(got$pack)
+      note <- if (identical(got$status, "run_fail")) {
+        as.character(got$detail %||% "")
+      } else {
+        fpa_screen("sync_reread")
+      }
+      fpa_sync_show(note, "", waiting = FALSE)
+    })
+  }, ignoreInit = TRUE)
 
   output$kpi_row <- shiny::renderUI({
     p <- pack()
@@ -29164,7 +29222,10 @@ server <- function(input, output, session) {
     } else {
       "écart"
     }
-    saved <- tryCatch(fpa_save_vintage(p$paths, label), error = function(e) e)
+    saved <- tryCatch(
+      fpa_save_vintage(p$paths, label, config = p$config, config_path = p$config_path),
+      error = function(e) e
+    )
     if (inherits(saved, "error")) {
       variance_save_note(conditionMessage(saved))
       return()
@@ -29373,7 +29434,10 @@ server <- function(input, output, session) {
     if (!isTRUE(p$ok)) return()
     lab <- trimws(as.character(input$close_label %||% ""))
     if (!nzchar(lab)) lab <- fpa_screen("close_label_def", fpa_close_mlong(close_st()$closed))
-    saved <- tryCatch(fpa_save_vintage(p$paths, lab), error = function(e) e)
+    saved <- tryCatch(
+      fpa_save_vintage(p$paths, lab, config = p$config, config_path = p$config_path),
+      error = function(e) e
+    )
     if (inherits(saved, "error")) return(close_done(conditionMessage(saved), "error"))
     close_bump()
     close_done(fpa_screen("close_ok_save", fpa_shiny_when(saved$saved_at), lab))

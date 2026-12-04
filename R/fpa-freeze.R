@@ -10,6 +10,89 @@ fpa_md5_file <- function(path) {
   unname(tools::md5sum(path))
 }
 
+#' Input files whose bytes a run and a vintage must record.
+#' Engine, screen, config, the declared statements, and the driver folder.
+fpa_provenance_files <- function(config, paths, config_path = "") {
+  files <- list()
+  add <- function(key, path) {
+    path <- as.character(path %||% "")
+    if (length(path) != 1L || !nzchar(path)) return(invisible(NULL))
+    files[[key]] <<- path
+  }
+  root <- ""
+  config_path <- as.character(config_path %||% "")
+  if (length(config_path) == 1L && nzchar(config_path)) {
+    add("config", config_path)
+    root <- dirname(config_path)
+  }
+  if (!nzchar(root) && !is.null(paths)) root <- as.character(paths$working %||% "")
+  if (nzchar(root)) {
+    add("engine", file.path(root, "fpa-engine.R"))
+    add("app", file.path(root, "app.R"))
+  }
+  if (!is.null(config)) {
+    roles <- c("assumptions", "pnl_actuals", "pnl_monthly", "opening_bs", "budget", "decisions")
+    for (role in roles) {
+      hit <- tryCatch(fpa_resolve_path(config, role, paths), error = function(e) NA_character_)
+      if (length(hit) == 1L && !is.na(hit) && nzchar(hit)) add(role, hit)
+    }
+  }
+  drv <- if (is.null(paths)) "" else file.path(as.character(paths$working %||% ""), "drivers")
+  if (nzchar(drv) && dir.exists(drv)) {
+    csvs <- list.files(drv, pattern = "\\.[Cc][Ss][Vv]$", full.names = TRUE)
+    for (fp in csvs) add(paste0("drivers:", basename(fp)), fp)
+  }
+  files
+}
+
+fpa_provenance_hashes <- function(config, paths, config_path = "") {
+  files <- fpa_provenance_files(config, paths, config_path)
+  if (!length(files)) return(list())
+  out <- lapply(files, function(fp) {
+    if (!file.exists(fp)) "missing" else as.character(fpa_md5_file(fp))
+  })
+  names(out) <- names(files)
+  out
+}
+
+fpa_provenance_path <- function(paths) {
+  file.path(paths$work, "provenance.json")
+}
+
+fpa_provenance_write <- function(config, paths, config_path = "") {
+  if (is.null(paths) || !nzchar(as.character(paths$work %||% ""))) return(invisible(NULL))
+  dir.create(paths$work, recursive = TRUE, showWarnings = FALSE)
+  stamp <- list(
+    saved_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S"),
+    files = fpa_provenance_hashes(config, paths, config_path)
+  )
+  jsonlite::write_json(stamp, fpa_provenance_path(paths), auto_unbox = TRUE, pretty = TRUE)
+  invisible(stamp)
+}
+
+#' recorded FALSE means the books have no stamp. stale TRUE means the stamp and the folder differ.
+fpa_provenance_status <- function(config, paths, config_path = "") {
+  empty <- list(recorded = FALSE, stale = TRUE, changed = character(0), saved_at = "")
+  fp <- if (is.null(paths)) "" else fpa_provenance_path(paths)
+  if (!nzchar(fp) || !file.exists(fp)) return(empty)
+  stamp <- tryCatch(jsonlite::fromJSON(fp, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(stamp) || is.null(stamp$files)) return(empty)
+  now <- fpa_provenance_hashes(config, paths, config_path)
+  changed <- character(0)
+  keys <- union(names(stamp$files), names(now))
+  for (k in keys) {
+    old <- as.character(stamp$files[[k]] %||% "")
+    cur <- as.character(now[[k]] %||% "missing")
+    if (!identical(old, cur)) changed <- c(changed, k)
+  }
+  list(
+    recorded = TRUE,
+    stale = length(changed) > 0L,
+    changed = changed,
+    saved_at = as.character(stamp$saved_at %||% "")
+  )
+}
+
 fpa_freeze_budget <- function(paths, source = file.path(paths$work, "budget-monthly.csv")) {
   if (!file.exists(source)) {
     stop(fpa_txt("loc_no_budget_freeze"), call. = FALSE)
@@ -30,7 +113,7 @@ fpa_freeze_budget <- function(paths, source = file.path(paths$work, "budget-mont
   invisible(manifest)
 }
 
-fpa_save_vintage <- function(paths, label = "forecast") {
+fpa_save_vintage <- function(paths, label = "forecast", config = NULL, config_path = "") {
   pnl_path <- file.path(paths$work, "pnl-monthly.csv")
   if (!file.exists(pnl_path)) stop(fpa_txt("loc_no_pnl_archive"), call. = FALSE)
   id <- format(Sys.time(), "%Y%m%d-%H%M%S")
@@ -47,6 +130,9 @@ fpa_save_vintage <- function(paths, label = "forecast") {
     saved_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S"),
     pnl_md5 = fpa_md5_file(file.path(dest, "pnl-monthly.csv"))
   )
+  if (!is.null(config)) {
+    manifest$inputs <- fpa_provenance_hashes(config, paths, config_path)
+  }
   jsonlite::write_json(manifest, file.path(dest, "manifest.json"),
                        auto_unbox = TRUE, pretty = TRUE)
   invisible(manifest)
