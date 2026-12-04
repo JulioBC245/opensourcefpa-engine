@@ -273,20 +273,31 @@ fpa_pnl_derive <- function(pnl) {
   pnl
 }
 
-#' Apply tax as taux.impot * max(OI - FIN - EXCEP, 0) when TAX not imported.
-fpa_pnl_apply_tax <- function(pnl, assum_wide, config) {
+#' Apply tax as taux.impot * max(OI - FIN - EXCEP, 0).
+#' A closed month that already has a tax amount keeps it.
+#' An open month is always recalculated, so a stored forecast cannot keep a stale tax.
+fpa_pnl_apply_tax <- function(pnl, assum_wide, config, forecast_periods = NULL) {
   if (!fpa_mechanism_on(config, "effective_tax_rate")) return(pnl)
+  if (is.null(pnl) || !nrow(pnl)) return(pnl)
+  open <- as.character(forecast_periods %||% character(0))
+  force_open <- !is.null(forecast_periods)
+  touched <- FALSE
   for (i in seq_len(nrow(pnl))) {
-    p <- pnl$periode[[i]]
-    # If TAX already imported and non-zero, keep as imported
-    if (!is.na(pnl$TAX[[i]]) && abs(pnl$TAX[[i]]) > 1e-9) next
+    p <- as.character(pnl$periode[[i]])
+    if (force_open) {
+      if (!(p %in% open)) next
+    } else if (!is.na(pnl$TAX[[i]]) && abs(as.numeric(pnl$TAX[[i]])) > 1e-9) {
+      next
+    }
     rate <- tryCatch(
       fpa_assumption_num(assum_wide, p, "taux.impot", default = 0.25),
       error = function(e) 0.25
     )
-    base <- max(pnl$OI[[i]] - pnl$FIN[[i]] - pnl$EXCEP[[i]], 0)
+    base <- max(as.numeric(pnl$OI[[i]]) - as.numeric(pnl$FIN[[i]]) - as.numeric(pnl$EXCEP[[i]]), 0)
     pnl$TAX[[i]] <- base * rate
+    touched <- TRUE
   }
+  if (!touched) return(pnl)
   fpa_pnl_derive(pnl)
 }
 
