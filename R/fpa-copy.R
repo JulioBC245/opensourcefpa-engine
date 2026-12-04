@@ -8313,7 +8313,19 @@ fpa_copy <- list(
   emw_shiny_saved_title = c(fr = "Vos embauches enregistrées", en = "Your saved hires"),
   emw_shiny_saved_hint = c(fr = "Chaque fiche enregistrée peut être ajoutée aux scénarios et choisie dans Impact.", en = "Each saved card can be added to the scenarios and chosen in Impact."),
   emw_shiny_kind_missing = c(fr = "Choisissez ce que l’embauche doit apporter pour voir le mois suggéré.", en = "Choose what the hire should bring to see the suggested month."),
-  banner_hire_note_other = c(fr = "À noter : jugé sur d’autres critères qu’un mois d’équilibre.", en = "Note: judged on criteria other than a break-even month.")
+  banner_hire_note_other = c(fr = "À noter : jugé sur d’autres critères qu’un mois d’équilibre.", en = "Note: judged on criteria other than a break-even month."),
+  sheet_ok = c(
+    fr = "%s : feuille « %s », %d lignes, colonnes %s.",
+    en = "%s: sheet \"%s\", %d rows, columns %s."
+  ),
+  sheet_stop = c(
+    fr = "Aucune feuille de %s ne contient les colonnes déclarées (%s). Le calcul s’arrête. Les résultats déjà enregistrés ne sont pas repris.",
+    en = "No sheet in %s contains the declared columns (%s). The calculation stops. Saved results are not used."
+  ),
+  sheet_role_pnl = c(fr = "Compte de résultat", en = "Income statement"),
+  sheet_role_bs = c(fr = "Bilan d’ouverture", en = "Opening balance sheet"),
+  sheet_role_budget = c(fr = "Budget", en = "Budget"),
+  sheet_role_monthly = c(fr = "Compte de résultat mensuel", en = "Monthly income statement")
 )
 
 #' Tab titles. The value stays the French word so navigation does not move.

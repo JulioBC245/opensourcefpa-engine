@@ -109,14 +109,19 @@ fpa_frame_declared_header <- function(raw, wanted, max_scan = 40L) {
 }
 
 #' Workbook whose first sheet is a cover. Pick the sheet whose header matches the declaration.
-fpa_excel_declared_frame <- function(path, wanted) {
-  if (!requireNamespace("readxl", quietly = TRUE)) return(NULL)
-  if (!nzchar(path %||% "") || !file.exists(path)) return(NULL)
+#' A workbook with no fitting sheet returns ok = FALSE and a message. It does not return the cover.
+fpa_excel_sheet_choice <- function(path, wanted) {
+  fail <- function(msg) {
+    list(ok = FALSE, sheet = "", columns = character(), rows = 0L, message = msg, data = NULL)
+  }
+  if (!requireNamespace("readxl", quietly = TRUE)) return(fail("readxl manquant"))
+  if (!nzchar(path %||% "") || !file.exists(path)) return(fail(fpa_txt("sheet_stop", basename(path %||% ""), "")))
   sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character(0))
-  if (!length(sheets)) return(NULL)
   need <- unique(vapply(wanted, fpa_header_one, character(1)))
   need <- need[nzchar(need)]
-  if (!length(need)) return(NULL)
+  if (!length(sheets) || !length(need)) {
+    return(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", "))))
+  }
   best <- NULL
   for (sh in sheets) {
     raw <- tryCatch(
@@ -132,7 +137,9 @@ fpa_excel_declared_frame <- function(path, wanted) {
       if (is.null(best) || n > best$n) best <- list(n = n, sheet = sh, row = i)
     }
   }
-  if (is.null(best) || best$n < 2L) return(NULL)
+  if (is.null(best) || best$n < 2L) {
+    return(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", "))))
+  }
   raw <- tryCatch(
     as.data.frame(
       readxl::read_excel(path, sheet = best$sheet, col_names = FALSE),
@@ -140,8 +147,22 @@ fpa_excel_declared_frame <- function(path, wanted) {
     ),
     error = function(e) NULL
   )
-  if (is.null(raw)) return(NULL)
-  fpa_frame_declared_header(raw, wanted, max_scan = nrow(raw))
+  frame <- if (is.null(raw)) NULL else fpa_frame_declared_header(raw, wanted, max_scan = nrow(raw))
+  if (is.null(frame)) {
+    return(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", "))))
+  }
+  cols <- names(frame)
+  cols <- cols[!grepl("^\\.{3}", cols)]
+  list(
+    ok = TRUE, sheet = best$sheet, columns = cols, rows = nrow(frame),
+    message = "", data = frame
+  )
+}
+
+fpa_excel_declared_frame <- function(path, wanted) {
+  choice <- fpa_excel_sheet_choice(path, wanted)
+  if (!isTRUE(choice$ok)) return(NULL)
+  choice$data
 }
 
 fpa_try_csv <- function(path) {
@@ -200,8 +221,19 @@ fpa_read_raw_file <- function(path) {
     return(structure(list(error = "missing", path = path, data = NULL), class = "fpa_read_result"))
   }
   kind <- fpa_sniff_kind(path)
-  first <- if (identical(kind, "excel")) fpa_try_excel else fpa_try_csv
-  second <- if (identical(kind, "excel")) fpa_try_csv else fpa_try_excel
+  # An Excel file is never passed to read.table. A wrong sheet stops in the financial reader.
+  if (identical(kind, "excel")) {
+    df <- tryCatch(fpa_try_excel(path), error = function(e) {
+      structure(
+        list(error = "read_fail", path = path, message = conditionMessage(e), data = NULL),
+        class = "fpa_read_result"
+      )
+    })
+    if (inherits(df, "fpa_read_result")) return(df)
+    return(structure(list(error = NULL, path = path, data = df), class = "fpa_read_result"))
+  }
+  first <- fpa_try_csv
+  second <- fpa_try_excel
   df <- tryCatch(
     first(path),
     error = function(e1) {
@@ -651,22 +683,44 @@ fpa_detect_grain <- function(mapped) {
 fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
   src <- fpa_source_for_role(config, role)
   path <- fpa_resolve_path(config, role, paths)
-  res <- fpa_read_raw_file(path)
-  if (!is.null(res$error)) {
-    return(list(
-      role = role,
-      path = path,
-      ok = FALSE,
-      error = res$error,
-      message = res$message %||% NULL,
-      mapped = NULL,
-      grain = "unknown",
-      raw = NULL
-    ))
-  }
-  df <- res$data
   wanted <- names(src$column_map %||% list())
-  if (length(wanted) && identical(fpa_sniff_kind(path), "excel")) {
+  sheet_name <- ""
+  sheet_cols <- character()
+  sheet_rows <- 0L
+  picked <- FALSE
+  if (nzchar(path %||% "") && file.exists(path) &&
+      identical(fpa_sniff_kind(path), "excel") && length(wanted)) {
+    choice <- fpa_excel_sheet_choice(path, wanted)
+    if (!isTRUE(choice$ok)) {
+      return(list(
+        role = role, path = path, ok = FALSE, error = "sheet",
+        message = choice$message, mapped = NULL, grain = "unknown", raw = NULL
+      ))
+    }
+    df <- choice$data
+    sheet_name <- choice$sheet
+    sheet_cols <- choice$columns
+    sheet_rows <- choice$rows
+    picked <- TRUE
+  } else {
+    res <- fpa_read_raw_file(path)
+    if (!is.null(res$error)) {
+      return(list(
+        role = role,
+        path = path,
+        ok = FALSE,
+        error = res$error,
+        message = res$message %||% NULL,
+        mapped = NULL,
+        grain = "unknown",
+        raw = NULL
+      ))
+    }
+    df <- res$data
+    sheet_cols <- if (is.data.frame(df)) names(df) else character()
+    sheet_rows <- if (is.data.frame(df)) nrow(df) else 0L
+  }
+  if (!picked && length(wanted) && identical(fpa_sniff_kind(path), "excel")) {
     have <- vapply(names(df), fpa_header_one, character(1))
     need <- unique(vapply(wanted, fpa_header_one, character(1)))
     need <- need[nzchar(need)]
@@ -778,7 +832,10 @@ fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
     mapped = mapped,
     grain = grain,
     raw = df,
-    long = long_df
+    long = long_df,
+    sheet = sheet_name,
+    columns = sheet_cols,
+    rows = sheet_rows
   )
 }
 
@@ -793,4 +850,46 @@ fpa_read_all_financial <- function(config, paths = fpa_paths(config)) {
     out[[r]] <- fpa_read_financial_source(config, r, paths)
   }
   out
+}
+
+#' Stop text when a workbook has no sheet for the declared columns. NULL when every read is usable.
+fpa_sheet_block <- function(reads) {
+  if (is.null(reads) || !length(reads)) return(NULL)
+  msgs <- character()
+  for (r in reads) {
+    if (is.list(r) && identical(r$error, "sheet") && nzchar(as.character(r$message %||% ""))) {
+      msgs <- c(msgs, as.character(r$message))
+    }
+  }
+  if (!length(msgs)) return(NULL)
+  paste(unique(msgs), collapse = "\n")
+}
+
+#' Sheet, columns and row count for each financial file, before the statements are built.
+fpa_source_sheet_report <- function(config, paths = fpa_paths(config)) {
+  roles <- c("pnl_actuals", "opening_bs", "budget")
+  items <- list()
+  messages <- character()
+  ok <- TRUE
+  for (role in roles) {
+    src <- fpa_source_for_role(config, role)
+    if (is.null(src)) next
+    path <- tryCatch(fpa_resolve_path(config, role, paths), error = function(e) NA_character_)
+    if (length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) next
+    wanted <- names(src$column_map %||% list())
+    if (identical(fpa_sniff_kind(path), "excel")) {
+      choice <- fpa_excel_sheet_choice(path, wanted)
+      if (!isTRUE(choice$ok)) {
+        ok <- FALSE
+        if (nzchar(choice$message %||% "")) messages <- c(messages, choice$message)
+      }
+      items[[length(items) + 1L]] <- list(
+        role = role, path = path, kind = "excel",
+        sheet = choice$sheet %||% "", columns = choice$columns %||% character(),
+        rows = as.integer(choice$rows %||% 0L), ok = isTRUE(choice$ok),
+        message = choice$message %||% ""
+      )
+    }
+  }
+  list(ok = ok, items = items, message = paste(unique(messages), collapse = " "))
 }
