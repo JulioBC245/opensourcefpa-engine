@@ -5874,6 +5874,26 @@ fpa_var_flat <- function(sl) {
   list(budget = mean(b), lo = min(a), hi = max(a))
 }
 
+#' One sentence when the forecast on screen is not the saved central case.
+fpa_var_case_note <- function(sl) {
+  if (is.null(sl) || !nrow(sl) || !"shown_case" %in% names(sl)) return("")
+  fc <- fpa_var_is_fc(sl)
+  if (!any(fc)) return("")
+  ids <- unique(as.character(sl$shown_case[fc]))
+  ids <- ids[!ids %in% c("base", "")]
+  if (!length(ids)) return("")
+  key <- if (length(ids) > 1L) {
+    "var_s_case_mix"
+  } else if (identical(ids[[1]], "high")) {
+    "var_s_case_high"
+  } else if (identical(ids[[1]], "low")) {
+    "var_s_case_low"
+  } else {
+    "var_s_case_mix"
+  }
+  fpa_screen(key)
+}
+
 #' Sentences for the open line. Every number comes from `sl`, nothing is rounded before the sum.
 fpa_var_story <- function(sl, vol = NULL) {
   if (is.null(sl) || !nrow(sl)) return(character(0))
@@ -5919,6 +5939,8 @@ fpa_var_story <- function(sl, vol = NULL) {
       out <- c(out, if (length(named)) fpa_screen("var_s_unexp_rest", fpa_var_eur_s(un[[1]]$v)) else fpa_screen("var_s_unexp_only", fpa_var_eur_s(un[[1]]$v)))
     }
   }
+  note <- fpa_var_case_note(sl)
+  if (nzchar(note)) out <- c(out, note)
   out
 }
 
@@ -5946,6 +5968,8 @@ fpa_var_card_facts <- function(v, sl = NULL) {
   } else {
     fpa_screen("var_heat_fact", fpa_var_eur_s(oi_year), line_name, fpa_var_eur_s(s$year))
   }
+  cn <- fpa_var_case_note(if (isTRUE(has_line)) sl else NULL)
+  if (nzchar(cn)) heat <- paste(heat, cn)
   if (is.null(s)) {
     return(list(hero = hero, heat = heat, line = blank, pv = blank, bridge = blank, parts = blank, months = blank))
   }
@@ -6803,6 +6827,7 @@ fpa_var_main_fig <- function(sl, mode = "gap", sel = "") {
     hovermode = "closest", hoverdistance = 36,
     plot_bgcolor = "#ffffff", paper_bgcolor = "#ffffff"
   )
+  fig <- plotly::config(fig, displayModeBar = "hover", displaylogo = FALSE)
   fpa_var_tip_bind(fig, tip)
 }
 
@@ -15160,7 +15185,12 @@ ui <- bslib::page_navbar(
         display:inline-block; margin-left:8px; padding:1px 7px; border-radius:8px;
         background:#fdf0dc; color:#6b4a1c; font-size:11px; font-weight:600; vertical-align:1px;
       }
-      .fpa-var-plot { position:relative; }
+      .fpa-var-plot { position:relative; display:flex; flex-direction:column; }
+      .fpa-var-plot .fpa-scn-dock {
+        position:relative; top:auto; left:auto; z-index:30; order:-1;
+        align-self:flex-start; margin:0 0 8px;
+      }
+      .fpa-var-plot .fpa-scn-pop { top:42px; left:0; }
       .fpa-scn-dock { position:absolute; top:10px; left:72px; z-index:20; }
       .fpa-scn-plot { position:relative; }
       .fpa-scn-dock-out { display:flex; flex-direction:column; }
@@ -24212,7 +24242,14 @@ server <- function(input, output, session) {
     v <- pnl_view()
     out <- fpa_shiny_variance_path(pack()$finance$variance, v$pnl, v$open)
     out <- fpa_variance_rebudget(out, budget_view())
-    if (!is.null(out) && nrow(out)) out <- fpa_variance_tag_status(out, pack()$finance$period_status)
+    if (!is.null(out) && nrow(out)) {
+      out <- fpa_variance_tag_status(out, pack()$finance$period_status)
+      out$shown_case <- vapply(as.character(out$periode), function(p) {
+        if (is.null(v$cases) || !p %in% names(v$cases)) return("base")
+        hit <- unname(v$cases[[p]])
+        if (length(hit) != 1L || !hit %in% c("low", "base", "high")) "base" else as.character(hit)
+      }, character(1), USE.NAMES = FALSE)
+    }
     out
   })
 

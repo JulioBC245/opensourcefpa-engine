@@ -21,6 +21,17 @@ check <- function(label, ok) {
   if (isTRUE(ok)) { pass <<- pass + 1L; cat("PASS", label, "\n") } else { fail <<- fail + 1L; cat("FAIL", label, "\n") }
 }
 html <- function(x) as.character(htmltools::renderTags(x)$html)
+tiny <- data.frame(
+  periode = c("2026-10", "2026-11"), line_id = c("REV", "REV"),
+  actual = c(10, 20), budget = c(10, 10), variance = c(0, 10),
+  status = c("actual", "forecast"), shown_case = c("base", "base"),
+  stringsAsFactors = FALSE
+)
+base_story <- paste(fpa_var_story(tiny), collapse = " ")
+check("central case does not mention the scenario", !grepl("Cas haut", base_story, fixed = TRUE) && grepl("2026", base_story, fixed = TRUE))
+tiny$shown_case[[2]] <- "high"
+hi_story <- paste(fpa_var_story(tiny), collapse = " ")
+check("high case says the saved version stays central", grepl("Cas haut", hi_story, fixed = TRUE) && grepl("cas central", hi_story, fixed = TRUE))
 visible <- function(s) gsub("<[^>]+>", " ", s)
 count <- function(pattern, s) lengths(regmatches(s, gregexpr(pattern, s, fixed = TRUE)))
 near <- function(a, b, tol = 1) is.finite(a) && is.finite(b) && abs(a - b) <= tol
