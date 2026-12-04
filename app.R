@@ -12744,7 +12744,7 @@ ui <- bslib::page_navbar(
     shiny::uiOutput("synth_hero_mode_ui"),
     shiny::conditionalPanel(
       "input.synth_hero_mode == 'oi'",
-      fpa_scn_host("trend", plot = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_trend", height = "380px") else shiny::plotOutput("plot_trend", height = "380px")),
+      fpa_scn_host("trend", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_trend", height = "380px") else shiny::plotOutput("plot_trend", height = "380px")),
       shiny::uiOutput("synth_oi_caption")
     ),
     shiny::conditionalPanel(
