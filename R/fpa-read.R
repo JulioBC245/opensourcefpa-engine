@@ -35,6 +35,115 @@ fpa_try_excel <- function(path) {
   as.data.frame(readxl::read_excel(path), stringsAsFactors = FALSE)
 }
 
+#' One header cell, as the wizard stored it.
+#' Newlines collapse to a space. An Excel date serial in a header becomes Dec-31-2021.
+fpa_header_one <- function(x) {
+  if (length(x) != 1L) {
+    if (!length(x)) return("")
+    x <- x[[1]]
+  }
+  if (inherits(x, "POSIXt") || inherits(x, "Date")) {
+    d <- as.Date(x)
+    if (is.na(d)) return("")
+    mo <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    return(paste0(mo[as.integer(format(d, "%m"))], "-", format(d, "%d-%Y")))
+  }
+  if (is.numeric(x)) {
+    if (!is.finite(x)) return("")
+    if (x >= 20000 && x <= 80000 && abs(x - round(x)) < 1e-4) {
+      d <- as.Date(round(x), origin = "1899-12-30")
+      if (!is.na(d)) {
+        mo <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        return(paste0(mo[as.integer(format(d, "%m"))], "-", format(d, "%d-%Y")))
+      }
+    }
+    return(trimws(as.character(x)))
+  }
+  if (is.null(x) || length(x) == 0L || is.na(x)) return("")
+  x <- as.character(x)
+  if (is.na(x) || !nzchar(x)) return("")
+  x <- gsub("[\r\n\t]+", " ", x, perl = TRUE)
+  x <- gsub("[ ]{2,}", " ", x)
+  x <- trimws(x)
+  if (grepl("^[0-9]+$", x)) {
+    n <- suppressWarnings(as.numeric(x))
+    if (is.finite(n) && n >= 20000 && n <= 80000) {
+      d <- as.Date(n, origin = "1899-12-30")
+      if (!is.na(d)) {
+        mo <- c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        return(paste0(mo[as.integer(format(d, "%m"))], "-", format(d, "%d-%Y")))
+      }
+    }
+  }
+  x
+}
+
+fpa_row_headers <- function(raw, i) {
+  vapply(seq_len(ncol(raw)), function(j) fpa_header_one(raw[[j]][[i]]), character(1))
+}
+
+#' Promote the row that carries the declared headers. Title rows above it are dropped.
+#' Returns NULL when fewer than two declared headers sit on the same row.
+fpa_frame_declared_header <- function(raw, wanted, max_scan = 40L) {
+  if (is.null(raw) || !nrow(raw) || !ncol(raw)) return(NULL)
+  wanted <- unique(vapply(wanted, fpa_header_one, character(1)))
+  wanted <- wanted[nzchar(wanted)]
+  if (!length(wanted)) return(NULL)
+  best_n <- 0L
+  best_i <- NA_integer_
+  last <- min(nrow(raw), as.integer(max_scan))
+  for (i in seq_len(last)) {
+    n <- sum(wanted %in% fpa_row_headers(raw, i))
+    if (n > best_n) {
+      best_n <- n
+      best_i <- i
+    }
+  }
+  if (!is.finite(best_i) || best_n < 2L || best_i >= nrow(raw)) return(NULL)
+  hdr <- fpa_row_headers(raw, best_i)
+  blank <- !nzchar(hdr)
+  if (any(blank)) hdr[blank] <- paste0("...", seq_len(sum(blank)))
+  body <- raw[(best_i + 1L):nrow(raw), , drop = FALSE]
+  names(body) <- make.unique(hdr, sep = " ")
+  body
+}
+
+#' Workbook whose first sheet is a cover. Pick the sheet whose header matches the declaration.
+fpa_excel_declared_frame <- function(path, wanted) {
+  if (!requireNamespace("readxl", quietly = TRUE)) return(NULL)
+  if (!nzchar(path %||% "") || !file.exists(path)) return(NULL)
+  sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character(0))
+  if (!length(sheets)) return(NULL)
+  need <- unique(vapply(wanted, fpa_header_one, character(1)))
+  need <- need[nzchar(need)]
+  if (!length(need)) return(NULL)
+  best <- NULL
+  for (sh in sheets) {
+    raw <- tryCatch(
+      as.data.frame(
+        readxl::read_excel(path, sheet = sh, col_names = FALSE, n_max = 40),
+        stringsAsFactors = FALSE
+      ),
+      error = function(e) NULL
+    )
+    if (is.null(raw) || !nrow(raw)) next
+    for (i in seq_len(nrow(raw))) {
+      n <- sum(need %in% fpa_row_headers(raw, i))
+      if (is.null(best) || n > best$n) best <- list(n = n, sheet = sh, row = i)
+    }
+  }
+  if (is.null(best) || best$n < 2L) return(NULL)
+  raw <- tryCatch(
+    as.data.frame(
+      readxl::read_excel(path, sheet = best$sheet, col_names = FALSE),
+      stringsAsFactors = FALSE
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(raw)) return(NULL)
+  fpa_frame_declared_header(raw, wanted, max_scan = nrow(raw))
+}
+
 fpa_try_csv <- function(path) {
   tryCatch(
     utils::read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, fileEncoding = "UTF-8"),
@@ -540,6 +649,17 @@ fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
     ))
   }
   df <- res$data
+  wanted <- names(src$column_map %||% list())
+  if (length(wanted) && identical(fpa_sniff_kind(path), "excel")) {
+    have <- vapply(names(df), fpa_header_one, character(1))
+    need <- unique(vapply(wanted, fpa_header_one, character(1)))
+    need <- need[nzchar(need)]
+    names(df) <- make.unique(have, sep = " ")
+    if (length(need) && !all(need %in% names(df))) {
+      aligned <- fpa_excel_declared_frame(path, wanted)
+      if (!is.null(aligned)) df <- aligned
+    }
+  }
   layout <- if (!is.null(src)) as.character(src$file_layout %||% "long") else "long"
   line_map <- if (role == "opening_bs") {
     fpa_line_map(config, "bs")
@@ -550,7 +670,17 @@ fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
   }
 
   if (identical(layout, "wide") || any(unlist(src$column_map) == "periode_montant", na.rm = TRUE)) {
-    long_df <- fpa_pivot_wide(df, src %||% list())
+    long_df <- tryCatch(
+      fpa_pivot_wide(df, src %||% list()),
+      error = function(e) e
+    )
+    if (inherits(long_df, "error")) {
+      return(list(
+        role = role, path = path, ok = FALSE, error = "schema",
+        message = conditionMessage(long_df),
+        mapped = NULL, grain = "unknown", raw = df
+      ))
+    }
   } else {
     df2 <- fpa_apply_long_map(df, src$column_map %||% list())
     # Expect libelle + periode/montant or period_end
@@ -617,6 +747,10 @@ fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
     }
   }
 
+  scale <- suppressWarnings(as.numeric(src$amount_scale %||% NA_real_))
+  if (is.finite(scale) && scale != 1 && !is.null(long_df) && "montant" %in% names(long_df)) {
+    long_df$montant <- suppressWarnings(as.numeric(long_df$montant)) * scale
+  }
   mapped <- fpa_map_amounts(long_df, line_map)
   grain <- fpa_detect_grain(mapped)
   list(

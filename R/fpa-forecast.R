@@ -279,6 +279,42 @@ fpa_history_span <- function(history) {
   list(n = length(pers), from = pers[[1]], to = pers[[length(pers)]])
 }
 
+#' The source file often stops at the last close. The forecast already stored in
+#' work/pnl-monthly.csv is the plan on screen. Copy a forecast month only when
+#' the fresh build left revenue empty and the stored month has revenue.
+fpa_pnl_restore_stored_forecast <- function(pnl, paths, actual_periods) {
+  if (is.null(pnl) || !nrow(pnl) || !("periode" %in% names(pnl))) return(pnl)
+  fp <- file.path(paths$work %||% "", "pnl-monthly.csv")
+  if (!nzchar(fp) || !file.exists(fp)) return(pnl)
+  disk <- tryCatch(
+    utils::read.csv(fp, stringsAsFactors = FALSE, check.names = FALSE),
+    error = function(e) NULL
+  )
+  if (is.null(disk) || !nrow(disk) || !("periode" %in% names(disk)) || !("REV" %in% names(disk))) {
+    return(pnl)
+  }
+  ids <- intersect(names(disk), names(pnl))
+  ids <- setdiff(ids, "periode")
+  actual_periods <- as.character(actual_periods %||% character(0))
+  changed <- FALSE
+  for (p in setdiff(as.character(disk$periode), actual_periods)) {
+    i <- match(p, as.character(pnl$periode))
+    j <- match(p, as.character(disk$periode))
+    if (is.na(i) || is.na(j)) next
+    cur <- if ("REV" %in% names(pnl)) suppressWarnings(as.numeric(pnl$REV[[i]])) else NA_real_
+    stored <- suppressWarnings(as.numeric(disk$REV[[j]]))
+    if (is.finite(cur) && abs(cur) > 1) next
+    if (!is.finite(stored) || abs(stored) < 1) next
+    for (id in ids) {
+      v <- suppressWarnings(as.numeric(disk[[id]][[j]]))
+      if (is.finite(v)) pnl[[id]][[i]] <- v
+    }
+    changed <- TRUE
+  }
+  if (!changed) return(pnl)
+  tryCatch(fpa_pnl_derive(pnl), error = function(e) pnl)
+}
+
 #' Standing lock: closed months keep the locked amounts. A new file cannot rewrite them.
 fpa_apply_standing_lock <- function(pnl, paths) {
   lock_path <- file.path(paths$work, "standing-lock.csv")

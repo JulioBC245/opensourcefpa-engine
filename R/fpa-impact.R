@@ -102,7 +102,14 @@ fpa_impact_merge_deltas <- function(parts) {
 
 fpa_impact_footer <- function(text, runs, skipped_labels = character(0)) {
   runs <- suppressWarnings(as.integer(runs))
-  bits <- c(as.character(text %||% ""), fpa_screen("impact_calculs", as.character(runs)))
+  count <- if (is.finite(runs) && runs == 1L) {
+    fpa_screen("impact_calcul", as.character(runs))
+  } else if (is.finite(runs)) {
+    fpa_screen("impact_calculs", as.character(runs))
+  } else {
+    ""
+  }
+  bits <- c(as.character(text %||% ""), count)
   skipped_labels <- as.character(skipped_labels %||% character(0))
   skipped_labels <- skipped_labels[nzchar(skipped_labels)]
   if (length(skipped_labels)) {
@@ -230,7 +237,8 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     value = NA_real_, base = NA_real_, ye_month = ye_month, metric = metric,
     evals = 0L, runs = 0L, gap = NA_real_,
     reachable_lo = NA_real_, reachable_hi = NA_real_,
-    mixes = list(), skipped = character(0), plan = plan, inert = list()
+    mixes = list(), skipped = character(0), plan = plan, inert = list(),
+    error = ""
   )
   if (!is.finite(target) || !length(ordered)) return(empty)
   token <- function(lev) paste0(lev$kind, ":", lev$id)
@@ -245,11 +253,15 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     }
     invisible(NULL)
   }
+  run_error <- ""
   score <- function(deltas) {
     board <- fpa_objectif_apply_deltas(other_assum, other_lines, deltas)
     res <- tryCatch(
       fpa_scenario_run(config_path, base_values, board$assum, board$lines, keys, horizon_months = horizon_months),
-      error = function(e) NULL
+      error = function(e) {
+        if (!nzchar(run_error)) run_error <<- conditionMessage(e)
+        NULL
+      }
     )
     tell()
     if (is.null(res)) return(NA_real_)
@@ -263,6 +275,7 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     empty$runs <- runs_now()
     empty$evals <- empty$runs
     empty$skipped <- skipped
+    empty$error <- run_error
     return(empty)
   }
   if (abs(base_v - target) <= tol) {
@@ -288,7 +301,36 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       seen <- c(seen, v)
       help <- if (target > base_v) v - base_v else base_v - v
       if (!is.finite(help) || help <= 0.5) next
-      if (is.null(chosen) || help > chosen$help) chosen <- list(lever = lev, d = d, value = v, help = help)
+      gap <- abs(v - target)
+      if (is.null(chosen) || gap < chosen$gap) {
+        chosen <- list(lever = lev, d = d, value = v, help = help, gap = gap)
+      }
+    }
+    # A nearby target sits between zero and the best probe. Walk that interval.
+    if (!is.null(chosen) && chosen$gap > tol) {
+      d_lo <- 0
+      d_hi <- chosen$d
+      v_hi <- chosen$value
+      guard <- 0L
+      while (guard < 4L && chosen$gap > tol && fpa_run_budget_n() < cap) {
+        guard <- guard + 1L
+        mid <- fpa_objectif_snap((d_lo + d_hi) / 2, lev$min, lev$max, lev$step)
+        if (!is.finite(mid) || mid == d_lo || mid == d_hi) break
+        v <- score(fpa_impact_one_delta(lev, mid))
+        if (!is.finite(v)) break
+        seen <- c(seen, v)
+        gap <- abs(v - target)
+        help <- if (target > base_v) v - base_v else base_v - v
+        if (is.finite(help) && help > 0.5 && gap < chosen$gap) {
+          chosen <- list(lever = lev, d = mid, value = v, help = help, gap = gap)
+        }
+        if ((v - target) * (v_hi - target) <= 0) {
+          d_lo <- mid
+        } else {
+          d_hi <- mid
+          v_hi <- v
+        }
+      }
     }
     if (is.null(chosen)) {
       skipped <- c(skipped, token(lev))
