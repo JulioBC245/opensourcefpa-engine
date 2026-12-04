@@ -326,6 +326,18 @@ fpa_copy <- list(
     fr = "Mois clos, %s : %s EUR du budget. Aucun mois de prévision sur cette ligne.",
     en = "Closed months, %s: %s EUR from budget. No forecast month on this line."
   ),
+  var_s_case_high = c(
+    fr = "Cas haut : la pr\u00e9vision affich\u00e9e applique les largeurs du sc\u00e9nario. La version enregistr\u00e9e reste le cas central.",
+    en = "High case: the forecast on screen applies the scenario widths. The saved version stays the central case."
+  ),
+  var_s_case_low = c(
+    fr = "Cas bas : la pr\u00e9vision affich\u00e9e applique les largeurs du sc\u00e9nario. La version enregistr\u00e9e reste le cas central.",
+    en = "Low case: the forecast on screen applies the scenario widths. The saved version stays the central case."
+  ),
+  var_s_case_mix = c(
+    fr = "Cas m\u00e9lang\u00e9s : une partie de la pr\u00e9vision applique les largeurs du sc\u00e9nario. La version enregistr\u00e9e reste le cas central.",
+    en = "Mixed cases: part of the forecast applies the scenario widths. The saved version stays the central case."
+  ),
   var_s_flat = c(
     fr = "Le budget de cette ligne est plat : %s EUR chaque mois. Le réalisé, lui, va de %s à %s EUR. Les écarts mensuels mesurent donc d'abord la saison, pas la performance du mois.",
     en = "This line's budget is flat: %s EUR every month. Actuals range from %s to %s EUR. Monthly variances therefore measure the season first, not the month's performance."
