@@ -12489,6 +12489,61 @@ ui <- bslib::page_navbar(
       Shiny.setInputValue('nav_mark_ready', Date.now(), {priority: 'event'});
     }
     document.addEventListener('shiny:connected', fpaNavMarkInstall);
+    window.fpaSliderSends = window.fpaSliderSends || [];
+    function fpaIonValue(el) {
+      if (!window.jQuery) return null;
+      var slider = jQuery(el).data('ionRangeSlider');
+      if (!slider || !slider.result) return null;
+      if (slider.options && slider.options.type === 'double') return [slider.result.from, slider.result.to];
+      return slider.result.from;
+    }
+    function fpaCommitIon(el) {
+      if (!window.Shiny) return;
+      var v = fpaIonValue(el);
+      if (v === null) return;
+      var key = JSON.stringify(v);
+      if (el.__fpaSent === key) return;
+      el.__fpaSent = key;
+      window.fpaSliderSends.push(el.id);
+      Shiny.setInputValue(el.id, v, { priority: 'event' });
+    }
+    function fpaGuardIon(el) {
+      if (!el || el.__fpaGuard || !window.jQuery) return;
+      if (!jQuery(el).data('ionRangeSlider')) return;
+      el.__fpaGuard = true;
+      jQuery(el).on('change.fpaGuard', function(e) {
+        if (el.__fpaDragging) { e.stopImmediatePropagation(); return; }
+        var v = fpaIonValue(el);
+        if (v !== null) el.__fpaSent = JSON.stringify(v);
+      });
+      var ev = jQuery._data(el, 'events');
+      if (ev && ev.change && ev.change.length > 1) ev.change.unshift(ev.change.pop());
+    }
+    document.addEventListener('pointerdown', function(e) {
+      var irs = e.target && e.target.closest ? e.target.closest('.irs') : null;
+      if (!irs || !irs.parentElement) return;
+      var input = irs.parentElement.querySelector('input.js-range-slider');
+      if (input) input.__fpaDragging = true;
+    }, true);
+    document.addEventListener('pointerup', function() {
+      document.querySelectorAll('input.js-range-slider').forEach(function(el) {
+        if (!el.__fpaDragging) return;
+        el.__fpaDragging = false;
+        fpaCommitIon(el);
+      });
+    }, true);
+    document.addEventListener('shiny:bound', function(e) {
+      var el = e.target;
+      if (el && el.classList && el.classList.contains('js-range-slider')) fpaGuardIon(el);
+    });
+    function fpaGuardInstall() {
+      if (!window.jQuery || window.__fpaIonGuard) return;
+      window.__fpaIonGuard = true;
+      jQuery(document).on('shiny:bound', function(e) { fpaGuardIon(e.target); });
+      document.querySelectorAll('input.js-range-slider').forEach(fpaGuardIon);
+    }
+    document.addEventListener('shiny:connected', fpaGuardInstall);
+    if (window.jQuery) fpaGuardInstall();
     window.fpaGoTab = function (value) {
       var links = document.querySelectorAll('.navbar-nav > li > a.nav-link');
       for (var i = 0; i < links.length; i++) {
@@ -14060,10 +14115,20 @@ ui <- bslib::page_navbar(
           pass.setAttribute("aria-valuenow", pass.value);
         }
       }
+      function fpaCopperLive(el) {
+        var n = +el.value || 0;
+        var txt = (n > 0 ? "+" + n : n < 0 ? "\u2212" + Math.abs(n) : "0") + " %";
+        var hint = document.getElementById(el.id === "copperDpRange" ? "copperDpHint" : "copperPassHint");
+        if (hint) hint.textContent = txt;
+      }
       $(document).on("input", "#copperDpRange, #copperPassRange", function() {
+        fpaCopperPaint();
+        fpaCopperLive(this);
+      });
+      $(document).on("change", "#copperDpRange, #copperPassRange", function() {
         var key = this.id === "copperDpRange" ? "copper_dp" : "copper_pass";
         if (window.Shiny) Shiny.setInputValue(key, +this.value, { priority: "event" });
-        fpaCopperPaint();
+        if (window.fpaSliderSends) window.fpaSliderSends.push(key);
       });
       $(document).on("click", ".fpa-cu-step", function() {
         var el = document.getElementById($(this).data("target"));
@@ -14071,6 +14136,7 @@ ui <- bslib::page_navbar(
         var next = Math.min(+$(this).data("max"), Math.max(+$(this).data("min"), (+el.value || 0) + (+$(this).data("dir"))));
         el.value = String(next);
         el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
       });
       function fpaCopperBind() {
         if (window.__fpaCopperBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
@@ -14509,9 +14575,17 @@ ui <- bslib::page_navbar(
             var next = Math.min(120, Math.max(0, (+range.value || 0) + (+$(this).data('dir'))));
             range.value = String(next);
             range.dispatchEvent(new Event('input', { bubbles: true }));
+            range.dispatchEvent(new Event('change', { bubbles: true }));
           });
           $(document).on('input', '#runwayDsoRange', function() {
+            var val = document.getElementById('runwayDsoVal');
+            if (val) val.textContent = this.value + ' j';
+            var wrap = document.getElementById('runwayDsoWrap');
+            if (wrap) wrap.style.setProperty('--new', String((+this.value || 0) / 120));
+          });
+          $(document).on('change', '#runwayDsoRange', function() {
             if (window.Shiny) Shiny.setInputValue('runway_dso_new', +this.value, { priority: 'event' });
+            if (window.fpaSliderSends) window.fpaSliderSends.push('runway_dso_new');
           });
           function fpaRunwayBind() {
             if (window.__fpaRunwayBound || !window.Shiny || !Shiny.addCustomMessageHandler) return;
@@ -14585,7 +14659,16 @@ ui <- bslib::page_navbar(
             if (e.name === 'equip_chart') setTimeout(fpaEquipFit, 30);
           });
           $(document).on('input', '.fpa-eq-range', function() {
+            var out = null;
+            var outs = document.getElementsByTagName('output');
+            for (var i = 0; i < outs.length; i++) {
+              if (outs[i].getAttribute('for') === this.id) { out = outs[i]; break; }
+            }
+            if (out) out.textContent = this.value;
+          });
+          $(document).on('change', '.fpa-eq-range', function() {
             if (window.Shiny) Shiny.setInputValue(this.getAttribute('data-key'), +this.value, { priority: 'event' });
+            if (window.fpaSliderSends) window.fpaSliderSends.push(this.getAttribute('data-key'));
           });
           $(document).on('click', '.fpa-eq-step', function() {
             var el = document.getElementById(this.getAttribute('data-target'));
@@ -14595,6 +14678,7 @@ ui <- bslib::page_navbar(
             v = Math.min(+el.max, Math.max(+el.min, v));
             el.value = String(+v.toFixed(2));
             el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
           });
           $(document).on('click', '.fpa-eq .eq-toggle button', function() {
             var v = this.getAttribute('data-view');
