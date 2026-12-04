@@ -110,6 +110,8 @@ jan_cash <- data.frame(
 )
 wc_n <- fpa_synth_wc_open_note(jan_cash, c("2026-01", "2026-02"))
 say(!is.null(wc_n) && grepl("BFR d'ouverture", wc_n$sentence, fixed = TRUE), "January WC release gets a sentence")
+say(!grepl("hôtel", wc_n$sentence, fixed = TRUE) && grepl("entreprise", wc_n$sentence, fixed = TRUE),
+    "opening WC sentence names the company")
 
 L_floor <- L
 L_floor$cash_year_end <- -100

@@ -2934,8 +2934,8 @@ fpa_copy <- list(
     en = "Cash floor: %s EUR. The control lives on Scenarios."
   ),
   synth_wc_open_note = c(
-    fr = "En %s, %s EUR de BFR d'ouverture sont dénoués. C'est un effet de bilan d'ouverture, pas de la trésorerie que l'hôtel gagnera à nouveau.",
-    en = "In %s, %s EUR of opening working capital are released. That is an opening-balance effect, not cash the hotel will earn again."
+    fr = "En %s, %s EUR de BFR d'ouverture sont dénoués. C'est un effet de bilan d'ouverture, pas de la trésorerie que l'entreprise gagnera à nouveau.",
+    en = "In %s, %s EUR of opening working capital are released. That is an opening-balance effect, not cash the company will earn again."
   ),
   synth_hotel_revpar = c(
     fr = "RevPAR des mois ouverts : %s EUR (occupation × tarif).",
