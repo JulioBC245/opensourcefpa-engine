@@ -85,5 +85,12 @@ check("The interest subtotal is not added a second time", near(sum(agg$montant[a
 ctrls <- attr(agg, "fpa_controls")
 check("The subtotal is kept as a control", !is.null(ctrls) && any(ctrls$functional_label == "SUBTOTAL"))
 
+locked_pnl <- pnl
+locked_pnl$FIN[[1]] <- -612049
+locked_pnl <- fpa_pnl_derive(locked_pnl)
+kept <- fpa_pnl_prefer_source(pnl, locked_pnl, aligned, NULL)
+check("a stale frozen close gives January back", near(kept$pnl$FIN[[1]], 331431) && near(kept$pnl$NI[[1]], 147038))
+check("the stale close is flagged", any(kept$findings$code == "pnl_lock_stale" & kept$findings$severity == "warning"))
+
 cat(sprintf("\n%d passed, %d failed\n", pass, fail))
 if (fail) quit(status = 1)

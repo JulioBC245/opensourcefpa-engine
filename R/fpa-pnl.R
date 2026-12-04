@@ -84,6 +84,83 @@ fpa_pnl_align_net_sign <- function(mapped, tol = 1) {
   mapped
 }
 
+#' Control rows for one mapped frame. Absent controls mean there is nothing to prove.
+fpa_pnl_control_rows <- function(mapped) {
+  controls <- attr(mapped, "fpa_controls")
+  if (!is.null(controls) && nrow(controls)) return(controls)
+  if (is.null(mapped) || !nrow(mapped) || !("functional_label" %in% names(mapped))) {
+    return(data.frame())
+  }
+  mapped[mapped$functional_label %in% c("SUBTOTAL", "SECTION"), , drop = FALSE]
+}
+
+#' TRUE when this month's operating result and net result each meet a control total.
+#' A month with no control total is treated as already proved.
+fpa_pnl_identity_ok <- function(pnl, i, controls, tol = 1) {
+  if (is.null(controls) || !nrow(controls) || is.null(pnl) || !nrow(pnl)) return(TRUE)
+  p <- as.character(pnl$periode[[i]])
+  ckeys <- fpa_pnl_period_key(controls$period_end)
+  tgt <- suppressWarnings(as.numeric(controls$montant[ckeys == p]))
+  tgt <- tgt[is.finite(tgt)]
+  if (!length(tgt)) return(TRUE)
+  oi <- suppressWarnings(as.numeric(pnl$OI[[i]]))
+  ni <- suppressWarnings(as.numeric(pnl$NI[[i]]))
+  fin <- suppressWarnings(as.numeric(pnl$FIN[[i]]))
+  excep <- if ("EXCEP" %in% names(pnl)) suppressWarnings(as.numeric(pnl$EXCEP[[i]])) else 0
+  ni_tgt <- fpa_pnl_result_targets(tgt, fin, excep)
+  fpa_pnl_near(oi, tgt, tol) && (!length(ni_tgt) || fpa_pnl_near(ni, ni_tgt, tol))
+}
+
+#' Keep the imported month when a frozen close no longer matches the file.
+#' The frozen file is updated for those months so the next run stays on the file.
+fpa_pnl_prefer_source <- function(fresh, locked, mapped, paths = NULL, tol = 1) {
+  findings <- fpa_findings_empty()
+  if (is.null(locked) || !nrow(locked)) return(list(pnl = locked, findings = findings))
+  if (is.null(fresh) || !nrow(fresh)) return(list(pnl = locked, findings = findings))
+  controls <- fpa_pnl_control_rows(mapped)
+  ids <- intersect(fpa_pnl_input_ids(), names(locked))
+  restored <- character()
+  for (j in seq_len(nrow(locked))) {
+    p <- as.character(locked$periode[[j]])
+    i <- match(p, as.character(fresh$periode))
+    if (is.na(i)) next
+    if (fpa_pnl_identity_ok(locked, j, controls, tol)) next
+    if (!fpa_pnl_identity_ok(fresh, i, controls, tol)) next
+    for (id in ids) locked[[id]][[j]] <- fresh[[id]][[i]]
+    restored <- c(restored, p)
+  }
+  if (length(restored)) {
+    locked <- fpa_pnl_derive(locked)
+    for (p in restored) {
+      findings <- rbind(findings, fpa_finding(
+        "pnl_lock_stale", "warning", fpa_txt("pnl_lock_stale", p)
+      ))
+    }
+    fpa_pnl_rewrite_lock(paths, fresh, restored, ids)
+  }
+  list(pnl = locked, findings = findings)
+}
+
+fpa_pnl_rewrite_lock <- function(paths, fresh, periods, ids) {
+  if (is.null(paths) || is.null(paths$work) || !length(periods)) return(invisible(0L))
+  lock_path <- file.path(paths$work, "standing-lock.csv")
+  if (!file.exists(lock_path)) return(invisible(0L))
+  lock <- tryCatch(utils::read.csv(lock_path, stringsAsFactors = FALSE), error = function(e) NULL)
+  if (is.null(lock) || !all(c("periode", "line_id", "montant") %in% names(lock))) return(invisible(0L))
+  n <- 0L
+  for (i in seq_len(nrow(lock))) {
+    p <- as.character(lock$periode[[i]])
+    id <- as.character(lock$line_id[[i]])
+    if (!(p %in% periods) || !(id %in% ids) || !(id %in% names(fresh))) next
+    j <- match(p, as.character(fresh$periode))
+    if (is.na(j)) next
+    lock$montant[[i]] <- suppressWarnings(as.numeric(fresh[[id]][[j]]))
+    n <- n + 1L
+  }
+  if (n > 0L) utils::write.csv(lock, lock_path, row.names = FALSE)
+  invisible(n)
+}
+
 #' Flag a month whose calculated operating result or net result misses every
 #' control total in the file. Months with no control total are left alone.
 fpa_pnl_source_gate <- function(pnl, mapped, tol = 1) {

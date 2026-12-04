@@ -346,6 +346,10 @@ fpa_copy <- list(
     fr = "%s : le r\u00e9sultat net calcul\u00e9 (%s) ne retrouve pas le r\u00e9sultat net du fichier.",
     en = "%s: the calculated net result (%s) does not match the net result in the file."
   ),
+  pnl_lock_stale = c(
+    fr = "%s : le montant fig\u00e9 ne retrouve pas le fichier. Le mois import\u00e9 est conserv\u00e9.",
+    en = "%s: the frozen amount does not match the file. The imported month is kept."
+  ),
   var_s_flat = c(
     fr = "Le budget de cette ligne est plat : %s EUR chaque mois. Le réalisé, lui, va de %s à %s EUR. Les écarts mensuels mesurent donc d'abord la saison, pas la performance du mois.",
     en = "This line's budget is flat: %s EUR every month. Actuals range from %s to %s EUR. Monthly variances therefore measure the season first, not the month's performance."
