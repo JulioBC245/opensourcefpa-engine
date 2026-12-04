@@ -21,6 +21,8 @@ both <- data.frame(
 )
 check("an open year that the frame contains is the one drawn", identical(fpa_pnl_cone_year(both, "2026-01"), "2026"))
 check("an empty frame returns no year", identical(fpa_pnl_cone_year(NULL, character()), ""))
+check("an empty year is a missing date", is.na(fpa_cone_year_start("")))
+check("a real year starts on 1 January", identical(fpa_cone_year_start("2026"), as.Date("2026-01-01")))
 msg <- sprintf(fpa_txt("pnl_cone_closed"), "2025")
 check("the closed-year sentence names the year and the voted budget", grepl("2025", msg, fixed = TRUE) && grepl("orange", msg, fixed = TRUE))
 

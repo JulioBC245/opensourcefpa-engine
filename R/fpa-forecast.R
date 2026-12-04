@@ -132,6 +132,14 @@ fpa_pnl_cone_year <- function(base, open = character()) {
   years[[length(years)]]
 }
 
+#' First day of the cone year. An empty or non-year string is a missing date,
+#' never a parse error.
+fpa_cone_year_start <- function(year) {
+  year <- as.character(year %||% "")
+  if (length(year) != 1L || !grepl("^[0-9]{4}$", year)) return(as.Date(NA))
+  as.Date(paste0(year, "-01-01"))
+}
+
 #' Same calendar month last year, only on a forecast month that is still empty.
 #' Used when the line's phasing method is a seasonal index.
 fpa_pnl_apply_seasonal_forecast <- function(pnl, forecast_periods, line_ids) {

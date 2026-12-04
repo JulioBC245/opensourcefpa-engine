@@ -576,7 +576,16 @@ fpa_local_overlay_path <- function(config) {
 
 fpa_local_overlay_natural <- function(config) {
   if (!is.null(config$`.config_path`) && nzchar(config$`.config_path`)) {
-    return(file.path(dirname(config$`.config_path`), "fpa-config.local.json"))
+    base <- dirname(config$`.config_path`)
+    beside <- file.path(base, "fpa-config.local.json")
+    legacy <- file.path(base, "_FPA", "fpa-config.local.json")
+    if (file.exists(beside)) return(beside)
+    if (file.exists(legacy)) return(legacy)
+    if (file.exists(file.path(base, "_FPA", "work", "pnl-monthly.csv")) &&
+        !file.exists(file.path(base, "work", "pnl-monthly.csv"))) {
+      return(legacy)
+    }
+    return(beside)
   }
   paths <- tryCatch(fpa_paths(config), error = function(e) NULL)
   if (!is.null(paths) && !is.null(paths$config_dir)) {
