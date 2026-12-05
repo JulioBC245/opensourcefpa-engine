@@ -2347,6 +2347,7 @@ fpa_shiny_saved_ids <- function(saved) {
 fpa_shiny_apply_confirmations <- function(grades, saved) {
   if (is.null(grades) || !nrow(grades)) return(grades)
   grades$saved_verdict <- ""
+  grades$saved_fresh <- FALSE
   if (!length(saved)) return(grades)
   for (item in saved) {
     sid <- as.character(item$series_id %||% "")
@@ -2354,6 +2355,7 @@ fpa_shiny_apply_confirmations <- function(grades, saved) {
     if (!length(hit)) next
     v <- as.character(item$verdict %||% "")
     grades$saved_verdict[hit[[1]]] <- v
+    grades$saved_fresh[hit[[1]]] <- isTRUE(item$overrides_badge)
     tier <- as.character(grades$tier[hit[[1]]] %||% "")
     if (identical(tier, "mechanism")) next
     if (identical(v, "Keep")) grades$tier[hit[[1]]] <- "confirmed"
@@ -2838,12 +2840,13 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     in_formula <- fpa_shiny_in_formula(g)
     open_test <- fpa_shiny_state_flag(g, "state_proved") && !fpa_shiny_state_flag(g, "state_stat")
     saved_v <- if ("saved_verdict" %in% names(g)) as.character(g$saved_verdict[[1]] %||% "") else ""
+    saved_fresh <- "saved_fresh" %in% names(g) && isTRUE(g$saved_fresh[[1]])
     pil <- fpa_drv_pillars(g, formulas)
     bil <- fpa_drv_bilan(g, pil)
     bil_kind <- bil$kind
     bil_label <- bil$label
     bil_tip <- bil$tip
-    if (identical(bil$kind, "decide") && nzchar(saved_v)) {
+    if (identical(bil$kind, "decide") && nzchar(saved_v) && saved_fresh) {
       bil_label <- fpa_shiny_verdict_fr(saved_v)
       bil_kind <- switch(
         saved_v,
@@ -2973,7 +2976,8 @@ fpa_shiny_formula_eq <- function(f, cap = TRUE) {
 fpa_shiny_driver_lead <- function(grades, formulas) {
   if (is.null(grades) || !nrow(grades) || !"state_used" %in% names(grades)) return(NULL)
   flag <- function(col) as.logical(grades[[col]]) %in% TRUE
-  used <- grades[flag("state_used"), , drop = FALSE]
+  failed <- if ("state_failed" %in% names(grades)) flag("state_failed") else rep(FALSE, nrow(grades))
+  used <- grades[flag("state_used") & !failed, , drop = FALSE]
   s1 <- if (nrow(used)) {
     fpa_screen("drv_lead_uses", paste(vapply(as.character(used$series_name), fpa_shiny_bottom_label, ""), collapse = ", "))
   } else {
@@ -29965,6 +29969,7 @@ server <- function(input, output, session) {
     )
     if (!is.null(lag)) row$engine_lag <- lag
     if (!inconclusive && !is.null(lag)) row$lag <- lag
+    row$overrides_badge <- TRUE
     existing <- Filter(function(item) !identical(as.character(item$series_id), row$series_id), existing)
     existing[[length(existing) + 1]] <- row
     jsonlite::write_json(existing, dest, auto_unbox = TRUE, pretty = TRUE)

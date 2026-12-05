@@ -89,19 +89,39 @@ called <- list(
   list(series_id = as.character(row_of("cout_moyen")$series_id[[1]]), verdict = "Reject")
 )
 settled <- html(fpa_shiny_driver_work(fpa_shiny_apply_confirmations(grades, called), called, "", formulas))
-check("a saved call replaces À trancher with the verdict",
-      count("fpa-bil is-decide", settled) == 0L &&
-        grepl("fpa-bil is-called", settled, fixed = TRUE) &&
-        grepl(">Garder<", settled, fixed = TRUE) &&
-        grepl("fpa-bil is-parked", settled, fixed = TRUE) &&
-        grepl(">Écarter<", settled, fixed = TRUE))
+check("an earlier save leaves the engine badge in place",
+      count("fpa-bil is-decide", settled) == 2L &&
+        !grepl(">Garder<", settled, fixed = TRUE) &&
+        !grepl(">Écarter<", settled, fixed = TRUE) &&
+        grepl("Votre avis : Garder", settled, fixed = TRUE) &&
+        grepl("Votre avis : Écarter", settled, fixed = TRUE))
+fresh <- called
+fresh[[1]]$overrides_badge <- TRUE
+fresh[[2]]$overrides_badge <- TRUE
+settled_new <- html(fpa_shiny_driver_work(fpa_shiny_apply_confirmations(grades, fresh), fresh, "", formulas))
+check("a new save replaces À trancher with the verdict",
+      count("fpa-bil is-decide", settled_new) == 0L &&
+        grepl("fpa-bil is-called", settled_new, fixed = TRUE) &&
+        grepl(">Garder<", settled_new, fixed = TRUE) &&
+        grepl("fpa-bil is-parked", settled_new, fixed = TRUE) &&
+        grepl(">Écarter<", settled_new, fixed = TRUE))
 check("saved-call tooltip names the verdict and says it is recorded",
-      grepl("Vous avez tranché : Garder.", settled, fixed = TRUE) &&
-        grepl("cet avis est enregistré.", settled, fixed = TRUE))
+      grepl("Vous avez tranché : Garder.", settled_new, fixed = TRUE) &&
+        grepl("cet avis est enregistré.", settled_new, fixed = TRUE))
 
 lead_open <- html(fpa_shiny_driver_lead(grades, formulas))
 check("before any call, the failed formula is still an open choice",
       grepl("Il vous reste", lead_open, fixed = TRUE) && grepl("s'écarte des comptes", lead_open, fixed = TRUE))
+probe <- grades
+probe$state_used <- FALSE
+probe$state_failed <- FALSE
+probe$state_used[probe$series_name == "effectif"] <- TRUE
+probe$state_failed[probe$series_name == "effectif"] <- TRUE
+probe$state_used[probe$series_name == "tarif"] <- TRUE
+probe_lead <- html(fpa_shiny_driver_lead(probe, formulas))
+uses <- regmatches(probe_lead, regexpr("La prévision se sert de [^<]+", probe_lead))
+check("a series whose formula misses the accounts leaves the forecast sentence",
+      length(uses) == 1L && !grepl("effectif", uses, fixed = TRUE) && grepl("tarif", uses, fixed = TRUE))
 lead_pay <- html(fpa_shiny_driver_lead(fpa_shiny_apply_confirmations(grades, called), formulas))
 check("calls on both payroll series drop that formula from the open list",
       !grepl("s'écarte des comptes", lead_pay, fixed = TRUE) && grepl("2 séries", lead_pay, fixed = TRUE))
