@@ -45,6 +45,12 @@ only_failed$state_proved <- c(FALSE, FALSE)
 only_failed <- only_failed[1, , drop = FALSE]
 check("only failed formulas get their own sentence",
       grepl("ne retrouve pas les comptes", html(fpa_shiny_driver_lead(only_failed, NULL)), fixed = TRUE))
+app_src <- paste(readLines(file.path(root, "app.R"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
+check("below 520 px each series is its own block",
+      grepl("fpa-w-kicker", app_src, fixed = TRUE) &&
+        grepl("grid-template-areas", app_src, fixed = TRUE) &&
+        grepl("@media (max-width: 520px)", app_src, fixed = TRUE) &&
+        grepl("'formula formula formula'", app_src, fixed = TRUE))
 
 opt <- fpa_skip_if_no_optional_data("driver work table checks")
 work <- file.path(opt, "work", "drivers")

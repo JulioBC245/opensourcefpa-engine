@@ -2869,9 +2869,18 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     tier_tag <- if (length(tk) && !is.na(tk)) {
       shiny::tags$span(class = paste0("fpa-w-tier is-", as.character(g$tier)), fpa_drv_term(tk))
     }
-    pil_cell <- function(p, first = FALSE) {
+    pil_cell <- function(p, kind, first = FALSE) {
+      kicker <- switch(
+        kind,
+        formula = "drv_col_formula",
+        line = "drv_col_line",
+        indep = "drv_col_indep",
+        result = "drv_col_result",
+        "drv_col_formula"
+      )
       shiny::tags$td(
-        class = paste("fpa-w-pil", if (first) "fpa-w-first"),
+        class = paste("fpa-w-pil", paste0("is-", kind), if (first) "fpa-w-first"),
+        shiny::tags$span(class = "fpa-w-kicker", fpa_screen(kicker)),
         shiny::tags$span(
           class = paste0("fpa-pil is-", p$state), tabindex = "0",
           `data-tip` = p$tip, `aria-label` = p$word,
@@ -2891,12 +2900,13 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
         shiny::tags$div(class = "fpa-w-series", paste0(i, ". ", fpa_shiny_bottom_label(g$series_name))),
         shiny::tags$div(class = "fpa-w-sub", tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line)))
       ),
-      pil_cell(pil$formula),
-      pil_cell(pil$line, first = TRUE),
-      pil_cell(pil$indep),
-      pil_cell(pil$result),
+      pil_cell(pil$formula, "formula"),
+      pil_cell(pil$line, "line", first = TRUE),
+      pil_cell(pil$indep, "indep"),
+      pil_cell(pil$result, "result"),
       shiny::tags$td(
         class = "fpa-w-bil fpa-w-first",
+        shiny::tags$span(class = "fpa-w-kicker", fpa_screen("drv_col_bilan")),
         shiny::tags$span(class = paste0("fpa-bil is-", bil_kind), tabindex = "0", `data-tip` = bil_tip, bil_label),
         shiny::tags$div(class = "fpa-w-sub", bil$score),
         shiny::tags$div(class = "fpa-w-sub", avis),
@@ -11900,6 +11910,44 @@ ui <- bslib::page_navbar(
       }
       .fpa-w-leg { display:inline-flex; align-items:center; gap:5px; }
       .fpa-w-leg-hover { color:#5c6b73; font-style:italic; }
+      .fpa-w-kicker { display:none; }
+      @media (max-width: 520px) {
+        .fpa-drv-work .fpa-work,
+        .fpa-drv-work .fpa-work tbody { display:block; width:100%; }
+        .fpa-drv-work .fpa-work thead { display:none; }
+        .fpa-drv-work .fpa-work tbody tr {
+          display:grid;
+          grid-template-columns:2.2rem minmax(0,1fr) auto;
+          grid-template-areas:
+            'check name act'
+            'formula formula formula'
+            'line indep result'
+            'bil bil bil';
+          column-gap:8px; row-gap:6px;
+          width:100%; padding:8px 0 10px; border-bottom:1px solid #e1e8eb;
+        }
+        .fpa-drv-work .fpa-work tbody td {
+          display:block; width:auto; min-width:0; border:0; padding:0; box-sizing:border-box;
+        }
+        .fpa-drv-work .fpa-work td.fpa-w-check { grid-area:check; }
+        .fpa-drv-work .fpa-work td.fpa-w-name { grid-area:name; width:auto; }
+        .fpa-drv-work .fpa-work td.fpa-w-act {
+          grid-area:act; width:auto; white-space:normal;
+          display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px;
+        }
+        .fpa-drv-work .fpa-work td.fpa-w-act .fpa-path-btn { margin:0; }
+        .fpa-drv-work .fpa-work td.is-formula { grid-area:formula; }
+        .fpa-drv-work .fpa-work td.is-line { grid-area:line; }
+        .fpa-drv-work .fpa-work td.is-indep { grid-area:indep; }
+        .fpa-drv-work .fpa-work td.is-result { grid-area:result; }
+        .fpa-drv-work .fpa-work td.fpa-w-bil { grid-area:bil; width:auto; padding-left:0; }
+        .fpa-drv-work .fpa-w-kicker {
+          display:block; font-size:10.5px; font-weight:700; letter-spacing:0.04em;
+          text-transform:uppercase; color:#5c6b73; margin:0 0 2px;
+        }
+        .fpa-drv-work .fpa-w-series { overflow-wrap:anywhere; }
+        .fpa-drv-work .fpa-pil { align-items:flex-start; }
+      }
       .fpa-work tbody tr:nth-child(even) td { background:#f6f9fa; }
       .fpa-work tbody tr.is-on td {
         background:#d5e4ea;
