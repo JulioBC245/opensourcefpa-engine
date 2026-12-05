@@ -73,5 +73,22 @@ hotel_math <- fpa_chart_math_be(four, st4, data.frame(
 hg <- paste(hotel_math$gloss("2026-01"), collapse = " ")
 say(grepl("nuit", hg), "a nights file keeps the nights wording")
 
+if (requireNamespace("plotly", quietly = TRUE)) {
+  wide <- pnl
+  wide$OI <- c(10, 12, 11, 14)
+  fit <- fpa_chart_fit(wide, st4)
+  drawn <- plotly::plotly_build(fpa_chart_plot_be(fit, FALSE, wide, st4, qty))
+  traces <- drawn$x$data
+  months <- Filter(function(tr) identical(tr$name, "be-month"), traces)
+  say(length(months) == 1L && identical(months[[1]]$mode, "markers"), "month dots carry no name on the point")
+  tip <- paste(unlist(months[[1]]$hovertext), collapse = " ")
+  say(grepl("janv", tip), "the month name stays in the hover")
+  bars <- lapply(traces, function(tr) tr$colorbar)
+  bars <- Filter(function(bar) is.list(bar) && !is.null(bar$x), bars)
+  say(length(bars) == 1L && is.finite(bars[[1]]$x) && bars[[1]]$x > 1, "the colour bar sits to the right of the cube")
+  say(identical(drawn$x$layout$margin$r, 78), "the break-even chart keeps a right margin for the scale")
+  say(!any(vapply(traces, function(tr) identical(tr$mode, "markers+text"), logical(1))), "no month name is drawn on a dot")
+}
+
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

@@ -328,13 +328,14 @@ fpa_chart_slice <- function(df, periode) {
   df[as.character(df$periode) %in% periode, , drop = FALSE]
 }
 
-fpa_chart_dark <- function(p, scene) {
+fpa_chart_dark <- function(p, scene, margin = NULL) {
+  if (is.null(margin)) margin <- list(l = 8, r = 28, t = 46, b = 28)
   plotly::layout(
     p,
     paper_bgcolor = "#0f2f3a",
     plot_bgcolor = "#0f2f3a",
     font = list(color = "#e6edef", family = "Segoe UI, sans-serif"),
-    margin = list(l = 8, r = 28, t = 46, b = 28),
+    margin = margin,
     legend = list(
       font = list(color = "#e6edef", size = 12),
       bgcolor = "rgba(15,47,58,0.85)",
@@ -551,7 +552,11 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
       show = TRUE, usecolormap = FALSE, color = "#c9a227", width = 4,
       start = 0, end = 0, size = 1, project = list(z = FALSE)
     )),
-    colorbar = list(title = fpa_screen("chart_ax_oi"), tickfont = list(color = "#e6edef"), titlefont = list(color = "#e6edef")),
+    colorbar = list(
+      title = list(text = fpa_screen("chart_ax_oi"), side = "top", font = list(color = "#e6edef", size = 11)),
+      tickfont = list(color = "#e6edef", size = 10),
+      thickness = 12, len = 0.42, x = 1.02, xanchor = "left", xpad = 6, outlinewidth = 0
+    ),
     name = fpa_screen("chart_name_oi")
   )
   be_p <- price[(1 + price) > fit$v]
@@ -564,11 +569,6 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
       line = list(color = "#c9a227", width = 8),
       name = fpa_screen("chart_name_line"),
       hoverinfo = "skip"
-    )
-    mid <- max(1L, ceiling(sum(keep) / 2))
-    p <- fpa_chart_text(
-      p, be_p[keep][mid], be_q[keep][mid], 0,
-      fpa_screen("chart_name_line"), color = "#c9a227", size = 13
     )
   }
   # Cross on the dotted income surface, along average price and average volume.
@@ -633,11 +633,8 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
         p,
         x = pts$p[idx], y = pts$q[idx],
         z = vapply(idx, function(i) fpa_chart_oi(fit, pts$p[[i]], pts$q[[i]]), numeric(1)),
-        type = "scatter3d", mode = "markers+text",
+        type = "scatter3d", mode = "markers",
         marker = list(size = 8, color = fill, opacity = 1, line = list(color = edge, width = 2)),
-        text = fpa_chart_mon(pts$per[idx]),
-        textfont = list(color = "#f7f1df", size = 12),
-        textposition = "top center",
         name = "be-month",
         showlegend = FALSE,
         hovertext = tips,
@@ -662,9 +659,10 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
     yaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_volume"), q_lo, q_hi),
     zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_oi"), " (EUR)")),
     camera = fpa_chart_eye(),
-    aspectmode = "cube"
+    aspectmode = "cube",
+    domain = list(x = c(0, 0.82), y = c(0, 1))
   )
-  fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  fpa_chart_spin(fpa_chart_dark(p, scene, margin = list(l = 0, r = 78, t = 36, b = 4)), spin)
 }
 
 fpa_chart_driver_move <- function(cur, prev, labels) {
