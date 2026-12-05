@@ -13663,6 +13663,14 @@ ui <- bslib::page_navbar(
     shiny::tags$style(HTML("
       .tab-pane:has(.fpa-cash) { height:auto !important; overflow:visible !important; }
       .fpa-cash { padding-bottom:2rem; width:100%; }
+      @media (max-width: 520px) {
+        .fpa-cash { display:flex; flex-direction:column; }
+        .fpa-cash-path { order:1; }
+        .fpa-cash .fpa-scn-plot { order:2; }
+        .fpa-cash-later { order:3; }
+        .fpa-cash .fpa-synth-yscale, .fpa-cash .fpa-stmt-modes, .fpa-cash .fpa-scn-bar { order:4; }
+        .fpa-cash #plot_bridge, .fpa-cash .js-plotly-plot, .fpa-cash .plot-container { height:380px !important; }
+      }
       #bridge_plot, #bridge_plot .html-widget, #plot_bridge,
       .fpa-cash .js-plotly-plot, .fpa-cash .plot-container, .fpa-cash .svg-container {
         width: 100% !important; max-width: none !important;
@@ -21726,6 +21734,7 @@ server <- function(input, output, session) {
     cur_start <- as.character(shiny::isolate(input$bridge_start %||% ""))
     if (!nzchar(cur_start) || !cur_start %in% pers) cur_start <- start_default
     shiny::div(
+      class = "fpa-cash-later",
       style = "display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;",
       shiny::selectInput(
         "bridge_view", "Vue",
@@ -21811,10 +21820,11 @@ server <- function(input, output, session) {
         paste(bits, collapse = " ")
       )
     })
-    if (is.null(built)) return(shiny::tagList(shiny::tags$p(fpa_screen("loc_no_cash")), note))
+    if (is.null(built)) return(shiny::div(class = "fpa-cash-later", shiny::tags$p(fpa_screen("loc_no_cash")), note))
     if (length(built$periods) == 1) {
       row <- fpa_shiny_bridge_row(cash, built$periods[[1]])
-      return(shiny::tagList(
+      return(shiny::div(
+        class = "fpa-cash-later",
         shiny::tags$p(
           style = "margin:0.7rem 0 0.2rem;",
           shiny::tags$strong(row$periode),
@@ -21837,7 +21847,8 @@ server <- function(input, output, session) {
       if (isTRUE(tiers$zoom)) fpa_screen("loc_hover_or_zoom") else "",
       if (isTRUE(tiers$values)) fpa_screen("loc_bridge_narrow_values") else ""
     )
-    shiny::tagList(
+    shiny::div(
+      class = "fpa-cash-later",
       shiny::tags$p(
         style = "margin:0.7rem 0 0.2rem;",
         shiny::tags$strong(paste(built$periods[[1]], "→", built$periods[[length(built$periods)]])),
@@ -24249,10 +24260,13 @@ server <- function(input, output, session) {
     path <- fpa_shiny_path_sentence(v)
     if (!nzchar(path)) return(NULL)
     shiny::tagList(
-      shiny::tags$p(style = "margin:0.2rem 0 0.35rem;line-height:1.45;font-weight:600;color:#1f4e5f;", path),
-      shiny::tags$p(style = "margin:0 0 0.6rem;line-height:1.4;color:#3d4c54;", fpa_screen("pnl_partner_where")),
-      shiny::tags$p(style = "margin:0 0 0.6rem;line-height:1.4;color:#3d4c54;", fpa_screen("scen_bridge_note")),
-      fpa_shiny_flat_ui(v, pack()$config)
+      shiny::tags$p(class = "fpa-cash-path", style = "margin:0.2rem 0 0.35rem;line-height:1.45;font-weight:600;color:#1f4e5f;", path),
+      shiny::div(
+        class = "fpa-cash-later",
+        shiny::tags$p(style = "margin:0 0 0.6rem;line-height:1.4;color:#3d4c54;", fpa_screen("pnl_partner_where")),
+        shiny::tags$p(style = "margin:0 0 0.6rem;line-height:1.4;color:#3d4c54;", fpa_screen("scen_bridge_note")),
+        fpa_shiny_flat_ui(v, pack()$config)
+      )
     )
   })
 
