@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-runway.R — Cash runway (Trésorerie): months until the floor, DSO lever.
-# LAST CHANGE: 2026-12-03
+# LAST CHANGE: 2026-12-05
 #
 # Same arithmetic as the website calculator: 30-day months, amounts to the cent.
 # This is not fpa_build_wc(). That function uses the calendar length of the month.
@@ -431,10 +431,49 @@ fpa_treso_plot_span <- function(res) {
 #' Missing inputs stay NA. The website example figures are never filled in.
 #' Sum the statement lines the user's map sends to these ids, for one month.
 #' This is the file amount, before the engine folds other rules into the same column.
+#' A workbook is not a CSV. read.csv on it warns and returns no rows.
+.fpa_treso_book <- new.env(parent = emptyenv())
+
+fpa_treso_line_sum_book <- function(config, path, period, ids) {
+  map <- config$line_map
+  wanted <- tryCatch(
+    names(map)[vapply(map, function(v) as.character(v) %in% ids, logical(1))],
+    error = function(e) character()
+  )
+  if (!length(wanted)) return(NA_real_)
+  info <- tryCatch(file.info(path), error = function(e) NULL)
+  key <- paste(
+    normalizePath(path, winslash = "/", mustWork = FALSE),
+    if (is.null(info)) "" else paste(info$mtime, info$size),
+    sep = "|"
+  )
+  long <- NULL
+  if (identical(get0("key", envir = .fpa_treso_book, inherits = FALSE), key)) {
+    long <- get0("long", envir = .fpa_treso_book, inherits = FALSE)
+  } else {
+    rd <- tryCatch(fpa_read_financial_source(config, "pnl_actuals"), error = function(e) NULL)
+    long <- if (is.list(rd) && isTRUE(rd$ok)) rd$long else NULL
+    assign("key", key, envir = .fpa_treso_book)
+    assign("long", long, envir = .fpa_treso_book)
+  }
+  if (!is.data.frame(long) || !all(c("libelle", "period_end", "montant") %in% names(long))) return(NA_real_)
+  pe <- as.character(long$period_end)
+  parsed <- suppressWarnings(as.Date(pe))
+  month <- ifelse(is.na(parsed), NA_character_, format(parsed, "%Y-%m"))
+  grain <- if ("grain" %in% names(long)) as.character(long$grain) else rep("", nrow(long))
+  hit <- as.character(long$libelle) %in% wanted & (pe == period | (month == period & grain != "year"))
+  vals <- suppressWarnings(as.numeric(long$montant[hit]))
+  if (!any(is.finite(vals))) return(NA_real_)
+  sum(vals[is.finite(vals)])
+}
+
 fpa_treso_line_sum <- function(config, period, ids) {
   if (is.null(config) || is.null(config$line_map) || !nzchar(period %||% "")) return(NA_real_)
   path <- as.character(config$paths$pnl_actuals %||% "")
   if (!nzchar(path) || !file.exists(path)) return(NA_real_)
+  if (identical(tryCatch(fpa_sniff_kind(path), error = function(e) "csv"), "excel")) {
+    return(fpa_treso_line_sum_book(config, path, period, ids))
+  }
   raw <- tryCatch(utils::read.csv(path, stringsAsFactors = FALSE, fileEncoding = "UTF-8"), error = function(e) NULL)
   if (!is.data.frame(raw)) return(NA_real_)
   src <- NULL
