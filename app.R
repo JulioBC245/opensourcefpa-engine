@@ -2430,7 +2430,7 @@ fpa_shiny_cap_rows <- function(rows, cap = 8L) {
 }
 
 #' Top of Drivers: what a driver is, the three families as tiles, and the progress.
-fpa_shiny_driver_hero <- function(grades, formulas, n_saved, n_all) {
+fpa_shiny_driver_hero <- function(grades, formulas, n_saved, n_all, source_names = NULL) {
   tiles <- NULL
   if (!is.null(grades) && nrow(grades) && "tier" %in% names(grades)) {
     tile <- function(tier, title_key, sub_key, term_key) {
@@ -2444,7 +2444,11 @@ fpa_shiny_driver_hero <- function(grades, formulas, n_saved, n_all) {
               "var d=document.getElementById('drv-more'); if(d) d.open=true; Shiny.setInputValue('drv_pick', '%s', {priority:'event'});",
               safe
             ),
-            fpa_shiny_bottom_label(sub$series_name[[i]])
+            fpa_shiny_name_source(
+              sub$series_name[[i]],
+              if ("source_id" %in% names(sub)) sub$source_id[[i]] else "",
+              source_names
+            )
           )
         })
       } else {
@@ -2469,7 +2473,7 @@ fpa_shiny_driver_hero <- function(grades, formulas, n_saved, n_all) {
       tile("watch", "drv_tile_watch", "drv_tile_watch_sub", "veille")
     )
   }
-  lead <- fpa_shiny_driver_lead(grades, formulas)
+  lead <- fpa_shiny_driver_lead(grades, formulas, source_names)
   progress <- if (n_all > 0L && n_saved >= n_all) {
     fpa_screen("path_drv_all")
   } else if (n_all > 0L && identical(as.integer(n_saved), 1L)) {
@@ -2979,14 +2983,46 @@ fpa_shiny_formula_eq <- function(f, cap = TRUE) {
 
 #' Three sentences at the top of Drivers: what the forecast reads, what proves it,
 #' what still needs a choice. Built from fpa_driver_state columns.
-fpa_shiny_driver_lead <- function(grades, formulas) {
+fpa_shiny_source_lookup <- function(config) {
+  sources <- if (is.null(config)) NULL else config$sources
+  if (is.null(sources) || !length(sources)) return(character())
+  ids <- character()
+  nms <- character()
+  for (s in sources) {
+    id <- as.character(s$source_id %||% "")
+    if (!nzchar(id)) next
+    nm <- as.character(s$source_name %||% "")
+    ids <- c(ids, id)
+    nms <- c(nms, if (nzchar(nm)) nm else id)
+  }
+  if (!length(ids)) return(character())
+  stats::setNames(nms, ids)
+}
+
+fpa_shiny_name_source <- function(series_name, source_id = "", source_names = NULL) {
+  label <- fpa_shiny_bottom_label(series_name)
+  sid <- as.character(source_id %||% "")
+  if (length(sid) != 1L) sid <- ""
+  src <- ""
+  if (!is.null(source_names) && nzchar(sid) && sid %in% names(source_names)) {
+    src <- as.character(source_names[[sid]] %||% "")
+  }
+  if (!nzchar(src)) src <- sid
+  if (!nzchar(src) || identical(src, label)) return(label)
+  paste(label, src, sep = " \u00b7 ")
+}
+
+fpa_shiny_driver_lead <- function(grades, formulas, source_names = NULL) {
   if (is.null(grades) || !nrow(grades) || !"state_used" %in% names(grades)) return(NULL)
   flag <- function(col) as.logical(grades[[col]]) %in% TRUE
   failed <- if ("state_failed" %in% names(grades)) flag("state_failed") else rep(FALSE, nrow(grades))
   # A declared formula that misses the books does not count as a series the forecast uses.
   used <- grades[flag("state_used") & !failed, , drop = FALSE]
   s1 <- if (nrow(used)) {
-    fpa_screen("drv_lead_uses", paste(vapply(as.character(used$series_name), fpa_shiny_bottom_label, ""), collapse = ", "))
+    fpa_screen("drv_lead_uses", paste(vapply(seq_len(nrow(used)), function(i) {
+      sid <- if ("source_id" %in% names(used)) used$source_id[[i]] else ""
+      fpa_shiny_name_source(used$series_name[[i]], sid, source_names)
+    }, ""), collapse = ", "))
   } else if (any(flag("state_used") & failed)) {
     fpa_screen("drv_lead_uses_failed")
   } else {
@@ -13098,6 +13134,7 @@ ui <- bslib::page_navbar(
       .fpa-hero-chip {
         border:1px solid #1f4e5f; background:#fff; color:#1f4e5f; border-radius:8px;
         padding:3px 10px; font-size:12.5px; font-weight:600; cursor:pointer;
+        max-width:100%; white-space:normal; text-align:left; overflow-wrap:anywhere;
       }
       .fpa-hero-chip:hover { background:#1f4e5f; color:#fff; }
       .fpa-hero-none { font-size:12.5px; color:#5c6b73; }
@@ -29966,7 +30003,7 @@ server <- function(input, output, session) {
     n_saved <- length(intersect(fpa_shiny_saved_ids(confirmations()), if (n_all) as.character(p$grades$series_id) else character()))
     fpa_shiny_driver_hero(
       if (isTRUE(p$drivers_ok)) fpa_shiny_apply_confirmations(p$grades, confirmations()) else NULL,
-      p$formulas, n_saved, n_all
+      p$formulas, n_saved, n_all, fpa_shiny_source_lookup(p$config)
     )
   })
 
