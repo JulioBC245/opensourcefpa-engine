@@ -2767,6 +2767,10 @@ fpa_copy <- list(
     fr = "La prévision ne se sert d'aucune série de volume : chaque ligne suit sa propre saison.",
     en = "The forecast uses no volume series: each line follows its own season."
   ),
+  drv_lead_uses_failed = c(
+    fr = "Aucune de ces séries n’entre dans la phrase : leur formule déclarée ne retrouve pas les comptes.",
+    en = "None of these series enter the sentence: their declared formula does not match the books."
+  ),
   drv_lead_proves = c(
     fr = "Formules vérifiées : %s. Sur %s mois clos, le calcul s'écarte des comptes de %s %% en médiane.",
     en = "Checked formulas: %s. Over %s closed months, the calculation misses the books by %s%% at the median."

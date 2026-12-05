@@ -28,6 +28,24 @@ check <- function(label, ok) {
 html <- function(x) as.character(htmltools::renderTags(x)$html)
 count <- function(pattern, s) lengths(regmatches(s, gregexpr(pattern, s, fixed = TRUE)))
 
+mini <- data.frame(
+  series_name = c("prix", "quantite"),
+  state_used = c(TRUE, TRUE),
+  state_failed = c(TRUE, FALSE),
+  state_proved = c(FALSE, TRUE),
+  state_stat = c(FALSE, TRUE),
+  stringsAsFactors = FALSE
+)
+mini_html <- html(fpa_shiny_driver_lead(mini, NULL))
+mini_first <- regmatches(mini_html, regexpr("<p>[^<]*</p>", mini_html))
+check("failed formula stays out of the forecast sentence",
+      grepl("quantite", mini_first, fixed = TRUE) && !grepl("prix", mini_first, fixed = TRUE))
+only_failed <- mini
+only_failed$state_proved <- c(FALSE, FALSE)
+only_failed <- only_failed[1, , drop = FALSE]
+check("only failed formulas get their own sentence",
+      grepl("ne retrouve pas les comptes", html(fpa_shiny_driver_lead(only_failed, NULL)), fixed = TRUE))
+
 opt <- fpa_skip_if_no_optional_data("driver work table checks")
 work <- file.path(opt, "work", "drivers")
 grades <- utils::read.csv(file.path(work, "driver-grades.csv"), stringsAsFactors = FALSE)
@@ -89,15 +107,15 @@ called <- list(
   list(series_id = as.character(row_of("cout_moyen")$series_id[[1]]), verdict = "Reject")
 )
 settled <- html(fpa_shiny_driver_work(fpa_shiny_apply_confirmations(grades, called), called, "", formulas))
-check("a saved call replaces À trancher with the verdict",
-      count("fpa-bil is-decide", settled) == 0L &&
-        grepl("fpa-bil is-called", settled, fixed = TRUE) &&
-        grepl(">Garder<", settled, fixed = TRUE) &&
-        grepl("fpa-bil is-parked", settled, fixed = TRUE) &&
-        grepl(">Écarter<", settled, fixed = TRUE))
-check("saved-call tooltip names the verdict and says it is recorded",
-      grepl("Vous avez tranché : Garder.", settled, fixed = TRUE) &&
-        grepl("cet avis est enregistré.", settled, fixed = TRUE))
+check("a saved call on a failed formula keeps the engine badge",
+      count("fpa-bil is-decide", settled) == 2L &&
+        !grepl("fpa-bil is-called", settled, fixed = TRUE) &&
+        grepl("Votre avis : Garder", settled, fixed = TRUE) &&
+        grepl("Votre avis : Écarter", settled, fixed = TRUE) &&
+        grepl(">À trancher<", settled, fixed = TRUE))
+check("the engine tip stays while the saved call is only the avis line",
+      grepl("s&#39;écarte des comptes", settled) &&
+        !grepl("cet avis est enregistré.", settled, fixed = TRUE))
 
 lead_open <- html(fpa_shiny_driver_lead(grades, formulas))
 check("before any call, the failed formula is still an open choice",
