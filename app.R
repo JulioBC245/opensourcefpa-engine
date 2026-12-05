@@ -11453,8 +11453,8 @@ ui <- bslib::page_navbar(
       @media (orientation: portrait) and (max-width: 520px) {
         html, body { overflow-x: clip; }
         .navbar > .container-fluid {
-          grid-template-columns: auto auto minmax(0, 1fr) !important;
-          grid-template-areas: 'brand menu tools' 'year year year' !important;
+          grid-template-columns: auto minmax(0, 1fr) !important;
+          grid-template-areas: 'brand menu' 'tools tools' 'year year' !important;
           row-gap: 6px !important;
         }
         .navbar > .container-fluid > li.fpa-g-year {
@@ -11462,11 +11462,19 @@ ui <- bslib::page_navbar(
         }
         .fpa-year { max-width: 100%; }
         .fpa-year-left, .fpa-year-track { display: none !important; }
-        .navbar > .container-fluid > li.fpa-g-tools { max-width: 100%; }
+        .navbar > .container-fluid > li.fpa-g-tools,
+        .navbar .navbar-nav > li.fpa-g-tools,
+        .navbar .navbar-nav > li:has(.fpa-nav-tools) {
+          width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+          justify-self: stretch !important;
+        }
+        .fpa-menu-btn { max-width: calc(100vw - 120px); }
         .fpa-nav-tools {
-          grid-template-columns: max-content !important;
+          width: 100%; max-width: 100%; min-width: 0 !important;
+          grid-template-columns: minmax(0, 1fr) !important;
           grid-template-areas: 'todo' 'params' 'saisies' 'sync' !important;
         }
+        .fpa-sync-group { min-width: 0 !important; max-width: 100%; }
       }
       /* The icon fills a 34 px square (36 px button less its border). The
          label never shrinks: when it does not fit beside the icon it wraps
