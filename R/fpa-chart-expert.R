@@ -507,6 +507,12 @@ fpa_chart_be_points <- function(pnl, status, vol) {
   )
 }
 
+#' On-chart month names only while they have room. A full year stays in the hover.
+fpa_chart_month_mode <- function(n) {
+  n <- suppressWarnings(as.integer(n)[1])
+  if (is.finite(n) && n <= 4L) "markers+text" else "markers"
+}
+
 #' Why the month dots are missing. NULL when the points exist.
 fpa_chart_be_gap <- function(pnl, status, vol) {
   if (!is.null(fpa_chart_be_points(pnl, status, vol))) return(NULL)
@@ -551,7 +557,13 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
       show = TRUE, usecolormap = FALSE, color = "#c9a227", width = 4,
       start = 0, end = 0, size = 1, project = list(z = FALSE)
     )),
-    colorbar = list(title = fpa_screen("chart_ax_oi"), tickfont = list(color = "#e6edef"), titlefont = list(color = "#e6edef")),
+    colorbar = list(
+      title = fpa_screen("chart_ax_oi"),
+      tickfont = list(color = "#e6edef", size = 10),
+      titlefont = list(color = "#e6edef", size = 11),
+      thickness = 12, len = 0.5, x = 0.9, xanchor = "left", y = 0.55, yanchor = "middle",
+      bgcolor = "rgba(15,47,58,0)", outlinewidth = 0
+    ),
     name = fpa_screen("chart_name_oi")
   )
   be_p <- price[(1 + price) > fit$v]
@@ -616,7 +628,7 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
   )
   if (!is.null(pts)) {
     keep <- if (is.null(show)) rep(TRUE, length(pts$per)) else pts$per %in% as.character(show)
-    add_months <- function(p, idx, fill, edge) {
+    add_months <- function(p, idx, fill, edge, mode) {
       if (!length(idx)) return(p)
       tips <- vapply(idx, function(i) {
         when <- paste(fpa_chart_mon(pts$per[[i]]), substr(pts$per[[i]], 1L, 4L))
@@ -633,9 +645,9 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
         p,
         x = pts$p[idx], y = pts$q[idx],
         z = vapply(idx, function(i) fpa_chart_oi(fit, pts$p[[i]], pts$q[[i]]), numeric(1)),
-        type = "scatter3d", mode = "markers+text",
+        type = "scatter3d", mode = mode,
         marker = list(size = 8, color = fill, opacity = 1, line = list(color = edge, width = 2)),
-        text = fpa_chart_mon(pts$per[idx]),
+        text = if (identical(mode, "markers+text")) fpa_chart_mon(pts$per[idx]) else NULL,
         textfont = list(color = "#f7f1df", size = 12),
         textposition = "top center",
         name = "be-month",
@@ -645,8 +657,11 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
       )
     }
     idx <- which(keep)
-    p <- add_months(p, idx[!pts$forecast[idx]], "#3ec4ff", "#062028")
-    p <- add_months(p, idx[pts$forecast[idx]], "#ffffff", "#0f2f3a")
+    # One budget for both groups, so ten closed months and two forecast months
+    # do not each decide they have room for a name.
+    month_mode <- fpa_chart_month_mode(length(idx))
+    p <- add_months(p, idx[!pts$forecast[idx]], "#3ec4ff", "#062028", month_mode)
+    p <- add_months(p, idx[pts$forecast[idx]], "#ffffff", "#0f2f3a", month_mode)
   } else {
     gap <- fpa_chart_be_gap(pnl, status, marks)
     if (!is.null(gap)) {
@@ -662,7 +677,8 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
     yaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_volume"), q_lo, q_hi),
     zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_oi"), " (EUR)")),
     camera = fpa_chart_eye(),
-    aspectmode = "cube"
+    aspectmode = "cube",
+    domain = list(x = c(0, 0.84), y = c(0, 1))
   )
   fpa_chart_spin(fpa_chart_dark(p, scene), spin)
 }

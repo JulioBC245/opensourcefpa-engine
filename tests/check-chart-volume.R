@@ -72,6 +72,11 @@ hotel_math <- fpa_chart_math_be(four, st4, data.frame(
 ))
 hg <- paste(hotel_math$gloss("2026-01"), collapse = " ")
 say(grepl("nuit", hg), "a nights file keeps the nights wording")
+say(identical(fpa_chart_month_mode(12), "markers") && identical(fpa_chart_month_mode(2), "markers+text"), "a full year drops the on-chart names")
+css <- paste(readLines("app.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+say(grepl("fpa-chartx-cluster \\{ display:flex; flex-wrap:wrap;", css), "the month chips wrap inside the column")
+chart <- paste(readLines("R/fpa-chart-expert.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+say(grepl("domain = list\\(x = c\\(0, 0.84\\)", chart) && grepl("x = 0.9, xanchor = \"left\"", chart), "the colour bar has a lane beside the cube")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

@@ -16037,8 +16037,8 @@ ui <- bslib::page_navbar(
       #chart_be_months .fpa-chartx-months-split, #chart_math_period .fpa-chartx-months-split, #chart_math_period_b .fpa-chartx-months-split {
         display:flex; flex-direction:column; align-items:flex-start; flex-wrap:nowrap; gap:6px; width:100%;
       }
-      .fpa-chartx-months-split .fpa-chartx-cluster { display:flex; flex-wrap:nowrap; gap:6px; align-items:center; }
-      .fpa-chartx-split-h { min-width:7.6em; color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; }
+      .fpa-chartx-months-split .fpa-chartx-cluster { display:flex; flex-wrap:wrap; gap:6px; align-items:center; max-width:100%; }
+      .fpa-chartx-split-h { flex:0 0 auto; color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; }
       .fpa-chartx-src { margin:8px 0 0; max-width:78ch; color:#3d4c54; font-size:13.5px; line-height:1.45; }
       .fpa-chartx-src .fpa-file-link {
         background:none; border:0; padding:0; margin:0 0 0 8px; color:#1f4e5f;
