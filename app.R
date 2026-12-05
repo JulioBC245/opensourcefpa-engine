@@ -2685,6 +2685,25 @@ fpa_drv_pil_icon <- function(state, size = 22L) {
   shiny::HTML(sprintf('<svg class="fpa-pil-ico" viewBox="0 0 22 22" width="%d" height="%d" aria-hidden="true">%s</svg>', as.integer(size), as.integer(size), inner))
 }
 
+#' Whole euros of the engine move, or a refusal. A correlation never becomes a euro.
+fpa_shiny_euro_move <- function(g) {
+  eur <- if (!is.null(g) && "impact_eur" %in% names(g)) fpa_shiny_num(g$impact_eur) else NA_real_
+  status <- if (!is.null(g) && "impact_status" %in% names(g)) as.character(g$impact_status[[1]] %||% "") else ""
+  if (length(status) != 1L) status <- ""
+  if (identical(status, "engine") && is.finite(eur)) {
+    shown <- fpa_shiny_eur(eur)
+    tip <- fpa_screen("drv_eur_have", shown)
+    reason <- if ("impact_reason" %in% names(g)) trimws(as.character(g$impact_reason[[1]] %||% "")) else ""
+    if (length(reason) != 1L) reason <- ""
+    if (nzchar(reason)) {
+      if (!grepl("[.!?]$", reason)) reason <- paste0(reason, ".")
+      tip <- paste(tip, reason)
+    }
+    return(list(ok = TRUE, num = paste0(shown, " \u20ac"), tip = tip))
+  }
+  list(ok = FALSE, num = fpa_screen("drv_eur_none"), tip = fpa_screen("drv_eur_none_tip"))
+}
+
 #' The accounting proof and the three history tests of one series, each as
 #' state (pass, fail, expected, na), a short figure, and a sentence for the tooltip.
 fpa_drv_pillars <- function(g, formulas = NULL) {
@@ -2761,13 +2780,21 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
   res_mark <- fpa_shiny_axis_mark(g, "result")
   b_r <- fpa_shiny_num(g$bottom_r)
   b_rank <- fpa_shiny_num(g$bottom_rank)
-  result <- if (!is.finite(b_r)) {
-    out("na", "\u2014", if ("bottom_r" %in% names(g)) fpa_screen("drv_pil_flat") else fpa_screen("drv_pil_na"))
+  euro <- fpa_shiny_euro_move(g)
+  corr <- if (!is.finite(b_r)) {
+    if ("bottom_r" %in% names(g)) fpa_screen("drv_pil_flat") else fpa_screen("drv_pil_na")
   } else if (identical(res_mark, pass_txt)) {
-    out("pass", paste("r", rr(b_r)), fpa_screen("drv_pil_pass", rr(b_r), oi_of, pct(b_rank)))
+    fpa_screen("drv_pil_pass", rr(b_r), oi_of, pct(b_rank))
   } else {
     key <- if (is.finite(b_rank) && b_rank > 0.05) "drv_pil_fail_chance" else "drv_pil_fail_bar"
-    out("fail", paste("r", rr(b_r)), fpa_screen(key, rr(b_r), oi_of, pct(b_rank)))
+    fpa_screen(key, rr(b_r), oi_of, pct(b_rank))
+  }
+  result <- if (!is.finite(b_r)) {
+    out("na", euro$num, paste(euro$tip, corr))
+  } else if (identical(res_mark, pass_txt)) {
+    out("pass", euro$num, paste(euro$tip, corr))
+  } else {
+    out("fail", euro$num, paste(euro$tip, corr))
   }
   list(formula = form, line = line, indep = indep, result = result)
 }
@@ -11954,6 +11981,7 @@ ui <- bslib::page_navbar(
         .fpa-drv-work .fpa-work td.fpa-w-bil::before { flex:none; margin-bottom:4px; }
         .fpa-drv-work .fpa-work td.fpa-w-act { justify-content:flex-end; padding-top:8px; }
         .fpa-drv-work .fpa-work td.fpa-w-act .fpa-path-btn { margin:0 0 0 6px; }
+        .fpa-drv-work .fpa-work .fpa-pil-num { white-space:normal; text-align:right; }
       }
       .fpa-w-series { font-weight:700; color:#0f2f3a; }
       .fpa-w-sub { font-size:11.5px; color:#5c6b73; margin-top:2px; line-height:1.3; }
@@ -11964,7 +11992,7 @@ ui <- bslib::page_navbar(
       .fpa-pil { display:inline-flex; flex-direction:column; align-items:center; gap:3px; cursor:help; outline:none; }
       .fpa-pil:focus-visible .fpa-pil-ico { filter:drop-shadow(0 0 0 2px #1f4e5f); }
       .fpa-pil-num { font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; white-space:nowrap; min-height:1em; }
-      .fpa-pil.is-na .fpa-pil-num { color:#9aa8ae; }
+      .fpa-pil.is-na .fpa-pil-num { color:#3d4c54; }
       .fpa-bil {
         display:inline-block; padding:2px 10px; border-radius:999px; font-weight:700; font-size:12px;
         line-height:1.5; cursor:help; border:1px solid transparent;
@@ -13319,7 +13347,8 @@ ui <- bslib::page_navbar(
         fpa_screen("drv_tab_align"),
         value = "Alignement",
         shiny::uiOutput("align_lead"),
-        shiny::sliderInput("lag_slider", fpa_screen("loc_lag_months"), min = -6, max = 6, value = 0, step = 1, width = "100%"),
+        shiny::sliderInput("lag_slider", fpa_screen("drv_lag_label"), min = -6, max = 6, value = 0, step = 1, width = "100%"),
+        shiny::tags$p(style = "margin:0.25rem 0 0.6rem;color:#3d4c54;font-size:13px;", fpa_screen("drv_lag_screen")),
         shiny::plotOutput("plot_align", height = "420px")
       ),
       bslib::nav_panel(
@@ -30128,14 +30157,9 @@ server <- function(input, output, session) {
         if (identical(as.character(g$lag_status[[1]] %||% ""), "refused_reverse_causality")) fpa_screen("drv_card_soutien_reverse") else ""
       )
     }
-    result <- fpa_shiny_axis_mark(g, "result")
-    result_body <- if ("bottom_r" %in% names(g) && is.finite(fpa_shiny_num(g$bottom_r))) {
-      fpa_screen("drv_card_result", result, fr_r(g$bottom_r), fr_pct(g$bottom_rank))
-    } else if ("bottom_line" %in% names(g) && identical(as.character(g$bottom_line[[1]]), "OI")) {
-      fpa_screen("drv_line_flat")
-    } else {
-      result
-    }
+    euro <- fpa_shiny_euro_move(g)
+    result <- if (isTRUE(euro$ok)) euro$num else fpa_screen("drv_eur_none")
+    result_body <- euro$tip
     lab <- function(txt) shiny::tags$strong(paste0(txt, ". "))
     indep <- fpa_shiny_axis_mark(g, "independence")
     indep_body <- if (!identical(as.character(g$independence_status), "measured")) {
