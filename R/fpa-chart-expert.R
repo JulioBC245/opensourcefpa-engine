@@ -520,7 +520,7 @@ fpa_chart_be_gap <- function(pnl, status, vol) {
   fpa_screen("chart_be_gap_months")
 }
 
-fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL, show = NULL) {
+fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL, show = NULL, narrow = FALSE) {
   pts <- fpa_chart_be_points(pnl, status, marks)
   dot_p <- if (is.null(pts)) numeric() else pts$p
   dot_q <- if (is.null(pts)) numeric() else pts$q
@@ -564,6 +564,7 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
       thickness = 12, len = 0.5, x = 0.9, xanchor = "left", y = 0.55, yanchor = "middle",
       bgcolor = "rgba(15,47,58,0)", outlinewidth = 0
     ),
+    showscale = !isTRUE(narrow),
     name = fpa_screen("chart_name_oi")
   )
   be_p <- price[(1 + price) > fit$v]
@@ -678,7 +679,7 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
     zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_oi"), " (EUR)")),
     camera = fpa_chart_eye(),
     aspectmode = "cube",
-    domain = list(x = c(0, 0.84), y = c(0, 1))
+    domain = list(x = c(0, if (isTRUE(narrow)) 1 else 0.84), y = c(0, 1))
   )
   fpa_chart_spin(fpa_chart_dark(p, scene), spin)
 }
@@ -1102,7 +1103,7 @@ fpa_chart_plot_cloud <- function(scenarios, spin) {
   fpa_chart_spin(fpa_chart_dark(p, scene), spin)
 }
 
-fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL) {
+fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL, narrow = FALSE) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   which <- as.character(which %||% "be")
   fig <- if (identical(which, "dupont")) {
@@ -1117,7 +1118,7 @@ fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin
     fpa_chart_plot_cloud(scenarios, spin)
   } else {
     fit <- fpa_chart_fit(pnl, status)
-    if (!isTRUE(fit$ok)) NULL else fpa_chart_plot_be(fit, spin, pnl, status, marks, show = be)
+    if (!isTRUE(fit$ok)) NULL else fpa_chart_plot_be(fit, spin, pnl, status, marks, show = be, narrow = narrow)
   }
   fig
 }

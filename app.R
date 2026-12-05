@@ -16051,6 +16051,9 @@ ui <- bslib::page_navbar(
       .fpa-chartx-sky label { color:#1f4e5f; font-weight:600; font-size:13px; margin:0; cursor:pointer; }
       .fpa-chartx-sky .fpa-chartx-sky-h { color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-right:4px; }
     ")),
+    shiny::tags$script(shiny::HTML(
+      "(function(){function send(){if(window.Shiny&&Shiny.setInputValue){Shiny.setInputValue('chart_narrow',window.innerWidth<560,{priority:'event'});}}document.addEventListener('shiny:connected',send);window.addEventListener('resize',send);send();})();"
+    )),
     shiny::tags$div(
       class = "fpa-chartx",
       shiny::tags$p(class = "fpa-chartx-kicker", fpa_screen("chart_kicker")),
@@ -23288,7 +23291,8 @@ server <- function(input, output, session) {
         p$finance$scenarios, which, isTRUE(input$chart_expert_spin),
         sky = if (identical(which, "sky")) picked else NULL,
         marks = marks,
-        be = shown
+        be = shown,
+        narrow = isTRUE(input$chart_narrow)
       )
       if (is.null(fig)) return(plotly::plotly_empty())
       fig
