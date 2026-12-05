@@ -3456,6 +3456,20 @@ fpa_copy <- list(
   drv_col_line = c(fr = "Suit sa ligne", en = "Follows its line"),
   drv_col_indep = c(fr = "Apporte du neuf", en = "Adds something new"),
   drv_col_result = c(fr = "Pèse sur le résultat", en = "Moves the result"),
+  drv_eur_none = c(fr = "Aucun euro disponible", en = "No euro available"),
+  drv_eur_none_tip = c(
+    fr = "Aucun euro n’est disponible : le moteur n’a pas de mouvement chiffré pour cette série.",
+    en = "No euro is available: the engine has no priced move for this series."
+  ),
+  drv_eur_have = c(
+    fr = "Mouvement chiffré par le moteur : %s € de résultat d’exploitation.",
+    en = "Move priced by the engine: %s EUR of operating income."
+  ),
+  drv_lag_label = c(fr = "Décalage en mois, réglage d’écran", en = "Lag in months, a screen setting"),
+  drv_lag_screen = c(
+    fr = "Ce curseur décale le graphique. Il ne change pas les comptes.",
+    en = "This slider shifts the chart. It does not change the accounts."
+  ),
   drv_col_bilan = c(fr = "Bilan", en = "Overall"),
   drv_bil_proved = c(fr = "Prouvée", en = "Proved"),
   drv_bil_proved_tip = c(

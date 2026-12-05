@@ -82,7 +82,9 @@ check("effectif: formula tip names the payroll formula and its 26,6 % gap",
       grepl("masse salariale = effectif", eff$formula$tip, fixed = TRUE) && grepl("26,6 %", eff$formula$tip, fixed = TRUE))
 tar <- fpa_drv_pillars(row_of("tarif"), formulas)
 check("tarif: formula tip says no gap on 37 months", grepl("37 mois clos", tar$formula$tip, fixed = TRUE) && grepl("sans écart", tar$formula$tip, fixed = TRUE))
-check("tarif: result figure matches the engine r (0,69)", identical(tar$result$num, "r 0,69"))
+check("tarif: the result cell gives the euro or says none is available",
+      grepl("\u20ac", tar$result$num, fixed = TRUE) || identical(tar$result$num, "Aucun euro disponible"))
+check("tarif: the result tip still carries the engine r (0,69)", grepl("0,69", tar$result$tip, fixed = TRUE))
 tmp <- fpa_drv_pillars(row_of("temperature_c"), formulas)
 check("température: result fail says chance does as well (rank 95,8 %)", grepl("95,8 %", tmp$result$tip, fixed = TRUE) && grepl("hasard fait aussi bien", tmp$result$tip, fixed = TRUE))
 
