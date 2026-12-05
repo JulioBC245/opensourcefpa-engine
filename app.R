@@ -2843,7 +2843,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     bil_kind <- bil$kind
     bil_label <- bil$label
     bil_tip <- bil$tip
-    if (identical(bil$kind, "decide") && nzchar(saved_v)) {
+    if (identical(bil$kind, "decide") && nzchar(saved_v) && !fpa_shiny_state_flag(g, "state_failed")) {
       bil_label <- fpa_shiny_verdict_fr(saved_v)
       bil_kind <- switch(
         saved_v,
@@ -2973,9 +2973,13 @@ fpa_shiny_formula_eq <- function(f, cap = TRUE) {
 fpa_shiny_driver_lead <- function(grades, formulas) {
   if (is.null(grades) || !nrow(grades) || !"state_used" %in% names(grades)) return(NULL)
   flag <- function(col) as.logical(grades[[col]]) %in% TRUE
-  used <- grades[flag("state_used"), , drop = FALSE]
+  failed <- if ("state_failed" %in% names(grades)) flag("state_failed") else rep(FALSE, nrow(grades))
+  # A declared formula that misses the books does not count as a series the forecast uses.
+  used <- grades[flag("state_used") & !failed, , drop = FALSE]
   s1 <- if (nrow(used)) {
     fpa_screen("drv_lead_uses", paste(vapply(as.character(used$series_name), fpa_shiny_bottom_label, ""), collapse = ", "))
+  } else if (any(flag("state_used") & failed)) {
+    fpa_screen("drv_lead_uses_failed")
   } else {
     fpa_screen("drv_lead_uses_none")
   }
