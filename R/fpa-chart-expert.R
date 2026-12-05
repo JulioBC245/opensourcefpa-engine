@@ -154,6 +154,17 @@ fpa_chart_thin <- function(x, y, z, min_gap = 0.22) {
   unique(c(keep, n))
 }
 
+#' Month ticks. A long axis keeps the first month, the last month, and a step
+#' in between. A narrow column uses a wider step, so the names do not pile up.
+fpa_chart_tick_idx <- function(n, narrow = FALSE) {
+  n <- suppressWarnings(as.integer(n)[1])
+  if (!is.finite(n) || n < 1L) return(integer())
+  step <- if (isTRUE(narrow) && n > 6L) 3L else if (n > 8L) 2L else 1L
+  if (step <= 1L) return(seq_len(n))
+  idx <- unique(c(seq.int(1L, n, by = step), n))
+  idx[idx >= 1L & idx <= n]
+}
+
 fpa_chart_text <- function(p, x, y, z, lab, color = "#f7f1df", size = 12, position = "top center") {
   ok <- is.finite(x) & is.finite(y) & is.finite(z) & nzchar(as.character(lab))
   if (!any(ok)) return(p)
@@ -367,7 +378,7 @@ fpa_chart_axis <- function(title, vals = NULL, text = NULL) {
   ax
 }
 
-fpa_chart_spin <- function(p, spin) {
+fpa_chart_spin <- function(p, spin, radius = 1.75, ze = 0.72) {
   htmlwidgets::onRender(p, "function(el, x) {
     function rescale() {
       var maxz = 0, n = 0;
@@ -387,21 +398,33 @@ fpa_chart_spin <- function(p, spin) {
     if (!x.spin) return;
     var ang = 0.55;
     var paused = false;
+    var rad = (x && x.radius) || 1.75;
+    var ze = (x && x.ze) || 0.72;
     el._fpaSpin = setInterval(function() {
       if (paused || !el.isConnected) return;
       ang += 0.035;
       Plotly.relayout(el, {'scene.camera.eye': {
-        x: 1.75 * Math.cos(ang),
-        y: 1.75 * Math.sin(ang),
-        z: 0.72
+        x: rad * Math.cos(ang),
+        y: rad * Math.sin(ang),
+        z: ze
       }});
     }, 90);
     el.on('plotly_hover', function() { paused = true; });
     el.on('plotly_unhover', function() { setTimeout(function() { paused = false; }, 900); });
-  }", data = list(spin = isTRUE(spin)))
+  }", data = list(spin = isTRUE(spin), radius = radius, ze = ze))
 }
 
 fpa_chart_eye <- function() list(eye = list(x = 1.65, y = 1.65, z = 0.95))
+
+#' A narrow column sits farther back, including while the chart turns,
+#' so axis names stay inside the frame. The break-even cube keeps its own camera.
+fpa_chart_finish <- function(p, scene, spin, narrow = FALSE) {
+  if (isTRUE(narrow)) {
+    fpa_chart_spin(fpa_chart_dark(p, scene), spin, radius = 2.2, ze = 1.05)
+  } else {
+    fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  }
+}
 
 fpa_chart_scale <- function() {
   list(
@@ -689,7 +712,7 @@ fpa_chart_driver_move <- function(cur, prev, labels) {
   fpa_screen("chart_tip_move", prev$when, labels[[i]], fpa_chart_pct(cur[[i]] - prev$vals[[i]]))
 }
 
-fpa_chart_plot_dupont <- function(pnl, bs, status, spin) {
+fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE) {
   pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
   bs <- fpa_chart_slice(bs, as.character(pnl$periode))
   if (is.null(bs) || !nrow(bs) || !nrow(pnl)) return(NULL)
@@ -754,20 +777,22 @@ fpa_chart_plot_dupont <- function(pnl, bs, status, spin) {
     text = tips, hoverinfo = "text",
     name = fpa_screen("chart_name_path")
   )
-  lab_i <- fpa_chart_thin(margin[ok], turn[ok], roe[ok])
-  months <- fpa_chart_mon(as.character(pnl$periode[ok]))
-  p <- fpa_chart_text(p, margin[ok][lab_i], turn[ok][lab_i], roe[ok][lab_i], months[lab_i])
+  if (!isTRUE(narrow)) {
+    lab_i <- fpa_chart_thin(margin[ok], turn[ok], roe[ok])
+    months <- fpa_chart_mon(as.character(pnl$periode[ok]))
+    p <- fpa_chart_text(p, margin[ok][lab_i], turn[ok][lab_i], roe[ok][lab_i], months[lab_i])
+  }
   scene <- list(
     xaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_margin"), min(mg), max(mg), digits = 1),
     yaxis = fpa_chart_axis(fpa_screen("chart_ax_turn")),
     zaxis = fpa_chart_axis(fpa_screen("chart_ax_roe")),
-    camera = fpa_chart_eye(),
+    camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
   )
-  fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  fpa_chart_finish(p, scene, spin, narrow)
 }
 
-fpa_chart_plot_terrain <- function(pnl, status, spin) {
+fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE) {
   pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
   if (is.null(pnl) || !nrow(pnl)) return(NULL)
   ids <- c("REV", "GP", "EBITDA", "OI", "NI")
@@ -815,17 +840,19 @@ fpa_chart_plot_terrain <- function(pnl, status, spin) {
     text = tips, hoverinfo = "text", name = fpa_screen("chart_name_path"),
     showlegend = FALSE
   )
+  mon <- fpa_chart_mon(months)
+  tick <- fpa_chart_tick_idx(length(months), narrow)
   scene <- list(
-    xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), seq_along(months), months),
+    xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick]),
     yaxis = fpa_chart_axis(fpa_screen("chart_ax_line"), seq_along(ids), vapply(keys, fpa_screen, "")),
     zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)")),
-    camera = fpa_chart_eye(),
+    camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
   )
-  fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  fpa_chart_finish(p, scene, spin, narrow)
 }
 
-fpa_chart_plot_cube <- function(pnl, bs, status, spin) {
+fpa_chart_plot_cube <- function(pnl, bs, status, spin, narrow = FALSE) {
   pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
   bs <- fpa_chart_slice(bs, as.character(pnl$periode))
   if (is.null(bs) || !nrow(bs) || !nrow(pnl)) return(NULL)
@@ -875,12 +902,14 @@ fpa_chart_plot_cube <- function(pnl, bs, status, spin) {
     text = tips, hoverinfo = "text",
     name = fpa_screen("chart_name_path")
   )
-  lab_i <- fpa_chart_thin(dso[ok], dio[ok], dpo[ok], min_gap = 0.5)
-  months <- fpa_chart_mon(as.character(pnl$periode[ok]))
-  p <- fpa_chart_text(
-    p, dso[ok][lab_i], dio[ok][lab_i], dpo[ok][lab_i], months[lab_i],
-    position = "top right"
-  )
+  if (!isTRUE(narrow)) {
+    lab_i <- fpa_chart_thin(dso[ok], dio[ok], dpo[ok], min_gap = 0.5)
+    months <- fpa_chart_mon(as.character(pnl$periode[ok]))
+    p <- fpa_chart_text(
+      p, dso[ok][lab_i], dio[ok][lab_i], dpo[ok][lab_i], months[lab_i],
+      position = "top right"
+    )
+  }
   ax <- function(title, range) {
     a <- fpa_chart_axis(title)
     a$range <- range
@@ -890,10 +919,10 @@ fpa_chart_plot_cube <- function(pnl, bs, status, spin) {
     xaxis = ax(fpa_screen("chart_ax_dso"), xr),
     yaxis = ax(fpa_screen("chart_ax_dio"), yr),
     zaxis = ax(fpa_screen("chart_ax_dpo"), zr),
-    camera = list(eye = list(x = 1.15, y = -1.7, z = 0.72)),
+    camera = if (isTRUE(narrow)) list(eye = list(x = 1.55, y = -2.2, z = 1.05)) else list(eye = list(x = 1.15, y = -1.7, z = 0.72)),
     aspectmode = "cube"
   )
-  fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  fpa_chart_finish(p, scene, spin, narrow)
 }
 
 fpa_chart_box <- function(x, y, z1, w = 0.28) {
@@ -912,7 +941,7 @@ fpa_chart_box <- function(x, y, z1, w = 0.28) {
   list(x = vx, y = vy, z = vz, i = faces[, 1], j = faces[, 2], k = faces[, 3])
 }
 
-fpa_chart_plot_sky <- function(bs, status, spin, show = NULL) {
+fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
   bs <- fpa_chart_slice(bs, fpa_chart_year(bs, status))
   if (is.null(bs) || !nrow(bs)) return(NULL)
   ids <- c("CASH", "AR", "INV", "PPE", "AP", "DEBT", "EQUITY")
@@ -998,15 +1027,17 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL) {
   p <- fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding"), size = 13, position = "top center")
   zax <- fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)"))
   zax$range <- c(0, zmax)
+  mon <- fpa_chart_mon(months)
+  tick <- fpa_chart_tick_idx(length(months), narrow)
   scene <- list(
-    xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), seq_along(months), fpa_chart_mon(months)),
+    xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick]),
     yaxis = fpa_chart_axis(fpa_screen("chart_ax_line"), y_at, vapply(keys, fpa_screen, "")),
     zaxis = zax,
-    camera = fpa_chart_eye(),
+    camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "manual",
     aspectratio = list(x = 1.35, y = 1.05, z = 0.72)
   )
-  fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  fpa_chart_finish(p, scene, spin, narrow)
 }
 
 fpa_chart_case_key <- function(case) {
@@ -1016,7 +1047,7 @@ fpa_chart_case_key <- function(case) {
   "chart_case_base"
 }
 
-fpa_chart_plot_cloud <- function(scenarios, spin) {
+fpa_chart_plot_cloud <- function(scenarios, spin, narrow = FALSE) {
   if (is.null(scenarios) || !is.data.frame(scenarios) || !nrow(scenarios)) return(NULL)
   if (!all(c("case", "periode", "REV", "OI", "cash_close") %in% names(scenarios))) return(NULL)
   year <- substr(as.character(scenarios$periode), 1L, 4L)
@@ -1060,7 +1091,7 @@ fpa_chart_plot_cloud <- function(scenarios, spin) {
       name = fpa_screen(key),
       legendrank = rank[[key]]
     )
-    if (identical(key, "chart_case_base")) {
+    if (!isTRUE(narrow) && identical(key, "chart_case_base")) {
       lab_i <- fpa_chart_thin(month, margin, cash, min_gap = 0.48)
       lab_i <- lab_i[lab_i < length(month)]
       if (length(lab_i)) {
@@ -1070,16 +1101,18 @@ fpa_chart_plot_cloud <- function(scenarios, spin) {
         )
       }
     }
-    name_pos <- c(
-      chart_case_low = "bottom left",
-      chart_case_high = "top right",
-      chart_case_base = "top left"
-    )
-    p <- fpa_chart_text(
-      p, month[[length(month)]], margin[[length(margin)]], cash[[length(cash)]],
-      fpa_screen(key), color = colors[[key]], size = 13,
-      position = unname(name_pos[[key]])
-    )
+    if (!isTRUE(narrow)) {
+      name_pos <- c(
+        chart_case_low = "bottom left",
+        chart_case_high = "top right",
+        chart_case_base = "top left"
+      )
+      p <- fpa_chart_text(
+        p, month[[length(month)]], margin[[length(margin)]], cash[[length(cash)]],
+        fpa_screen(key), color = colors[[key]], size = 13,
+        position = unname(name_pos[[key]])
+      )
+    }
   }
   cash_all <- fpa_chart_col(scenarios, "cash_close")
   margin_all <- ifelse(scenarios$REV > 0, scenarios$OI / scenarios$REV, NA_real_)
@@ -1094,25 +1127,25 @@ fpa_chart_plot_cloud <- function(scenarios, spin) {
     xaxis = xax,
     yaxis = yax,
     zaxis = zax,
-    camera = fpa_chart_eye(),
+    camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
   )
-  fpa_chart_spin(fpa_chart_dark(p, scene), spin)
+  fpa_chart_finish(p, scene, spin, narrow)
 }
 
 fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL, narrow = FALSE) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   which <- as.character(which %||% "be")
   fig <- if (identical(which, "dupont")) {
-    fpa_chart_plot_dupont(pnl, bs, status, spin)
+    fpa_chart_plot_dupont(pnl, bs, status, spin, narrow)
   } else if (identical(which, "terrain")) {
-    fpa_chart_plot_terrain(pnl, status, spin)
+    fpa_chart_plot_terrain(pnl, status, spin, narrow)
   } else if (identical(which, "cube")) {
-    fpa_chart_plot_cube(pnl, bs, status, spin)
+    fpa_chart_plot_cube(pnl, bs, status, spin, narrow)
   } else if (identical(which, "sky")) {
-    fpa_chart_plot_sky(bs, status, spin, sky)
+    fpa_chart_plot_sky(bs, status, spin, sky, narrow)
   } else if (identical(which, "cloud")) {
-    fpa_chart_plot_cloud(scenarios, spin)
+    fpa_chart_plot_cloud(scenarios, spin, narrow)
   } else {
     fit <- fpa_chart_fit(pnl, status)
     if (!isTRUE(fit$ok)) NULL else fpa_chart_plot_be(fit, spin, pnl, status, marks, show = be, narrow = narrow)
