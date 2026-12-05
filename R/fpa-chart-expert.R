@@ -1480,9 +1480,14 @@ fpa_chart_math_cloud <- function(scenarios) {
 fpa_chart_math_be <- function(pnl, status, marks) {
   fit <- fpa_chart_fit(pnl, status)
   if (!isTRUE(fit$ok)) return(NULL)
+  cols <- fpa_chart_volume_cols(marks)
+  qty <- !is.null(cols) && identical(cols$q, "quantite")
+  def_vol <- if (qty) "chart_def_volume_qty" else "chart_def_volume"
+  gloss_vol <- if (qty) "chart_gloss_volume_qty" else "chart_gloss_volume"
+  gloss_zero <- if (qty) "chart_gloss_volume_zero_qty" else "chart_gloss_volume_zero"
   defs <- c(
     fpa_screen("chart_def_price"),
-    fpa_screen("chart_def_volume"),
+    fpa_screen(def_vol),
     fpa_screen("chart_def_oi")
   )
   centre <- function() {
@@ -1499,7 +1504,7 @@ fpa_chart_math_be <- function(pnl, status, marks) {
   gloss_centre <- function() {
     c(
       fpa_screen("chart_gloss_price_zero"),
-      fpa_screen("chart_gloss_volume_zero"),
+      fpa_screen(gloss_zero),
       fpa_screen(
         "chart_gloss_oi_centre",
         fpa_chart_num(fit$R0), fpa_chart_pct(fit$v, signed = FALSE),
@@ -1560,7 +1565,7 @@ fpa_chart_math_be <- function(pnl, status, marks) {
         fpa_chart_num(pts$rate[[i]]), fpa_chart_num(pts$r0), fpa_chart_pct(p)
       )
       volume <- fpa_screen(
-        "chart_gloss_volume",
+        gloss_vol,
         fpa_chart_num(pts$nights[[i]]), fpa_chart_num(pts$n0), fpa_chart_pct(q)
       )
       income <- if (fit$v > 0) {

@@ -7392,6 +7392,10 @@ fpa_copy <- list(
     fr = "Volume : les nuitées du mois comparées à la moyenne des mois clos.",
     en = "Volume: the month's nights compared with the average of the closed months."
   ),
+  chart_def_volume_qty = c(
+    fr = "Volume : la quantité du mois comparée à la moyenne des mois clos.",
+    en = "Volume: the month's quantity compared with the average of the closed months."
+  ),
   chart_def_oi = c(
     fr = "Résultat d'exploitation : le relief pour ce prix et ce volume, à partir du coût fixe et de la part variable.",
     en = "Operating income: the surface at this price and volume, from the fixed cost and the variable share."
@@ -7414,6 +7418,10 @@ fpa_copy <- list(
     fr = "%s nuitées du mois · %s nuitées moyennes · %s écart de volume",
     en = "%s month's nights · %s average nights · %s volume gap"
   ),
+  chart_gloss_volume_qty = c(
+    fr = "%s quantité du mois · %s quantité moyenne · %s écart de volume",
+    en = "%s month's quantity · %s average quantity · %s volume gap"
+  ),
   chart_gloss_oi = c(
     fr = "%s chiffre d'affaires moyen · %s facteur de prix · %s facteur de volume · %s coût fixe · %s résultat",
     en = "%s average revenue · %s price factor · %s volume factor · %s fixed cost · %s operating income"
@@ -7429,6 +7437,10 @@ fpa_copy <- list(
   chart_gloss_volume_zero = c(
     fr = "Écart nul : les nuitées moyennes des mois clos.",
     en = "No gap: the average nights of the closed months."
+  ),
+  chart_gloss_volume_zero_qty = c(
+    fr = "Écart nul : la quantité moyenne des mois clos.",
+    en = "No gap: the average quantity of the closed months."
   ),
   chart_gloss_oi_centre = c(
     fr = "%s chiffre d'affaires moyen · %s part variable · %s coût fixe · %s résultat",

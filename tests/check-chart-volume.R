@@ -58,5 +58,20 @@ late <- data.frame(periode = "2025-01", quantite = 10, tarif = 5, stringsAsFacto
 gap2 <- fpa_chart_be_gap(pnl, status, late)
 say(is.character(gap2) && grepl("mois clos", gap2), "a series off the closed months says why")
 
+four <- pnl
+four$OI <- c(10, 12, 11, 14)
+st4 <- data.frame(periode = four$periode, status = "actual", stringsAsFactors = FALSE)
+math <- fpa_chart_math_be(four, st4, qty)
+g <- paste(math$gloss("2026-01"), collapse = " ")
+say(grepl("quantit", g) && !grepl("nuit", g), "a quantity file is not labelled as nights")
+d <- paste(math$defs, collapse = " ")
+say(grepl("quantit", d) && !grepl("nuit", d), "the volume definition names quantity")
+hotel_math <- fpa_chart_math_be(four, st4, data.frame(
+  periode = four$periode, nuitees_vendues = c(40, 50, 45, 48), tarif = c(5, 6, 7, 8),
+  stringsAsFactors = FALSE
+))
+hg <- paste(hotel_math$gloss("2026-01"), collapse = " ")
+say(grepl("nuit", hg), "a nights file keeps the nights wording")
+
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)
