@@ -79,7 +79,7 @@ chart <- paste(readLines("R/fpa-chart-expert.R", warn = FALSE, encoding = "UTF-8
 say(grepl("showscale = !isTRUE\\(narrow\\)", chart), "the colour bar hides when the column is narrow")
 say(grepl("querySelector\\('.fpa-chartx'\\)", css) && !grepl("window.innerWidth<560", css), "the chart reads its own column, not the window")
 say(grepl("plot.style.setProperty\\('height'", css) && grepl("tab-pane:has\\(\\.fpa-chartx\\)", css), "the cube height follows the column and the tab is not crushed")
-say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver\\(measure\\)", css), "the column is measured after it exists")
+say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver", css) && grepl("e.detail", css), "the column is measured after it exists")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)
