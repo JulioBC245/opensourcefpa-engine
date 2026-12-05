@@ -4784,6 +4784,8 @@ fpa_scn_host <- function(id, ..., plot = FALSE, dock_out = FALSE, dock_above = F
     if (isTRUE(dock_out)) cls <- paste(cls, "fpa-scn-dock-out")
     if (isTRUE(dock_above)) cls <- paste(cls, "fpa-scn-dock-above")
     if (isTRUE(dock_above)) shiny::div(class = cls, dock, ...) else shiny::div(class = cls, ..., dock)
+  } else if (isTRUE(dock_above)) {
+    shiny::div(class = "fpa-scn-bar fpa-scn-dock-above", dock, ...)
   } else {
     shiny::div(class = "fpa-scn-bar", dock, ...)
   }
@@ -13631,7 +13633,7 @@ ui <- bslib::page_navbar(
           shiny::conditionalPanel(
             "input.pnl_shape == 'table'",
             shiny::uiOutput("pnl_controls"),
-            fpa_scn_host("grid", shiny::uiOutput("pnl_grid"))
+            fpa_scn_host("grid", dock_above = TRUE, shiny::uiOutput("pnl_grid"))
           ),
           shiny::tags$script(HTML("
             if (window.Shiny && !window.fpaWfPairBound) {
@@ -14091,7 +14093,7 @@ ui <- bslib::page_navbar(
         ),
         shiny::uiOutput("cash_opfin_ctrls")
       ),
-      fpa_scn_host("cashtable", shiny::uiOutput("cash_table"))
+      fpa_scn_host("cashtable", dock_above = TRUE, shiny::uiOutput("cash_table"))
     )
   ),
   bslib::nav_panel(
@@ -15406,6 +15408,12 @@ ui <- bslib::page_navbar(
         position:relative; top:auto; left:auto; display:flex; justify-content:flex-end; margin:0 0 8px;
       }
       .fpa-scn-bar .fpa-scn-pop { left:auto; right:0; }
+      .fpa-scn-bar.fpa-scn-dock-above { display:flex; flex-direction:column; }
+      .fpa-scn-bar.fpa-scn-dock-above .fpa-scn-dock {
+        position:relative !important; top:auto !important; left:auto !important;
+        justify-content:flex-start; align-self:flex-start; z-index:5;
+      }
+      .fpa-scn-bar.fpa-scn-dock-above .fpa-scn-pop { top:42px; left:0; right:auto; }
       .fpa-match-jump {
         border:0; background:transparent; color:#1f4e5f; font-weight:700; cursor:pointer;
         padding:0; text-decoration:underline; font-size:13px;
