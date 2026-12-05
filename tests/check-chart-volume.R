@@ -73,6 +73,9 @@ hotel_math <- fpa_chart_math_be(four, st4, data.frame(
 hg <- paste(hotel_math$gloss("2026-01"), collapse = " ")
 say(grepl("nuit", hg), "a nights file keeps the nights wording")
 say(identical(fpa_chart_month_mode(12), "markers") && identical(fpa_chart_month_mode(4), "markers") && identical(fpa_chart_month_mode(1), "markers"), "month names stay off the cube")
+say(identical(fpa_chart_tick_idx(12, FALSE), c(1L, 3L, 5L, 7L, 9L, 11L, 12L)), "a wide year keeps every other month and the last")
+say(identical(fpa_chart_tick_idx(12, TRUE), c(1L, 4L, 7L, 10L, 12L)), "a narrow year keeps a wider step")
+say(identical(as.integer(fpa_chart_tick_idx(4, TRUE)), 1:4), "four months stay labelled")
 css <- paste(readLines("app.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 say(grepl("fpa-chartx-cluster \\{ display:flex; flex-wrap:wrap;", css), "the month chips wrap inside the column")
 chart <- paste(readLines("R/fpa-chart-expert.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
@@ -81,6 +84,8 @@ say(grepl("querySelector\\('.fpa-chartx'\\)", css) && !grepl("window.innerWidth<
 say(grepl("plot.style.setProperty\\('height'", css) && grepl("tab-pane:has\\(\\.fpa-chartx\\)", css), "the cube height follows the column and the tab is not crushed")
 say(grepl("DOMContentLoaded", css) && grepl("window.addEventListener\\('load',boot\\)", css), "the column measure starts after the chart is on the page")
 say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver", css) && grepl("e.detail", css), "the column is measured after it exists")
+say(grepl("fpa_chart_plot_terrain(pnl, status, spin, narrow)", chart, fixed = TRUE) && grepl("fpa_chart_tick_idx", chart, fixed = TRUE), "relief and skyline thin month ticks from the column width")
+say(grepl("yax$showticklabels <- FALSE", chart, fixed = TRUE), "skyline hides the line names on a narrow column")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)
