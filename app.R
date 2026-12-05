@@ -2829,6 +2829,13 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     )
   )
   tier_key <- c(mechanism = "mecanisme", confirmed = "confirme", watch = "veille")
+  col_lab <- list(
+    formula = fpa_screen("drv_col_formula"),
+    line = fpa_screen("drv_col_line"),
+    indep = fpa_screen("drv_col_indep"),
+    result = fpa_screen("drv_col_result"),
+    bilan = fpa_screen("drv_col_bilan")
+  )
   body <- lapply(seq_len(nrow(grades)), function(i) {
     g <- grades[i, , drop = FALSE]
     sid <- as.character(g$series_id)
@@ -2869,9 +2876,10 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     tier_tag <- if (length(tk) && !is.na(tk)) {
       shiny::tags$span(class = paste0("fpa-w-tier is-", as.character(g$tier)), fpa_drv_term(tk))
     }
-    pil_cell <- function(p, first = FALSE) {
+    pil_cell <- function(p, label, first = FALSE) {
       shiny::tags$td(
         class = paste("fpa-w-pil", if (first) "fpa-w-first"),
+        `data-label` = label,
         shiny::tags$span(
           class = paste0("fpa-pil is-", p$state), tabindex = "0",
           `data-tip` = p$tip, `aria-label` = p$word,
@@ -2891,12 +2899,13 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
         shiny::tags$div(class = "fpa-w-series", paste0(i, ". ", fpa_shiny_bottom_label(g$series_name))),
         shiny::tags$div(class = "fpa-w-sub", tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line)))
       ),
-      pil_cell(pil$formula),
-      pil_cell(pil$line, first = TRUE),
-      pil_cell(pil$indep),
-      pil_cell(pil$result),
+      pil_cell(pil$formula, col_lab$formula),
+      pil_cell(pil$line, col_lab$line, first = TRUE),
+      pil_cell(pil$indep, col_lab$indep),
+      pil_cell(pil$result, col_lab$result),
       shiny::tags$td(
         class = "fpa-w-bil fpa-w-first",
+        `data-label` = col_lab$bilan,
         shiny::tags$span(class = paste0("fpa-bil is-", bil_kind), tabindex = "0", `data-tip` = bil_tip, bil_label),
         shiny::tags$div(class = "fpa-w-sub", bil$score),
         shiny::tags$div(class = "fpa-w-sub", avis),
@@ -11872,6 +11881,44 @@ ui <- bslib::page_navbar(
       .fpa-work .fpa-w-pil { width:10.5%; text-align:center; }
       .fpa-work .fpa-w-bil { width:17%; text-align:left; padding-left:0.9rem; }
       .fpa-work .fpa-w-act { width:8.5rem; text-align:right; white-space:nowrap; }
+      @media (max-width: 520px) {
+        .fpa-drv-work .fpa-cap { max-width:100%; }
+        .fpa-drv-work .fpa-work,
+        .fpa-drv-work .fpa-work tbody,
+        .fpa-drv-work .fpa-work tr { display:block; width:100%; min-width:0; }
+        .fpa-drv-work .fpa-work thead { display:none; }
+        .fpa-drv-work .fpa-work tr {
+          margin:0 0 10px; padding:8px 10px 10px;
+          border:1px solid #d5dde0; border-radius:8px; background:#fff;
+        }
+        .fpa-drv-work .fpa-work tbody tr:nth-child(even) { background:#f6f9fa; }
+        .fpa-drv-work .fpa-work tbody tr:nth-child(even) td,
+        .fpa-drv-work .fpa-work tbody tr.is-on td { background:transparent; box-shadow:none; }
+        .fpa-drv-work .fpa-work tbody tr.is-on { background:#d5e4ea; box-shadow:inset 4px 0 0 #1f4e5f; }
+        .fpa-drv-work .fpa-work tr { position:relative; }
+        .fpa-drv-work .fpa-work tbody tr.is-on td:first-child { box-shadow:none; }
+        .fpa-drv-work .fpa-work td.fpa-w-check {
+          position:absolute; top:14px; left:12px; width:16px !important; padding:0;
+        }
+        .fpa-drv-work .fpa-work td.fpa-w-name { padding-left:26px; }
+        .fpa-drv-work .fpa-work td {
+          display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+          width:auto !important; max-width:100%; border:none; padding:4px 0;
+          text-align:right; white-space:normal;
+        }
+        .fpa-drv-work .fpa-work td[data-label]::before {
+          content:attr(data-label); flex:0 1 46%; text-align:left;
+          font-weight:600; color:#5c6b73; font-size:11.5px; line-height:1.3;
+        }
+        .fpa-drv-work .fpa-work td.fpa-w-name {
+          display:block; text-align:left; padding-bottom:6px;
+          border-bottom:1px solid #e6edef; margin-bottom:4px;
+        }
+        .fpa-drv-work .fpa-work td.fpa-w-bil { flex-direction:column; align-items:stretch; text-align:left; }
+        .fpa-drv-work .fpa-work td.fpa-w-bil::before { flex:none; margin-bottom:4px; }
+        .fpa-drv-work .fpa-work td.fpa-w-act { justify-content:flex-end; padding-top:8px; }
+        .fpa-drv-work .fpa-work td.fpa-w-act .fpa-path-btn { margin:0 0 0 6px; }
+      }
       .fpa-w-series { font-weight:700; color:#0f2f3a; }
       .fpa-w-sub { font-size:11.5px; color:#5c6b73; margin-top:2px; line-height:1.3; }
       .fpa-w-sub .fpa-w-tier { font-weight:700; margin-right:6px; }
