@@ -48,8 +48,11 @@ check("the chips name the source beside the driver",
       grepl("quantite · volumes.csv", hero, fixed = TRUE) &&
         grepl("quantite · volumes-2026 to 2028.csv", hero, fixed = TRUE))
 same <- fpa_shiny_name_source("machine hours", "src-sort-12", c("src-sort-12" = "Machine hours"))
-check("a source that only repeats the name falls back to the source id",
-      identical(same, "machine hours · src-sort-12"))
+check("a source that only repeats the name stays the driver name",
+      identical(same, "machine hours"))
+bare_id <- fpa_shiny_name_source("kwh", "src-sort-13", c("src-sort-13" = "src-sort-13"))
+check("a source id is not printed in place of a file name",
+      identical(bare_id, "kwh") && !grepl("src-sort-13", bare_id, fixed = TRUE))
 
 cat(sprintf("\n%d passed, %d failed\n", pass, fail))
 if (fail > 0L) quit(status = 1L)
