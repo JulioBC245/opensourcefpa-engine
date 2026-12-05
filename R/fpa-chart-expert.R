@@ -507,10 +507,12 @@ fpa_chart_be_points <- function(pnl, status, vol) {
   )
 }
 
-#' On-chart month names only while they have room. A full year stays in the hover.
+#' Month names stay off the cube. The chips and the hover carry them,
+#' because nearby months land on the same point and the words pile up.
 fpa_chart_month_mode <- function(n) {
   n <- suppressWarnings(as.integer(n)[1])
-  if (is.finite(n) && n <= 4L) "markers+text" else "markers"
+  if (!is.finite(n) || n < 1L) return("markers")
+  "markers"
 }
 
 #' Why the month dots are missing. NULL when the points exist.
@@ -577,11 +579,6 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
       line = list(color = "#c9a227", width = 8),
       name = fpa_screen("chart_name_line"),
       hoverinfo = "skip"
-    )
-    mid <- max(1L, ceiling(sum(keep) / 2))
-    p <- fpa_chart_text(
-      p, be_p[keep][mid], be_q[keep][mid], 0,
-      fpa_screen("chart_name_line"), color = "#c9a227", size = 13
     )
   }
   # Cross on the dotted income surface, along average price and average volume.

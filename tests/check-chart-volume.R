@@ -72,13 +72,13 @@ hotel_math <- fpa_chart_math_be(four, st4, data.frame(
 ))
 hg <- paste(hotel_math$gloss("2026-01"), collapse = " ")
 say(grepl("nuit", hg), "a nights file keeps the nights wording")
-say(identical(fpa_chart_month_mode(12), "markers") && identical(fpa_chart_month_mode(2), "markers+text"), "a full year drops the on-chart names")
+say(identical(fpa_chart_month_mode(12), "markers") && identical(fpa_chart_month_mode(4), "markers") && identical(fpa_chart_month_mode(1), "markers"), "month names stay off the cube")
 css <- paste(readLines("app.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 say(grepl("fpa-chartx-cluster \\{ display:flex; flex-wrap:wrap;", css), "the month chips wrap inside the column")
 chart <- paste(readLines("R/fpa-chart-expert.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-say(grepl("domain = list\\(x = c\\(0, if \\(isTRUE\\(narrow\\)\\) 1 else 0.84\\)", chart) && grepl("x = 0.9, xanchor = \"left\"", chart) && grepl("showscale = !isTRUE\\(narrow\\)", chart), "the colour bar has a lane beside the cube, and hides on a narrow screen")
-css_app <- css
-say(grepl("chart_narrow", css_app), "the page tells the chart when the window is narrow")
+say(grepl("showscale = !isTRUE\\(narrow\\)", chart), "the colour bar hides when the column is narrow")
+say(grepl("querySelector\\('.fpa-chartx'\\)", css) && !grepl("window.innerWidth<560", css), "the chart reads its own column, not the window")
+say(grepl("plot.style.height", css), "the cube height follows the column")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

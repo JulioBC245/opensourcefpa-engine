@@ -16052,7 +16052,7 @@ ui <- bslib::page_navbar(
       .fpa-chartx-sky .fpa-chartx-sky-h { color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-right:4px; }
     ")),
     shiny::tags$script(shiny::HTML(
-      "(function(){function send(){if(window.Shiny&&Shiny.setInputValue){Shiny.setInputValue('chart_narrow',window.innerWidth<560,{priority:'event'});}}document.addEventListener('shiny:connected',send);window.addEventListener('resize',send);send();})();"
+      "(function(){var last=null;function measure(){var col=document.querySelector('.fpa-chartx');if(!col)return;var w=col.getBoundingClientRect().width;if(!w)return;var narrow=w<560;var plot=document.getElementById('plot_chart_expert');if(plot){plot.style.height=(narrow?Math.round(Math.max(440,Math.min(w,520))):640)+'px';var gd=plot.classList.contains('js-plotly-plot')?plot:plot.querySelector('.js-plotly-plot');if(gd&&window.Plotly&&Plotly.Plots)Plotly.Plots.resize(gd);}if(window.Shiny&&Shiny.setInputValue&&last!==narrow){last=narrow;Shiny.setInputValue('chart_narrow',narrow,{priority:'event'});}}function boot(){measure();var col=document.querySelector('.fpa-chartx');if(col&&window.ResizeObserver){new ResizeObserver(measure).observe(col);}window.addEventListener('resize',measure);}document.addEventListener('shiny:connected',boot);document.addEventListener('shiny:value',function(e){if(e.name==='plot_chart_expert')setTimeout(measure,60);});if(document.readyState!=='loading')boot();})();"
     )),
     shiny::tags$div(
       class = "fpa-chartx",
@@ -16085,7 +16085,7 @@ ui <- bslib::page_navbar(
       shiny::tags$div(
         class = "fpa-chartx-stage",
         shiny::uiOutput("chart_expert_sub"),
-        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_chart_expert", height = "800px") else shiny::p(fpa_screen("chart_empty"))
+        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_chart_expert", height = "640px") else shiny::p(fpa_screen("chart_empty"))
       ),
       shiny::uiOutput("chart_math_defs"),
       shiny::tags$div(
