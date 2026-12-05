@@ -3007,8 +3007,8 @@ fpa_shiny_name_source <- function(series_name, source_id = "", source_names = NU
   if (!is.null(source_names) && nzchar(sid) && sid %in% names(source_names)) {
     src <- as.character(source_names[[sid]] %||% "")
   }
-  if (!nzchar(src)) src <- sid
-  if (!nzchar(src) || identical(src, label)) return(label)
+  if (!nzchar(src) || tolower(src) == tolower(label)) src <- sid
+  if (!nzchar(src) || tolower(src) == tolower(label)) return(label)
   paste(label, src, sep = " \u00b7 ")
 }
 

@@ -47,9 +47,9 @@ hero <- html(fpa_shiny_driver_hero(grades, NULL, 0L, 3L, names_src))
 check("the chips name the source beside the driver",
       grepl("quantite · volumes.csv", hero, fixed = TRUE) &&
         grepl("quantite · volumes-2026 to 2028.csv", hero, fixed = TRUE))
-same <- fpa_shiny_name_source("machine hours", "src-sort-12", c("src-sort-12" = "machine hours"))
-check("a source that repeats the name is not printed twice",
-      identical(same, "machine hours"))
+same <- fpa_shiny_name_source("machine hours", "src-sort-12", c("src-sort-12" = "Machine hours"))
+check("a source that only repeats the name falls back to the source id",
+      identical(same, "machine hours · src-sort-12"))
 
 cat(sprintf("\n%d passed, %d failed\n", pass, fail))
 if (fail > 0L) quit(status = 1L)
