@@ -15984,6 +15984,14 @@ ui <- bslib::page_navbar(
     value = "Graphique",
     shiny::tags$style(HTML("
       .fpa-chartx { margin:0.2rem 0 1.5rem; }
+      .tab-pane:has(.fpa-chartx) { height:auto !important; overflow:visible !important; }
+      .fpa-chartx .html-fill-item, .fpa-chartx .html-fill-container {
+        max-height:none !important; overflow:visible !important; flex:0 0 auto !important;
+      }
+      #plot_chart_expert, #plot_chart_expert.html-fill-item {
+        width:100% !important; min-height:520px !important; max-height:none !important;
+        flex:0 0 auto !important; overflow:visible !important;
+      }
       .fpa-chartx-kicker { margin:0 0 4px; font-size:12px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:#1f4e5f; }
       .fpa-chartx-lead { margin:0 0 12px; max-width:78ch; color:#3d4c54; font-size:13.5px; line-height:1.45; }
       .fpa-chartx-tools { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:0 0 8px; }
@@ -16037,8 +16045,8 @@ ui <- bslib::page_navbar(
       #chart_be_months .fpa-chartx-months-split, #chart_math_period .fpa-chartx-months-split, #chart_math_period_b .fpa-chartx-months-split {
         display:flex; flex-direction:column; align-items:flex-start; flex-wrap:nowrap; gap:6px; width:100%;
       }
-      .fpa-chartx-months-split .fpa-chartx-cluster { display:flex; flex-wrap:nowrap; gap:6px; align-items:center; }
-      .fpa-chartx-split-h { min-width:7.6em; color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; }
+      .fpa-chartx-months-split .fpa-chartx-cluster { display:flex; flex-wrap:wrap; gap:6px; align-items:center; max-width:100%; }
+      .fpa-chartx-split-h { flex:0 0 auto; color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; }
       .fpa-chartx-src { margin:8px 0 0; max-width:78ch; color:#3d4c54; font-size:13.5px; line-height:1.45; }
       .fpa-chartx-src .fpa-file-link {
         background:none; border:0; padding:0; margin:0 0 0 8px; color:#1f4e5f;
@@ -16051,6 +16059,9 @@ ui <- bslib::page_navbar(
       .fpa-chartx-sky label { color:#1f4e5f; font-weight:600; font-size:13px; margin:0; cursor:pointer; }
       .fpa-chartx-sky .fpa-chartx-sky-h { color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-right:4px; }
     ")),
+    shiny::tags$script(shiny::HTML(
+      "(function(){var last=null,watching=false;function measure(){var col=document.querySelector('.fpa-chartx');if(!col)return false;var w=col.getBoundingClientRect().width;if(!w)return false;var narrow=w<560;var plot=document.getElementById('plot_chart_expert');if(plot){var h=narrow?Math.round(Math.max(520,Math.min(w+120,640))):640;plot.style.setProperty('height',h+'px','important');var gd=plot.classList.contains('js-plotly-plot')?plot:plot.querySelector('.js-plotly-plot');try{if(gd&&window.Plotly&&Plotly.Plots)Plotly.Plots.resize(gd);}catch(err){}}if(window.Shiny&&Shiny.setInputValue&&last!==narrow){last=narrow;Shiny.setInputValue('chart_narrow',narrow,{priority:'event'});}return true;}function boot(){var col=document.querySelector('.fpa-chartx');if(!col){setTimeout(boot,50);return;}if(!watching){watching=true;if(window.ResizeObserver)new ResizeObserver(function(){measure();}).observe(col);window.addEventListener('resize',measure);}if(!measure())setTimeout(boot,50);}document.addEventListener('shiny:connected',boot);document.addEventListener('DOMContentLoaded',boot);window.addEventListener('load',boot);document.addEventListener('shiny:value',function(e){var name=(e&&e.name)||(e.detail&&e.detail.name);if(name==='plot_chart_expert')setTimeout(measure,80);});setTimeout(boot,0);if(document.readyState!=='loading')boot();})();"
+    )),
     shiny::tags$div(
       class = "fpa-chartx",
       shiny::tags$p(class = "fpa-chartx-kicker", fpa_screen("chart_kicker")),
@@ -16082,7 +16093,7 @@ ui <- bslib::page_navbar(
       shiny::tags$div(
         class = "fpa-chartx-stage",
         shiny::uiOutput("chart_expert_sub"),
-        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_chart_expert", height = "800px") else shiny::p(fpa_screen("chart_empty"))
+        if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_chart_expert", height = "640px") else shiny::p(fpa_screen("chart_empty"))
       ),
       shiny::uiOutput("chart_math_defs"),
       shiny::tags$div(
@@ -23288,7 +23299,8 @@ server <- function(input, output, session) {
         p$finance$scenarios, which, isTRUE(input$chart_expert_spin),
         sky = if (identical(which, "sky")) picked else NULL,
         marks = marks,
-        be = shown
+        be = shown,
+        narrow = isTRUE(input$chart_narrow)
       )
       if (is.null(fig)) return(plotly::plotly_empty())
       fig

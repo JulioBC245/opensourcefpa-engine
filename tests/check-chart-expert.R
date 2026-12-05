@@ -162,19 +162,31 @@ if (requireNamespace("plotly", quietly = TRUE)) {
   say(!any(c("Highest volumes", "Lowest volumes", "Highest prices", "Lowest prices") %in% mark_names), "the extreme pairs are not legend switches")
   month_trace <- NULL
   for (tr in marked$x$data) {
-    if (identical(as.character(tr$mode), "markers+text") && length(tr$x) == length(pts$per)) month_trace <- tr
+    if (identical(as.character(tr$name), "be-month") && length(tr$x) == length(pts$per)) month_trace <- tr
   }
   say(!is.null(month_trace) && isTRUE(month_trace$showlegend == FALSE), "month dots sit on the surface without a legend switch")
-  say(identical(as.character(unlist(month_trace$text)), fpa_chart_mon(pts$per)), "each dot is labelled with its month")
+  say(identical(as.character(month_trace$mode), "markers"), "a full set of months keeps the name in the hover")
+  hover <- paste(unlist(month_trace$hovertext), collapse = " ")
+  say(all(vapply(fpa_chart_mon(pts$per), function(m) grepl(m, hover, fixed = TRUE), logical(1))), "each hover names its month")
   one <- plotly::plotly_build(fpa_chart_expert_plot(pnl, bs, status, scenarios, "be", FALSE, marks = marks, be = pts$per[[1]]))
   one_n <- sum(vapply(one$x$data, function(tr) {
-    if (!identical(as.character(tr$mode), "markers+text")) return(0)
+    if (!identical(as.character(tr$name), "be-month")) return(0)
     length(tr$x)
   }, numeric(1)))
   say(one_n == 1, "a chosen month is the only dot")
+  one_mode <- vapply(one$x$data, function(tr) if (identical(as.character(tr$name), "be-month")) as.character(tr$mode) else "", "")
+  one_hover <- paste(unlist(lapply(one$x$data, function(tr) {
+    if (!identical(as.character(tr$name), "be-month")) return(NULL)
+    tr$hovertext
+  })), collapse = " ")
+  say(
+    any(one_mode == "markers") && !any(one_mode == "markers+text") &&
+      grepl(fpa_chart_mon(pts$per[[1]]), one_hover, fixed = TRUE),
+    "a chosen month keeps its name in the hover, not on the cube"
+  )
   none <- plotly::plotly_build(fpa_chart_expert_plot(pnl, bs, status, scenarios, "be", FALSE, marks = marks, be = character()))
   none_n <- sum(vapply(none$x$data, function(tr) {
-    if (!identical(as.character(tr$mode), "markers+text")) return(0)
+    if (!identical(as.character(tr$name), "be-month")) return(0)
     length(tr$x)
   }, numeric(1)))
   say(none_n == 0, "clearing the months removes the dots")
@@ -191,7 +203,7 @@ if (requireNamespace("plotly", quietly = TRUE)) {
   say(fpa_chart_fit(pnl, status)$n == length(per), "the surface still rests on the closed months")
   drawn <- plotly::plotly_build(fpa_chart_expert_plot(pnl, bs, status, scenarios, "be", FALSE, marks = marks_fc))
   dot_cols <- unlist(lapply(drawn$x$data, function(tr) {
-    if (!identical(as.character(tr$mode), "markers+text")) return(character())
+    if (!identical(as.character(tr$name), "be-month")) return(character())
     tolower(as.character(tr$marker$color[[1]]))
   }))
   say(all(c("#3ec4ff", "#ffffff") %in% dot_cols), "forecast dots are white and closed dots are bright blue")
