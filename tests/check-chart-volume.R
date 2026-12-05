@@ -78,7 +78,7 @@ say(grepl("fpa-chartx-cluster \\{ display:flex; flex-wrap:wrap;", css), "the mon
 chart <- paste(readLines("R/fpa-chart-expert.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 say(grepl("showscale = !isTRUE\\(narrow\\)", chart), "the colour bar hides when the column is narrow")
 say(grepl("querySelector\\('.fpa-chartx'\\)", css) && !grepl("window.innerWidth<560", css), "the chart reads its own column, not the window")
-say(grepl("plot.style.height", css), "the cube height follows the column")
+say(grepl("plot.style.setProperty\\('height'", css) && grepl("tab-pane:has\\(\\.fpa-chartx\\)", css), "the cube height follows the column and the tab is not crushed")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

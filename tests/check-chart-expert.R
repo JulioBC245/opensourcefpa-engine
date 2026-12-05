@@ -175,7 +175,15 @@ if (requireNamespace("plotly", quietly = TRUE)) {
   }, numeric(1)))
   say(one_n == 1, "a chosen month is the only dot")
   one_mode <- vapply(one$x$data, function(tr) if (identical(as.character(tr$name), "be-month")) as.character(tr$mode) else "", "")
-  say(any(one_mode == "markers+text"), "one chosen month can carry its name")
+  one_hover <- paste(unlist(lapply(one$x$data, function(tr) {
+    if (!identical(as.character(tr$name), "be-month")) return(NULL)
+    tr$hovertext
+  })), collapse = " ")
+  say(
+    any(one_mode == "markers") && !any(one_mode == "markers+text") &&
+      grepl(fpa_chart_mon(pts$per[[1]]), one_hover, fixed = TRUE),
+    "a chosen month keeps its name in the hover, not on the cube"
+  )
   none <- plotly::plotly_build(fpa_chart_expert_plot(pnl, bs, status, scenarios, "be", FALSE, marks = marks, be = character()))
   none_n <- sum(vapply(none$x$data, function(tr) {
     if (!identical(as.character(tr$name), "be-month")) return(0)

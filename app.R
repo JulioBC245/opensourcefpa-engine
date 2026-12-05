@@ -15984,6 +15984,14 @@ ui <- bslib::page_navbar(
     value = "Graphique",
     shiny::tags$style(HTML("
       .fpa-chartx { margin:0.2rem 0 1.5rem; }
+      .tab-pane:has(.fpa-chartx) { height:auto !important; overflow:visible !important; }
+      .fpa-chartx .html-fill-item, .fpa-chartx .html-fill-container {
+        max-height:none !important; overflow:visible !important; flex:0 0 auto !important;
+      }
+      #plot_chart_expert, #plot_chart_expert.html-fill-item {
+        width:100% !important; min-height:520px !important; max-height:none !important;
+        flex:0 0 auto !important; overflow:visible !important;
+      }
       .fpa-chartx-kicker { margin:0 0 4px; font-size:12px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:#1f4e5f; }
       .fpa-chartx-lead { margin:0 0 12px; max-width:78ch; color:#3d4c54; font-size:13.5px; line-height:1.45; }
       .fpa-chartx-tools { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:0 0 8px; }
@@ -16052,7 +16060,7 @@ ui <- bslib::page_navbar(
       .fpa-chartx-sky .fpa-chartx-sky-h { color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-right:4px; }
     ")),
     shiny::tags$script(shiny::HTML(
-      "(function(){var last=null;function measure(){var col=document.querySelector('.fpa-chartx');if(!col)return;var w=col.getBoundingClientRect().width;if(!w)return;var narrow=w<560;var plot=document.getElementById('plot_chart_expert');if(plot){plot.style.height=(narrow?Math.round(Math.max(440,Math.min(w,520))):640)+'px';var gd=plot.classList.contains('js-plotly-plot')?plot:plot.querySelector('.js-plotly-plot');if(gd&&window.Plotly&&Plotly.Plots)Plotly.Plots.resize(gd);}if(window.Shiny&&Shiny.setInputValue&&last!==narrow){last=narrow;Shiny.setInputValue('chart_narrow',narrow,{priority:'event'});}}function boot(){measure();var col=document.querySelector('.fpa-chartx');if(col&&window.ResizeObserver){new ResizeObserver(measure).observe(col);}window.addEventListener('resize',measure);}document.addEventListener('shiny:connected',boot);document.addEventListener('shiny:value',function(e){if(e.name==='plot_chart_expert')setTimeout(measure,60);});if(document.readyState!=='loading')boot();})();"
+      "(function(){var last=null;function measure(){var col=document.querySelector('.fpa-chartx');if(!col)return;var w=col.getBoundingClientRect().width;if(!w)return;var narrow=w<560;var plot=document.getElementById('plot_chart_expert');if(plot){var h=narrow?Math.round(Math.max(520,Math.min(w+120,640))):640;plot.style.setProperty('height',h+'px','important');var gd=plot.classList.contains('js-plotly-plot')?plot:plot.querySelector('.js-plotly-plot');if(gd&&window.Plotly&&Plotly.Plots)Plotly.Plots.resize(gd);}if(window.Shiny&&Shiny.setInputValue&&last!==narrow){last=narrow;Shiny.setInputValue('chart_narrow',narrow,{priority:'event'});}}function boot(){measure();var col=document.querySelector('.fpa-chartx');if(col&&window.ResizeObserver){new ResizeObserver(measure).observe(col);}window.addEventListener('resize',measure);}document.addEventListener('shiny:connected',boot);document.addEventListener('shiny:value',function(e){if(e.name==='plot_chart_expert')setTimeout(measure,80);});if(document.readyState!=='loading')boot();})();"
     )),
     shiny::tags$div(
       class = "fpa-chartx",

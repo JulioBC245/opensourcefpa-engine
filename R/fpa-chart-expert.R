@@ -674,7 +674,7 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
     xaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_price"), p_lo, p_hi),
     yaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_volume"), q_lo, q_hi),
     zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_oi"), " (EUR)")),
-    camera = fpa_chart_eye(),
+    camera = if (isTRUE(narrow)) list(eye = list(x = 2.05, y = 2.05, z = 1.25)) else fpa_chart_eye(),
     aspectmode = "cube",
     domain = list(x = c(0, if (isTRUE(narrow)) 1 else 0.84), y = c(0, 1))
   )
