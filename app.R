@@ -14952,6 +14952,9 @@ ui <- bslib::page_navbar(
       .fpa-bs-maps { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 12px; }
       .fpa-bs-maps.is-side { grid-template-columns:repeat(4, minmax(0, 1fr)); }
       @media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr 1fr; } }
+      @media (max-width: 520px) {
+        .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr; }
+      }
       .fpa-bs-map-card { border:1px solid #d6e1e5; border-radius:10px; padding:10px 12px 12px; background:#fff; min-width:0; overflow:hidden; }
       .fpa-bs-map-card h3, .fpa-bs-maps.is-side .fpa-bs-col h3 { margin:0 0 8px; font-size:15px; color:#0f2f3a; }
       .fpa-bs-maps.is-side .fpa-bs-col { border:1px solid #d6e1e5; border-radius:10px; padding:10px 10px 12px; background:#fff; }
@@ -14973,6 +14976,10 @@ ui <- bslib::page_navbar(
       .fpa-bs-tag-name { font-size:11px; font-weight:700; color:#0f2f3a; flex:0 1 auto; }
       .fpa-bs-tag-num { font-size:10.5px; color:#3d4c54; font-variant-numeric:tabular-nums; flex:0 0 auto; }
       .fpa-bs-tag i { width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:4px; vertical-align:baseline; }
+      @media (max-width: 520px) {
+        .fpa-bs-tag { flex-direction:column; align-items:flex-start; gap:0; }
+        .fpa-bs-tag-name, .fpa-bs-tag-num { max-width:100%; }
+      }
       @container (min-width: 380px) {
         .fpa-bs-plot.has-tags.tags-left { display:grid; grid-template-columns:136px minmax(0,1fr); gap:6px; align-items:start; }
         .fpa-bs-plot.has-tags.tags-right { display:grid; grid-template-columns:minmax(0,1fr) 136px; gap:6px; align-items:start; }
