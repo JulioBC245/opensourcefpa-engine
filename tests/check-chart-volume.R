@@ -85,6 +85,7 @@ say(grepl("plot.style.setProperty\\('height'", css) && grepl("tab-pane:has\\(\\.
 say(grepl("DOMContentLoaded", css) && grepl("window.addEventListener\\('load',boot\\)", css), "the column measure starts after the chart is on the page")
 say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver", css) && grepl("e.detail", css), "the column is measured after it exists")
 say(grepl("fpa_chart_plot_terrain(pnl, status, spin, narrow)", chart, fixed = TRUE) && grepl("fpa_chart_tick_idx", chart, fixed = TRUE), "relief and skyline thin month ticks from the column width")
+say(grepl("yax$showticklabels <- FALSE", chart, fixed = TRUE), "skyline hides the line names on a narrow column")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

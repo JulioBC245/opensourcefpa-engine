@@ -1023,15 +1023,19 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
     legendgroup = "wall", showlegend = FALSE,
     lighting = list(ambient = 0.9, diffuse = 0.2, specular = 0.05)
   )
-  p <- fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets"), size = 13, position = "top center")
-  p <- fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding"), size = 13, position = "top center")
+  if (!isTRUE(narrow)) {
+    p <- fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets"), size = 13, position = "top center")
+    p <- fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding"), size = 13, position = "top center")
+  }
   zax <- fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)"))
   zax$range <- c(0, zmax)
   mon <- fpa_chart_mon(months)
   tick <- fpa_chart_tick_idx(length(months), narrow)
+  yax <- fpa_chart_axis(fpa_screen("chart_ax_line"), y_at, vapply(keys, fpa_screen, ""))
+  if (isTRUE(narrow)) yax$showticklabels <- FALSE
   scene <- list(
     xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick]),
-    yaxis = fpa_chart_axis(fpa_screen("chart_ax_line"), y_at, vapply(keys, fpa_screen, "")),
+    yaxis = yax,
     zaxis = zax,
     camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "manual",
