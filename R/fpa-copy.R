@@ -7651,6 +7651,14 @@ fpa_copy <- list(
     fr = "Sur les mois clos, le coût ne monte pas avec le chiffre d'affaires : la part variable est tenue à zéro.",
     en = "On the closed months, cost does not rise with revenue: the variable share is held at zero."
   ),
+  chart_be_gap_cols = c(
+    fr = "Ce graphique n’a pas de quantité et de tarif à placer : il manque quantite (ou les nuitées) et tarif sur les mêmes lignes.",
+    en = "This chart has no quantity and rate to plot: quantity (or nights) and rate are missing on the same rows."
+  ),
+  chart_be_gap_months = c(
+    fr = "La quantité et le tarif ne tombent sur aucun mois clos du compte de résultat, donc aucun point n’est tracé.",
+    en = "Quantity and rate do not fall on a closed month of the income statement, so no point is drawn."
+  ),
   chart_sub_win = c(
     fr = "Fenêtre %s · %d mois.",
     en = "Window %s · %d months."
