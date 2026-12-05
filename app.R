@@ -5240,6 +5240,31 @@ fpa_shiny_volumes <- function(config, paths) {
   got$data
 }
 
+#' Volume rows for the price chart only. The history file stays first.
+#' A later volume file adds months the history file does not have.
+fpa_shiny_chart_volumes <- function(config, paths) {
+  frames <- list()
+  base <- tryCatch(fpa_shiny_volumes(config, paths), error = function(e) NULL)
+  if (!is.null(base) && is.data.frame(base) && nrow(base)) frames[[length(frames) + 1L]] <- base
+  more <- character()
+  op <- as.character(config$paths$ops_other %||% "")
+  if (nzchar(op)) more <- c(more, op)
+  for (ex in config$extra_files %||% list()) {
+    pth <- as.character(ex$path %||% "")
+    if (nzchar(pth)) more <- c(more, pth)
+  }
+  for (pth in unique(more)) {
+    if (!file.exists(pth)) next
+    if (!grepl("volume", basename(pth), ignore.case = TRUE)) next
+    if (!grepl("\\.csv$", pth, ignore.case = TRUE)) next
+    df <- tryCatch(utils::read.csv(pth, stringsAsFactors = FALSE, check.names = FALSE), error = function(e) NULL)
+    if (is.null(df) || !nrow(df) || !"periode" %in% names(df)) next
+    names(df) <- tolower(gsub(" ", "_", names(df)))
+    frames[[length(frames) + 1L]] <- df
+  }
+  fpa_chart_bind_volumes(frames)
+}
+
 #' Driven lines from work/line-drivers.csv: the ones measured on the history.
 fpa_shiny_driven_lines <- function(fit) {
   if (is.null(fit) || !nrow(fit) || !all(c("method", "functional_label", "per_volume", "pct_rev", "fixed") %in% names(fit))) {
@@ -22992,10 +23017,17 @@ server <- function(input, output, session) {
       fpa_lang_current()
       which <- input$chart_expert_which
       if (is.null(which) || !nzchar(which)) which <- "be"
+      marks <- NULL
+      if (identical(which, "be") && isTRUE(p$ok)) {
+        marks <- tryCatch(fpa_shiny_chart_volumes(p$config, p$paths), error = function(e) NULL)
+      }
       txt <- if (!isTRUE(p$ok)) {
         fpa_screen("chart_empty")
       } else {
-        fpa_chart_expert_sub(p$finance$pnl, p$finance$bs, p$finance$period_status, p$finance$scenarios, which)
+        fpa_chart_expert_sub(
+          p$finance$pnl, p$finance$bs, p$finance$period_status, p$finance$scenarios, which,
+          marks = marks
+        )
       }
       shiny::tags$p(class = "fpa-chartx-sub", txt)
     })
@@ -23019,7 +23051,7 @@ server <- function(input, output, session) {
       if (!isTRUE(p$ok)) return(NULL)
       marks <- NULL
       if (identical(which, "be")) {
-        marks <- tryCatch(fpa_shiny_volumes(p$config, p$paths), error = function(e) NULL)
+        marks <- tryCatch(fpa_shiny_chart_volumes(p$config, p$paths), error = function(e) NULL)
       }
       math <- fpa_chart_math(
         which, p$finance$pnl, p$finance$bs, p$finance$period_status,
@@ -23167,7 +23199,7 @@ server <- function(input, output, session) {
       fpa_lang_current()
       empty <- list(periods = character(), labels = character())
       if (!isTRUE(p$ok)) return(empty)
-      marks <- tryCatch(fpa_shiny_volumes(p$config, p$paths), error = function(e) NULL)
+      marks <- tryCatch(fpa_shiny_chart_volumes(p$config, p$paths), error = function(e) NULL)
       pts <- fpa_chart_be_points(p$finance$pnl, p$finance$period_status, marks)
       if (is.null(pts)) return(empty)
       list(periods = pts$per, labels = fpa_chart_math_labels(pts$per), forecast = pts$forecast)
@@ -23249,7 +23281,7 @@ server <- function(input, output, session) {
       if (!isTRUE(p$ok) || !FPA_HAS_PLOTLY) return(plotly::plotly_empty())
       marks <- NULL
       if (identical(which, "be")) {
-        marks <- tryCatch(fpa_shiny_volumes(p$config, p$paths), error = function(e) NULL)
+        marks <- tryCatch(fpa_shiny_chart_volumes(p$config, p$paths), error = function(e) NULL)
       }
       fig <- fpa_chart_expert_plot(
         p$finance$pnl, p$finance$bs, p$finance$period_status,

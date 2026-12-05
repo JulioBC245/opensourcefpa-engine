@@ -135,6 +135,28 @@ if (requireNamespace("plotly", quietly = TRUE)) {
   )
   pts <- fpa_chart_be_points(pnl, status, marks)
   say(!is.null(pts) && length(pts$per) == length(per), "every closed month with a price and a volume is a point")
+  factory <- data.frame(
+    periode = per,
+    quantite = seq(100, by = 10, length.out = length(per)),
+    tarif = seq(12, by = 1, length.out = length(per)),
+    prix = rep(1, length(per)),
+    stringsAsFactors = FALSE
+  )
+  say(identical(fpa_chart_volume_cols(factory)$q, "quantite") && identical(fpa_chart_volume_cols(factory)$p, "tarif"), "tariff wins over unit price")
+  fac_pts <- fpa_chart_be_points(pnl, status, factory)
+  say(
+    !is.null(fac_pts) && identical(fac_pts$volume_col, "quantite") && identical(fac_pts$price_col, "tarif") && length(fac_pts$per) == length(per),
+    "quantity and tariff stand in for nights and rate"
+  )
+  later <- data.frame(periode = "2026-12", quantite = 50, tarif = 9, stringsAsFactors = FALSE)
+  bound <- fpa_chart_bind_volumes(list(factory, later))
+  say(identical(bound$quantite[[1]], factory$quantite[[1]]) && any(bound$periode == "2026-12"), "the first file keeps a shared month and a later file adds its month")
+  overlap <- factory
+  overlap$quantite <- factory$quantite + 1000
+  bound2 <- fpa_chart_bind_volumes(list(factory, overlap))
+  say(identical(bound2$quantite[[1]], factory$quantite[[1]]), "a second file does not replace the first month")
+  gap <- fpa_chart_be_gap(pnl, status, data.frame(periode = per, other = 1))
+  say(grepl("no quantity and rate", gap, fixed = TRUE), "a file without quantity and rate says so")
   marked <- plotly::plotly_build(fpa_chart_expert_plot(pnl, bs, status, scenarios, "be", FALSE, marks = marks))
   mark_names <- vapply(marked$x$data, function(tr) as.character(if (is.null(tr$name)) "" else tr$name), "")
   say(!any(c("Highest volumes", "Lowest volumes", "Highest prices", "Lowest prices") %in% mark_names), "the extreme pairs are not legend switches")

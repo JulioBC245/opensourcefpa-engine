@@ -436,9 +436,45 @@ fpa_chart_pct_axis <- function(title, lo, hi, digits = 0) {
 
 #' Closed months set the average. Forecast months in the same year are extra points on that average.
 #' `show` NULL draws every month. A character vector draws that subset. Character(0) draws none.
-fpa_chart_be_points <- function(pnl, status, vol) {
+#' Volume and price columns. Nights stay first so a hotel file is unchanged.
+#' A factory file uses quantite, then tarif, then prix.
+fpa_chart_volume_cols <- function(vol) {
   if (is.null(vol) || !is.data.frame(vol) || !nrow(vol)) return(NULL)
-  if (!all(c("periode", "nuitees_vendues", "tarif") %in% names(vol))) return(NULL)
+  if (!"periode" %in% names(vol)) return(NULL)
+  q <- if ("nuitees_vendues" %in% names(vol)) "nuitees_vendues" else if ("quantite" %in% names(vol)) "quantite" else ""
+  px <- if ("tarif" %in% names(vol)) "tarif" else if ("prix" %in% names(vol)) "prix" else ""
+  if (!nzchar(q) || !nzchar(px)) return(NULL)
+  list(q = q, p = px)
+}
+
+#' One row per month. The first frame wins when two files share a month.
+fpa_chart_bind_volumes <- function(frames) {
+  frames <- Filter(function(df) is.data.frame(df) && nrow(df) && "periode" %in% names(df), frames)
+  if (!length(frames)) return(NULL)
+  cols <- unique(unlist(lapply(frames, names), use.names = FALSE))
+  seen <- character()
+  rows <- list()
+  for (df in frames) {
+    df$periode <- as.character(df$periode)
+    for (i in seq_len(nrow(df))) {
+      per <- df$periode[[i]]
+      if (!nzchar(per) || per %in% seen) next
+      seen <- c(seen, per)
+      one <- df[i, , drop = FALSE]
+      miss <- setdiff(cols, names(one))
+      for (m in miss) one[[m]] <- NA
+      rows[[length(rows) + 1L]] <- one[, cols, drop = FALSE]
+    }
+  }
+  if (!length(rows)) return(NULL)
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}
+
+fpa_chart_be_points <- function(pnl, status, vol) {
+  cols <- fpa_chart_volume_cols(vol)
+  if (is.null(cols)) return(NULL)
   if (is.null(pnl) || !nrow(pnl)) return(NULL)
   act <- fpa_chart_actual(pnl, status)
   per_all <- as.character(pnl$periode)
@@ -452,8 +488,8 @@ fpa_chart_be_points <- function(pnl, status, vol) {
   if (!any(known)) return(NULL)
   keep_p <- keep_p[known]
   m <- m[known]
-  nights <- suppressWarnings(as.numeric(vol$nuitees_vendues[m]))
-  rate <- suppressWarnings(as.numeric(vol$tarif[m]))
+  nights <- suppressWarnings(as.numeric(vol[[cols$q]][m]))
+  rate <- suppressWarnings(as.numeric(vol[[cols$p]][m]))
   ok <- is.finite(nights) & nights > 0 & is.finite(rate) & rate > 0
   if (!any(ok)) return(NULL)
   per <- keep_p[ok]
@@ -466,8 +502,16 @@ fpa_chart_be_points <- function(pnl, status, vol) {
   if (!is.finite(n0) || n0 <= 0 || !is.finite(r0) || r0 <= 0) return(NULL)
   list(
     per = per, nights = nights, rate = rate, n0 = n0, r0 = r0,
-    q = nights / n0 - 1, p = rate / r0 - 1, forecast = forecast
+    q = nights / n0 - 1, p = rate / r0 - 1, forecast = forecast,
+    volume_col = cols$q, price_col = cols$p
   )
+}
+
+#' Why the month dots are missing. NULL when the points exist.
+fpa_chart_be_gap <- function(pnl, status, vol) {
+  if (!is.null(fpa_chart_be_points(pnl, status, vol))) return(NULL)
+  if (is.null(fpa_chart_volume_cols(vol))) return(fpa_screen("chart_be_gap_cols"))
+  fpa_screen("chart_be_gap_months")
 }
 
 fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL, show = NULL) {
@@ -603,6 +647,15 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
     idx <- which(keep)
     p <- add_months(p, idx[!pts$forecast[idx]], "#3ec4ff", "#062028")
     p <- add_months(p, idx[pts$forecast[idx]], "#ffffff", "#0f2f3a")
+  } else {
+    gap <- fpa_chart_be_gap(pnl, status, marks)
+    if (!is.null(gap)) {
+      p <- plotly::add_annotations(
+        p, text = gap, x = 0.5, y = 0.5, xref = "paper", yref = "paper",
+        showarrow = FALSE, font = list(color = "#f7f1df", size = 14),
+        xanchor = "center", yanchor = "middle"
+      )
+    }
   }
   scene <- list(
     xaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_price"), p_lo, p_hi),
@@ -1053,18 +1106,21 @@ fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin
   fig
 }
 
-fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be") {
+fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be", marks = NULL) {
   which <- as.character(which %||% "be")
   if (identical(which, "be")) {
     fit <- fpa_chart_fit(pnl, status)
     if (!isTRUE(fit$ok)) return(fpa_screen("chart_empty"))
-    return(paste(
+    base <- paste(
       fpa_screen(
         "chart_sub_be", fpa_chart_num(fit$F), fpa_chart_pct(fit$v, signed = FALSE),
         fit$n, fpa_chart_num(fit$R0), fpa_chart_num(fit$oi0)
       ),
       if (fit$v == 0) fpa_screen("chart_sub_be_flat") else ""
-    ))
+    )
+    gap <- fpa_chart_be_gap(pnl, status, marks)
+    if (!is.null(gap)) return(paste(base, gap))
+    return(base)
   }
   window <- if (identical(which, "cloud")) {
     if (is.null(scenarios) || !nrow(scenarios)) character() else {
@@ -1424,9 +1480,14 @@ fpa_chart_math_cloud <- function(scenarios) {
 fpa_chart_math_be <- function(pnl, status, marks) {
   fit <- fpa_chart_fit(pnl, status)
   if (!isTRUE(fit$ok)) return(NULL)
+  cols <- fpa_chart_volume_cols(marks)
+  qty <- !is.null(cols) && identical(cols$q, "quantite")
+  def_vol <- if (qty) "chart_def_volume_qty" else "chart_def_volume"
+  gloss_vol <- if (qty) "chart_gloss_volume_qty" else "chart_gloss_volume"
+  gloss_zero <- if (qty) "chart_gloss_volume_zero_qty" else "chart_gloss_volume_zero"
   defs <- c(
     fpa_screen("chart_def_price"),
-    fpa_screen("chart_def_volume"),
+    fpa_screen(def_vol),
     fpa_screen("chart_def_oi")
   )
   centre <- function() {
@@ -1443,7 +1504,7 @@ fpa_chart_math_be <- function(pnl, status, marks) {
   gloss_centre <- function() {
     c(
       fpa_screen("chart_gloss_price_zero"),
-      fpa_screen("chart_gloss_volume_zero"),
+      fpa_screen(gloss_zero),
       fpa_screen(
         "chart_gloss_oi_centre",
         fpa_chart_num(fit$R0), fpa_chart_pct(fit$v, signed = FALSE),
@@ -1504,7 +1565,7 @@ fpa_chart_math_be <- function(pnl, status, marks) {
         fpa_chart_num(pts$rate[[i]]), fpa_chart_num(pts$r0), fpa_chart_pct(p)
       )
       volume <- fpa_screen(
-        "chart_gloss_volume",
+        gloss_vol,
         fpa_chart_num(pts$nights[[i]]), fpa_chart_num(pts$n0), fpa_chart_pct(q)
       )
       income <- if (fit$v > 0) {
