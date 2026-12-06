@@ -7326,10 +7326,34 @@ fpa_copy <- list(
     en = "Write an executive summary (8 to 12 lines) for this management report. The retained sections are: %s. Use only the provided context. No title."
   ),
   nav_tab_chart = c(fr = "Graphique Expert", en = "Chart Expert"),
-  chart_kicker = c(fr = "Pilotage · essai", en = "Steering · experiment"),
+  chart_kicker = c(fr = "Pilotage · graphique", en = "Steering · chart"),
   chart_lead = c(
     fr = "Essai. Le graphique est en trois dimensions : un montant bouge quand deux hypothèses bougent. Les chiffres viennent du dossier ouvert.",
     en = "An experiment. The chart is three-dimensional: one amount moves when two assumptions move. The figures come from the open file."
+  ),
+  chart_decide_be = c(
+    fr = "Jusqu'où le prix et la quantité peuvent baisser avant que le résultat d'exploitation passe sous zéro.",
+    en = "How far price and quantity can fall before operating income goes below zero."
+  ),
+  chart_decide_dupont = c(
+    fr = "Quel terme a déplacé la rentabilité des capitaux : la marge, la rotation des actifs, ou le levier.",
+    en = "Which term moved the return on equity: margin, asset turnover, or leverage."
+  ),
+  chart_decide_terrain = c(
+    fr = "Quelle ligne du compte de résultat se comprime d'un mois sur l'autre.",
+    en = "Which income-statement line is compressing from one month to the next."
+  ),
+  chart_decide_cube = c(
+    fr = "Les clients et les stocks immobilisent-ils plus de trésorerie que les fournisseurs n'en financent.",
+    en = "Are customers and stock tying up more cash than suppliers are funding."
+  ),
+  chart_decide_sky = c(
+    fr = "Quel poste du bilan grossit, stocks compris, et les deux côtés se répondent-ils encore.",
+    en = "Which balance-sheet line is growing, stocks included, and whether the two sides still meet."
+  ),
+  chart_decide_cloud = c(
+    fr = "Sur les mois encore ouverts, de combien le prudent et l'ambitieux s'écartent de l'attendu, en marge et en trésorerie.",
+    en = "On the months still open, how far the cautious and ambitious paths leave the expected one, in margin and in cash."
   ),
   chart_be = c(fr = "Seuil de rentabilité", en = "Break-even surface"),
   chart_dupont = c(fr = "Trajectoire DuPont", en = "DuPont path"),
@@ -7640,16 +7664,16 @@ fpa_copy <- list(
     en = "The three delays, the cycle in days, and the revenue sitting in that cycle."
   ),
   chart_see_sky = c(
-    fr = "Chaque barre est un poste du bilan, mois après mois. La trésorerie, les clients et les immobilisations d'un côté. Les fournisseurs, la dette et les capitaux de l'autre.",
-    en = "Each bar is a balance-sheet item, month after month. Cash, receivables and fixed assets on one side. Payables, debt and equity on the other."
+    fr = "Chaque barre est un poste du bilan, mois après mois. La trésorerie, les clients, les stocks et les immobilisations d'un côté. Les fournisseurs, la dette et les capitaux de l'autre.",
+    en = "Each bar is a balance-sheet item, month after month. Cash, receivables, stock and fixed assets on one side. Payables, debt and equity on the other."
   ),
   chart_hover_sky = c(
     fr = "Le poste, le mois, le montant, sa part du bilan, et l'écart avec le mois d'avant.",
     en = "The item, the month, the amount, its share of the balance sheet, and the gap against the previous month."
   ),
   chart_see_cloud = c(
-    fr = "Trois trajectoires : prudent, attendu, ambitieux. L'écart entre elles est le scénario, pas un autre hôtel.",
-    en = "Three paths: cautious, expected, ambitious. The gap between them is the scenario, not another hotel."
+    fr = "Trois trajectoires : prudent, attendu, ambitieux. L'écart entre elles est le scénario. Les mois clos sont le même chemin.",
+    en = "Three paths: cautious, expected, ambitious. The gap between them is the scenario. Closed months are the same path."
   ),
   chart_hover_cloud = c(
     fr = "Le scénario, le mois, la marge, le chiffre d'affaires, la trésorerie, et l'écart avec l'attendu.",

@@ -87,6 +87,9 @@ say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver", css) && gre
 say(grepl("fpa_chart_plot_terrain(pnl, status, spin, narrow)", chart, fixed = TRUE) && grepl("fpa_chart_tick_idx", chart, fixed = TRUE), "relief and skyline thin month ticks from the column width")
 say(grepl("yax$showticklabels <- FALSE", chart, fixed = TRUE), "skyline hides the line names on a narrow column")
 say(grepl('xax$tickmode <- "array"', chart, fixed = TRUE) && grepl("fpa_chart_tick_idx(length(present), narrow)", chart, fixed = TRUE), "the scenario cloud names its months")
+say(grepl("chart_expert_decide", css, fixed = TRUE) && !grepl("Pilotage · essai", css, fixed = TRUE), "a decision sentence sits above the chart")
+copy <- paste(readLines("R/fpa-copy.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+say(grepl("chart_decide_cloud", copy, fixed = TRUE) && !grepl("autre hôtel", copy, fixed = TRUE) && grepl("les stocks et les immobilisations", copy, fixed = TRUE), "the decision sentences name the chart, and the skyline names stocks")
 say(!grepl('fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets")', chart, fixed = TRUE) && !grepl('fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding")', chart, fixed = TRUE), "skyline leaves Actif and Passif to the legend")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
