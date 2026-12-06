@@ -915,7 +915,6 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE) {
     for (i in seq_along(months)) {
       share <- if (is.finite(rev[[i]]) && rev[[i]] != 0) z[i, j] / rev[[i]] else NA_real_
       prev_i <- if (i == 1L) NA_integer_ else i - 1L
-      gap <- if (is.na(prev_i)) fpa_screen("chart_tip_first") else fpa_chart_signed(z[i, j] - z[prev_i, j])
       share_read <- ""
       if (!is.na(prev_i) && is.finite(rev[[prev_i]]) && rev[[prev_i]] != 0 && is.finite(share)) {
         prev_share <- z[prev_i, j] / rev[[prev_i]]
@@ -924,12 +923,18 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE) {
       xx <- c(xx, i)
       yy <- c(yy, j)
       zz <- c(zz, z[i, j])
-      tips <- c(tips, fpa_screen(
-        "chart_tip_land", months[[i]], fpa_screen(keys[[j]]),
-        fpa_chart_num(z[i, j]), fpa_chart_pct(share, signed = FALSE),
-        if (is.na(prev_i)) months[[i]] else months[[prev_i]],
-        gap, share_read
-      ))
+      tips <- c(tips, if (is.na(prev_i)) {
+        fpa_screen(
+          "chart_tip_land_first", months[[i]], fpa_screen(keys[[j]]),
+          fpa_chart_num(z[i, j]), fpa_chart_pct(share, signed = FALSE)
+        )
+      } else {
+        fpa_screen(
+          "chart_tip_land", months[[i]], fpa_screen(keys[[j]]),
+          fpa_chart_num(z[i, j]), fpa_chart_pct(share, signed = FALSE),
+          months[[prev_i]], fpa_chart_signed(z[i, j] - z[prev_i, j]), share_read
+        )
+      })
     }
   }
   surf <- t(z)
@@ -1084,16 +1089,22 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
       jj <- c(jj, box$j + off)
       kk <- c(kk, box$k + off)
       prev <- if (i == 1L) NA_real_ else mat[i - 1L, j]
-      gap <- if (!is.finite(prev)) fpa_screen("chart_tip_first") else paste0(fpa_chart_signed(mat[i, j] - prev), " EUR")
       share <- if (is.finite(total[[i]]) && total[[i]] > 0) abs(mat[i, j]) / total[[i]] else NA_real_
       tips_x <- c(tips_x, i)
       tips_y <- c(tips_y, y_at[[j]])
       tips_z <- c(tips_z, max(0, mat[i, j]))
-      tips <- c(tips, fpa_screen(
-        "chart_tip_sky", months[[i]], fpa_screen(keys[[j]]),
-        fpa_chart_num(mat[i, j]), fpa_chart_pct(share, signed = FALSE),
-        if (i == 1L) months[[i]] else months[[i - 1L]], gap
-      ))
+      tips <- c(tips, if (!is.finite(prev)) {
+        fpa_screen(
+          "chart_tip_sky_first", months[[i]], fpa_screen(keys[[j]]),
+          fpa_chart_num(mat[i, j]), fpa_chart_pct(share, signed = FALSE)
+        )
+      } else {
+        fpa_screen(
+          "chart_tip_sky", months[[i]], fpa_screen(keys[[j]]),
+          fpa_chart_num(mat[i, j]), fpa_chart_pct(share, signed = FALSE),
+          months[[i - 1L]], fpa_chart_signed(mat[i, j] - prev)
+        )
+      })
     }
     p <- plotly::add_mesh(
       p, x = vx, y = vy, z = vz, i = ii, j = jj, k = kk,
