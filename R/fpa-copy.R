@@ -4910,6 +4910,72 @@ fpa_copy <- list(
     fr = "La veille passe au second plan. Mécanisme et confirmé restent nets.",
     en = "Watch series fade. Mechanism and confirmed stay sharp."
   ),
+  wt_fold = c(fr = "Poids de chaque levier sur le résultat d'exploitation", en = "Weight of each lever on operating income"),
+  wt_lead = c(
+    fr = "Chaque levier bouge seul, de −30 %% à +30 %% par tranche de 10 %%, sur les %s mois ouverts (%s à %s). Les autres leviers restent à la prévision. Base : %s EUR de résultat d'exploitation sur ces mois. La règle est celle des colonnes prudent et ambitieux.",
+    en = "Each lever moves alone, from −30 %% to +30 %% in 10 %% tranches, over the %s open months (%s to %s). The other levers stay at the forecast. Base: %s EUR of operating income over these months. The rule is the one behind the cautious and ambitious columns."
+  ),
+  wt_lead_one = c(
+    fr = "Chaque levier bouge seul, de −30 %% à +30 %% par tranche de 10 %%, sur le seul mois ouvert (%s). Les autres leviers restent à la prévision. Base : %s EUR de résultat d'exploitation sur ce mois. La règle est celle des colonnes prudent et ambitieux.",
+    en = "Each lever moves alone, from −30 %% to +30 %% in 10 %% tranches, over the only open month (%s). The other levers stay at the forecast. Base: %s EUR of operating income for this month. The rule is the one behind the cautious and ambitious columns."
+  ),
+  wt_straight = c(
+    fr = "Dans ce calcul, chaque tranche de 10 % pèse le même montant. La prévision multiplie les leviers : elle ne contient ni plafond de capacité ni baisse du volume quand le prix monte. Un rendement décroissant n'apparaît donc pas ici. S'il existe, il faut l'écrire dans la prévision.",
+    en = "In this calculation, every 10 % tranche weighs the same amount. The forecast multiplies the levers: it has no capacity ceiling and no volume loss when the price rises. A diminishing return therefore does not appear here. If it exists, it has to be written into the forecast."
+  ),
+  wt_bends = c(
+    fr = "Au moins un levier ne pèse pas le même montant à chaque tranche. Les colonnes de la 2e et de la 3e tranche le montrent.",
+    en = "At least one lever does not weigh the same amount at each tranche. The second and third tranche columns show it."
+  ),
+  wt_together = c(
+    fr = "%s bougés ensemble de +10 %% donnent %s EUR de plus que la somme des mouvements seuls. Les leviers de ventes se multiplient : c'est la seule courbure du calcul, visible sur la courbe en pointillé.",
+    en = "%s moved together by +10 %% give %s EUR more than the sum of the single moves. Sales levers multiply: this is the only curvature in the calculation, shown by the dotted curve."
+  ),
+  wt_cost_follows = c(
+    fr = "Le coût variable suit le chiffre d'affaires. Une hausse de prix augmente donc aussi les achats, et le prix pèse ici autant que le volume. Si les achats suivent les quantités et non le prix, le poids réel du prix est plus élevé que celui affiché.",
+    en = "Variable cost follows revenue. A price rise therefore also raises purchases, and price weighs as much as volume here. If purchases follow quantities rather than price, the real weight of price is higher than the one shown."
+  ),
+  wt_elast_note = c(
+    fr = "L'élasticité est le pourcentage de résultat d'exploitation gagné ou perdu pour 1 % de mouvement du levier.",
+    en = "Elasticity is the percentage of operating income gained or lost for a 1 % move of the lever."
+  ),
+  wt_none = c(
+    fr = "Leviers sans effet sur le résultat d'exploitation dans ce calcul. %s",
+    en = "Levers with no effect on operating income in this calculation. %s"
+  ),
+  wt_r_cash = c(fr = "trésorerie seulement", en = "cash only"),
+  wt_r_identity = c(fr = "les ventes suivent %s", en = "sales follow %s"),
+  wt_r_zero = c(fr = "%s à zéro sur ces mois", en = "%s at zero over these months"),
+  wt_id_qty = c(fr = "quantité × prix", en = "quantity × price"),
+  wt_id_cap = c(fr = "capacité × taux × tarif", en = "capacity × rate × tariff"),
+  wt_series_out = c(
+    fr = "Séries de la carte hors du calcul : %s. Leur lien reste la corrélation affichée sur la carte, pas un montant.",
+    en = "Map series outside the calculation: %s. Their link stays the correlation shown on the map, not an amount."
+  ),
+  wt_h_lever = c(fr = "Levier", en = "Lever"),
+  wt_h_line = c(fr = "Ligne", en = "Line"),
+  wt_h_next = c(fr = "+10 → +20 %", en = "+10 → +20 %"),
+  wt_h_third = c(fr = "+20 → +30 %", en = "+20 → +30 %"),
+  wt_h_month = c(fr = "+10 %, par mois", en = "+10 %, per month"),
+  wt_h_elast = c(fr = "Élasticité", en = "Elasticity"),
+  wt_h_shape = c(fr = "Forme", en = "Shape"),
+  wt_shape_straight = c(fr = "droite", en = "straight"),
+  wt_shape_bends = c(fr = "courbe", en = "bends"),
+  wt_together_row = c(fr = "Leviers de ventes ensemble", en = "Sales levers together"),
+  wt_tornado_title = c(fr = "Effet sur le résultat d'exploitation : −10 % en clair, +10 % en foncé", en = "Effect on operating income: −10 % light, +10 % dark"),
+  wt_curve_title = c(fr = "Écart de résultat d'exploitation selon le mouvement du levier", en = "Operating income gap by lever move"),
+  wt_curve_x = c(fr = "Mouvement du levier (%)", en = "Lever move (%)"),
+  wt_curve_y = c(fr = "Écart de résultat (EUR)", en = "Income gap (EUR)"),
+  wt_line_cap = c(fr = "Effet de +10 % sur le résultat :", en = "Effect of +10 % on income:"),
+  wt_map_lines = c(
+    fr = "Chaque ligne affiche, en euros, ce que +10 % de ses leviers change au résultat d'exploitation des mois ouverts.",
+    en = "Each line shows, in euros, what +10 % of its levers changes in operating income over the open months."
+  ),
+  wt_map_idle = c(
+    fr = "Cartes estompées : %s. Ces séries ne font pas bouger le résultat dans ce calcul. Leur lien reste une corrélation.",
+    en = "Faded cards: %s. These series do not move income in this calculation. Their link stays a correlation."
+  ),
+  wt_empty = c(fr = "Aucun mois ouvert : il n'y a pas de poids à calculer.", en = "No open month: there is no weight to calculate."),
   drv_map_table_lead = c(
     fr = "Le tableau reprend chaque trait du schéma avec ses chiffres.",
     en = "The table repeats each edge of the diagram with its figures."
