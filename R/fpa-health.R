@@ -169,7 +169,7 @@ fpa_health_ytd_pers <- function(periods, per, fy_start = 1L) {
 
 #' One month. Flows run from the first month of the fiscal year through the month.
 #' `fy_start` is 1 for a December close. `a` and `b` (and `c` for the book value) are the amounts behind the ratio.
-fpa_health_month <- function(bs, pnl, per, fy_start = 1L) {
+fpa_health_month <- function(bs, pnl, per, fy_start = 1L, days = NULL) {
   empty <- data.frame(
     id = character(), value = numeric(), a = numeric(), b = numeric(), c = numeric(),
     stringsAsFactors = FALSE
@@ -201,7 +201,11 @@ fpa_health_month <- function(bs, pnl, per, fy_start = 1L) {
   ebitda_y <- fpa_health_sum(pnl, ytd, "EBITDA")
   oi_y <- fpa_health_sum(pnl, ytd, "OI")
   fin_y <- fpa_health_sum(pnl, ytd, "FIN")
-  days <- fpa_health_days(per)
+  if (is.null(days) || !is.finite(suppressWarnings(as.numeric(days[[1]])))) {
+    days <- fpa_health_days(per)
+  } else {
+    days <- as.numeric(days[[1]])
+  }
   book <- debt + z(eq) - z(cash)
 
   row <- function(id, value, a, b, c = NA_real_) {
@@ -224,6 +228,190 @@ fpa_health_month <- function(bs, pnl, per, fy_start = 1L) {
     row("book_ev", book, debt, z(eq), z(cash)),
     row("roce", fpa_health_div(oi_y, book, 1), oi_y, book)
   )
+}
+
+fpa_health_header_period <- function(header) {
+  h <- tolower(trimws(as.character(header %||% "")))
+  if (!nzchar(h)) return("")
+  y <- regmatches(h, regexpr("20[0-9]{2}", h, perl = TRUE))
+  if (!length(y) || !nzchar(y[[1]])) return("")
+  mon <- if (grepl("jan", h, fixed = TRUE)) "01"
+    else if (grepl("feb", h, fixed = TRUE) || grepl("fev", h, fixed = TRUE)) "02"
+    else if (grepl("mar", h, fixed = TRUE)) "03"
+    else if (grepl("apr", h, fixed = TRUE) || grepl("avr", h, fixed = TRUE)) "04"
+    else if (grepl("may", h, fixed = TRUE) || grepl("mai", h, fixed = TRUE)) "05"
+    else if (grepl("jun", h, fixed = TRUE)) "06"
+    else if (grepl("jul", h, fixed = TRUE)) "07"
+    else if (grepl("aug", h, fixed = TRUE) || grepl("aou", h, fixed = TRUE)) "08"
+    else if (grepl("sep", h, fixed = TRUE)) "09"
+    else if (grepl("oct", h, fixed = TRUE)) "10"
+    else if (grepl("nov", h, fixed = TRUE)) "11"
+    else if (grepl("dec", h, fixed = TRUE)) "12"
+    else ""
+  if (!nzchar(mon)) return("")
+  paste0(y[[1]], "-", mon)
+}
+
+fpa_health_flow_ids <- function() {
+  c(
+    "interest_coverage", "asset_turnover",
+    "gross_margin", "ebitda_margin", "oi_margin", "roa", "roce"
+  )
+}
+
+#' Every requested month, in long form. A missing month is left out.
+fpa_health_points <- function(bs, pnl, months = NULL, fy_start = 1L, annual = character()) {
+  empty <- data.frame(
+    periode = character(), id = character(),
+    value = numeric(), a = numeric(), b = numeric(), c = numeric(),
+    stringsAsFactors = FALSE
+  )
+  if (is.null(months)) {
+    if (is.null(bs) || !nrow(bs) || !"periode" %in% names(bs)) return(empty)
+    months <- sort(unique(as.character(bs$periode)))
+  }
+  months <- as.character(months)
+  months <- months[nzchar(months) & !is.na(months)]
+  rows <- lapply(months, function(per) {
+    one <- fpa_health_month(
+      bs, pnl, per, fy_start,
+      days = if (per %in% as.character(annual)) 365 else NULL
+    )
+    if (is.null(one) || !nrow(one)) return(NULL)
+    one$periode <- per
+    one[, c("periode", "id", "value", "a", "b", "c"), drop = FALSE]
+  })
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (!length(rows)) return(empty)
+  do.call(rbind, rows)
+}
+
+#' One balance-sheet row per year column in the source file, including columns
+#' the monthly roll-forward does not use. Paired with the annual statement.
+fpa_health_empty_bs <- function() {
+  data.frame(
+    periode = character(),
+    CASH = numeric(), AR = numeric(), INV = numeric(), OTHER_CA = numeric(),
+    AP = numeric(), ST_DEBT = numeric(), LT_DEBT = numeric(), OTHER_CL = numeric(),
+    PPE = numeric(), EQUITY = numeric(),
+    stringsAsFactors = FALSE
+  )
+}
+
+fpa_health_read_bs_years <- function(config) {
+  empty <- fpa_health_empty_bs()
+  if (is.null(config)) return(empty)
+  src <- fpa_source_for_role(config, "opening_bs")
+  path <- fpa_resolve_path(config, "opening_bs")
+  if (!nzchar(path %||% "") || !file.exists(path)) return(empty)
+  res <- fpa_read_raw_file(path, expect = fpa_header_expect(src))
+  df <- res$data
+  if (!is.null(res$error) || is.null(df) || !ncol(df)) return(empty)
+  cmap <- if (!is.null(src)) src$column_map %||% list() else list()
+  label_hdr <- NULL
+  for (hdr in names(cmap)) {
+    if (identical(as.character(cmap[[hdr]]), "libelle") && hdr %in% names(df)) {
+      label_hdr <- hdr
+      break
+    }
+  }
+  if (is.null(label_hdr)) return(empty)
+  line_map <- fpa_line_map(config, "bs")
+  labels <- fpa_lookup_lines(as.character(df[[label_hdr]]), line_map)
+  scale <- fpa_source_amount_scale(src, path)
+  if (!is.finite(scale) || scale <= 0) scale <- 1
+  ids <- c("CASH", "AR", "INV", "AP", "PPE", "ST_DEBT", "LT_DEBT", "OTHER_CA", "OTHER_CL", "EQUITY")
+  kept <- list()
+  rank <- list()
+  for (hdr in names(df)) {
+    if (identical(hdr, label_hdr)) next
+    per <- fpa_health_header_period(hdr)
+    if (!nzchar(per)) next
+    role <- as.character(cmap[[hdr]] %||% "")
+    if (identical(role, "libelle")) next
+    score <- if (identical(role, "montant")) 2L else 1L
+    if (!is.null(rank[[per]]) && rank[[per]] > score) next
+    amt <- fpa_amount_num(df[[hdr]]) * scale
+    rec <- list(periode = per)
+    for (id in ids) {
+      hit <- !is.na(labels) & labels == id
+      rec[[id]] <- if (any(hit, na.rm = TRUE)) sum(amt[hit], na.rm = TRUE) else NA_real_
+    }
+    kept[[per]] <- rec
+    rank[[per]] <- score
+  }
+  if (!length(kept)) return(empty)
+  rows <- lapply(kept, function(rec) as.data.frame(rec, stringsAsFactors = FALSE))
+  out <- do.call(rbind, rows)
+  out[order(out$periode), , drop = FALSE]
+}
+
+#' Year-end balance sheet and statement from the source file.
+#' `annual` lists the periods where customer and stock days use 365 days.
+fpa_health_year_books <- function(config) {
+  empty_pnl <- if (exists("fpa_pnl_empty", mode = "function")) fpa_pnl_empty() else {
+    data.frame(periode = character(), stringsAsFactors = FALSE)
+  }
+  fail <- list(bs = fpa_health_empty_bs(), pnl = empty_pnl, annual = character())
+  if (is.null(config)) return(fail)
+  pnl <- tryCatch({
+    rd <- fpa_read_financial_source(config, "pnl_actuals")
+    if (!isTRUE(rd$ok) || is.null(rd$mapped) || !nrow(rd$mapped)) empty_pnl else fpa_build_pnl(rd$mapped)
+  }, error = function(e) empty_pnl)
+  bs <- tryCatch(fpa_health_read_bs_years(config), error = function(e) fpa_health_empty_bs())
+  if (is.null(bs) || !nrow(bs) || is.null(pnl) || !nrow(pnl) || !"periode" %in% names(pnl)) return(fail)
+  both <- intersect(as.character(bs$periode), as.character(pnl$periode))
+  both <- both[nzchar(both)]
+  if (!length(both)) return(fail)
+  bs <- bs[as.character(bs$periode) %in% both, , drop = FALSE]
+  pnl <- pnl[as.character(pnl$periode) %in% both, , drop = FALSE]
+  list(bs = bs, pnl = pnl, annual = both)
+}
+
+#' Change from va to vb. `word` follows the ratio's own direction.
+#' A move under 2 points on the 0–1 strength scale reads as steady.
+#' A ratio with no usual band returns "none".
+#' A large move that stays off the end of the gauge still gets a direction.
+fpa_health_delta <- function(id, va, vb) {
+  va <- suppressWarnings(as.numeric(va)[[1]])
+  vb <- suppressWarnings(as.numeric(vb)[[1]])
+  change <- if (is.finite(va) && is.finite(vb)) vb - va else NA_real_
+  sa <- fpa_health_strength(id, va)
+  sb <- fpa_health_strength(id, vb)
+  spec <- fpa_health_gauge_spec(id)
+  pegged <- FALSE
+  if (!is.null(spec) && is.finite(va) && is.finite(vb) && is.finite(spec$scale) && spec$scale > 0) {
+    pa <- min(1, max(0, va / spec$scale))
+    pb <- min(1, max(0, vb / spec$scale))
+    pegged <- (pa >= 0.999 && pb >= 0.999) || (pa <= 0.001 && pb <= 0.001)
+    pegged <- pegged && is.finite(change) && abs(change) >= 0.02 * spec$scale
+  }
+  word <- if (!is.finite(sa) || !is.finite(sb)) {
+    "none"
+  } else if (pegged) {
+    up <- !identical(spec$dir, "down")
+    if (up) { if (change > 0) "better" else "worse" } else { if (change < 0) "better" else "worse" }
+  } else if (!is.finite(change) || abs(sb - sa) < 0.02) {
+    "flat"
+  } else if (sb > sa) {
+    "better"
+  } else {
+    "worse"
+  }
+  list(change = change, word = word)
+}
+
+#' "janv. à mars (3 mois)". Empty when the month is not in the books.
+fpa_health_ytd_label <- function(per, fy_start = 1L, periods = character()) {
+  ytd <- fpa_health_ytd_pers(periods, per, fy_start)
+  if (!length(ytd)) return("")
+  nm <- function(one) {
+    m <- suppressWarnings(as.integer(substr(as.character(one), 6L, 7L)))
+    if (!is.finite(m) || m < 1L || m > 12L) return(as.character(one))
+    fpa_screen(sprintf("month_s_%d", m))
+  }
+  key <- if (length(ytd) == 1L) "health_ytd_span_one" else "health_ytd_span"
+  fpa_screen(key, nm(ytd[[1]]), nm(ytd[[length(ytd)]]), length(ytd))
 }
 
 #' One ratio, in the same units as the Health cards.

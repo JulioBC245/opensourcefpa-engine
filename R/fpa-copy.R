@@ -1587,6 +1587,58 @@ fpa_copy <- list(
   health_col_closed = c(fr = "Mois clos", en = "Closed month"),
   health_col_path = c(fr = "Décembre", en = "December"),
   health_col_read = c(fr = "Lecture", en = "Reading"),
+  health_pin = c(fr = "Dernier bilan clos", en = "Latest closed balance sheet"),
+  health_chip_default = c(
+    fr = "Dernier bilan clos · présentation standard",
+    en = "Latest closed balance sheet · standard presentation"
+  ),
+  health_chip_past = c(fr = "Historique · livres clos", en = "History · closed books"),
+  health_chip_year = c(fr = "Exercice clos · fichier source", en = "Closed year · source file"),
+  health_year_note = c(
+    fr = "Cet exercice est la colonne d'année du fichier source. Les délais clients et stocks comptent 365 jours.",
+    en = "This year is the year column of the source file. Customer and stock days count 365 days."
+  ),
+  health_year_title = c(fr = "Exercice clos le %s", en = "Year ended %s"),
+  health_src_year_bs = c(
+    fr = "Ces montants sont l'exercice clos. Le bilan est ce fichier.",
+    en = "These amounts are the closed year. The balance sheet is this file."
+  ),
+  health_src_year_pnl = c(
+    fr = "Ces montants sont l'exercice clos. Le compte de l'exercice est ce fichier.",
+    en = "These amounts are the closed year. The year's statement is this file."
+  ),
+  health_src_year_both = c(
+    fr = "Ces montants sont l'exercice clos. Le bilan est le premier fichier. Le compte de l'exercice est le second.",
+    en = "These amounts are the closed year. The balance sheet is the first file. The year's statement is the second."
+  ),
+  health_lab_days_year = c(fr = "Jours de l'exercice", en = "Days in the year"),
+  health_lab_rev_year = c(fr = "Chiffre d'affaires de l'exercice", en = "Revenue for the year"),
+  health_lab_cogs_year = c(fr = "Achats de l'exercice", en = "Purchases for the year"),
+  health_chip_sim = c(fr = "Simulation · scénario %s", en = "Simulation · %s scenario"),
+  health_chip_cmp = c(fr = "Comparaison · %s vers %s", en = "Comparison · %s to %s"),
+  health_cmp_word = c(fr = "Comparaison", en = "Comparison"),
+  health_ytd_year = c(fr = "l'exercice %s, 12 mois", en = "year %s, 12 months"),
+  health_toward = c(fr = "vers", en = "to"),
+  health_reset = c(fr = "Revenir au dernier bilan clos", en = "Back to the latest closed balance sheet"),
+  health_mode_one = c(fr = "Un mois", en = "One month"),
+  health_mode_cmp = c(fr = "Comparer", en = "Compare"),
+  health_better = c(fr = "s'améliore", en = "improves"),
+  health_worse = c(fr = "se dégrade", en = "worsens"),
+  health_flat = c(fr = "stable", en = "steady"),
+  health_none_band = c(fr = "sans repère usuel", en = "no usual range"),
+  health_ytd_span = c(fr = "%s à %s (%d mois)", en = "%s to %s (%d months)"),
+  health_ytd_span_one = c(fr = "%s à %s (%d mois)", en = "%s to %s (%d month)"),
+  health_col_a = c(fr = "A · %s", en = "A · %s"),
+  health_col_b = c(fr = "B · %s", en = "B · %s"),
+  health_col_delta = c(fr = "Variation", en = "Change"),
+  health_month_caption = c(
+    fr = "Les stocks sont lus à la fin du mois choisi. Les marges, la couverture, la rentabilité et la rotation de l'actif cumulent depuis le premier mois de l'exercice. Les mois en pointillé suivent le scénario choisi.",
+    en = "Balances are read at the end of the chosen month. Margins, coverage, return and asset turnover add up from the first month of the fiscal year. Dashed months follow the chosen scenario."
+  ),
+  health_cmp_caption = c(
+    fr = "Les marges ne couvrent pas le même nombre de mois : %s contre %s. Les délais clients et stocks lisent le mois lui-même.",
+    en = "The margins do not cover the same number of months: %s against %s. Customer and stock days read the month itself."
+  ),
   anom_head = c(
     fr = "%s points au-dessus de %s EUR. Prudent ou ambitieux n'en crée pas : ceci est le compte attendu.",
     en = "%s points above %s EUR. Cautious or ambitious does not create one: this is the expected statement."
