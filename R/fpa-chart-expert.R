@@ -1117,7 +1117,12 @@ fpa_chart_plot_cloud <- function(scenarios, spin, narrow = FALSE) {
   cash_all <- fpa_chart_col(scenarios, "cash_close")
   margin_all <- ifelse(scenarios$REV > 0, scenarios$OI / scenarios$REV, NA_real_)
   month_all <- as.integer(substr(as.character(scenarios$periode), 6L, 7L))
-  xax <- fpa_chart_axis(fpa_screen("chart_ax_month"))
+  present <- sort(unique(month_all[is.finite(month_all)]))
+  tick <- fpa_chart_tick_idx(length(present), narrow)
+  tick_m <- present[tick]
+  tick_lab <- vapply(tick_m, function(m) fpa_screen(paste0("month_s_", as.integer(m))), "")
+  xax <- fpa_chart_axis(fpa_screen("chart_ax_month"), tick_m, tick_lab)
+  xax$tickmode <- "array"
   xax$range <- fpa_chart_span(month_all, 0.18)
   yr <- fpa_chart_span(margin_all, 0.28)
   yax <- fpa_chart_pct_axis(fpa_screen("chart_ax_margin"), yr[[1]], yr[[2]], digits = 1)
