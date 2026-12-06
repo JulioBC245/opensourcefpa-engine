@@ -86,6 +86,7 @@ say(grepl("DOMContentLoaded", css) && grepl("window.addEventListener\\('load',bo
 say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver", css) && grepl("e.detail", css), "the column is measured after it exists")
 say(grepl("fpa_chart_plot_terrain(pnl, status, spin, narrow)", chart, fixed = TRUE) && grepl("fpa_chart_tick_idx", chart, fixed = TRUE), "relief and skyline thin month ticks from the column width")
 say(grepl("yax$showticklabels <- FALSE", chart, fixed = TRUE), "skyline hides the line names on a narrow column")
+say(grepl('xax$tickmode <- "array"', chart, fixed = TRUE) && grepl("fpa_chart_tick_idx(length(present), narrow)", chart, fixed = TRUE), "the scenario cloud names its months")
 say(!grepl('fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets")', chart, fixed = TRUE) && !grepl('fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding")', chart, fixed = TRUE), "skyline leaves Actif and Passif to the legend")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
