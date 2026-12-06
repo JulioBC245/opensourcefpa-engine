@@ -1229,6 +1229,25 @@ fpa_shiny_eur_signed <- function(x) {
   paste0(if (x[[1]] >= -0.5) "+" else "", fpa_shiny_eur(x[[1]]))
 }
 
+#' Signed amount short enough for a map label: 88,8 M EUR, 1,2 Md EUR, 640 k EUR.
+fpa_shiny_eur_compact <- function(x) {
+  x <- suppressWarnings(as.numeric(x))
+  if (!length(x) || !is.finite(x[[1]])) return("n/a")
+  x <- x[[1]]
+  sign <- if (x > 0.5) "+" else if (x < -0.5) "\u2212" else ""
+  a <- abs(x)
+  body <- if (a >= 1e9) {
+    paste0(formatC(a / 1e9, format = "f", digits = 1, decimal.mark = ","), " Md")
+  } else if (a >= 1e6) {
+    paste0(formatC(a / 1e6, format = "f", digits = 1, decimal.mark = ","), " M")
+  } else if (a >= 1e3) {
+    paste0(format(round(a / 1e3), big.mark = " ", trim = TRUE), " k")
+  } else {
+    format(round(a), trim = TRUE)
+  }
+  paste0(sign, body, " EUR")
+}
+
 fpa_shiny_scn_axis_short <- function(id) {
   switch(
     as.character(id),
@@ -3667,7 +3686,149 @@ fpa_shiny_graph_box <- function(grades) {
   shiny::div(id = "fpaGraphBox", class = "fpa-g-box", cards)
 }
 
-fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
+#' Fold under the link map: each lever moved alone over the open months, with the tornado,
+#' the curves and the table. The charts are filled by output$drv_weight_tornado and drv_weight_curve.
+fpa_shiny_weight_fold <- function(weight, series_names = character()) {
+  ym <- function(p) paste(fpa_shiny_month_short(p), substr(p, 1, 4))
+  body <- if (is.null(weight) || !isTRUE(weight$ok)) {
+    shiny::tags$p(fpa_screen("wt_empty"))
+  } else {
+    s <- weight$summary
+    lev <- weight$levers
+    head_style <- paste0(
+      "position:sticky;top:0;background:#1f4e5f;color:#fff;font-weight:600;",
+      "font-size:12.5px;padding:8px 10px;text-align:left;white-space:nowrap;"
+    )
+    num_head <- paste0(head_style, "text-align:right;")
+    num_style <- "padding:6px 10px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;"
+    eur_td <- function(v, bold = FALSE) {
+      v <- suppressWarnings(as.numeric(v))
+      ink <- if (is.finite(v) && v < -0.5) "color:#8c3a3a;" else "color:#1a2b32;"
+      shiny::tags$td(style = paste0(num_style, ink, if (bold) "font-weight:700;" else ""), fpa_shiny_eur_signed(v))
+    }
+    elast_txt <- function(v) {
+      v <- suppressWarnings(as.numeric(v))
+      if (!is.finite(v)) return("\u2014")
+      paste0(if (v > 0) "+" else "", fpa_shiny_fr_num(v, 2))
+    }
+    rows <- lapply(seq_len(nrow(s)), function(i) {
+      r <- s[i, , drop = FALSE]
+      shiny::tags$tr(
+        style = if (i %% 2 == 0) "background:#f6f9fa;" else "",
+        shiny::tags$td(style = "padding:6px 10px;font-weight:600;white-space:nowrap;", r$label),
+        shiny::tags$td(style = "padding:6px 10px;white-space:nowrap;", fpa_shiny_line_name(r$line)),
+        eur_td(r$down10), eur_td(r$up10, bold = TRUE), eur_td(r$next10), eur_td(r$third10),
+        eur_td(r$per_month10),
+        shiny::tags$td(style = paste0(num_style, if (is.finite(r$elasticity) && r$elasticity < 0) "color:#8c3a3a;" else ""), elast_txt(r$elasticity)),
+        shiny::tags$td(style = "padding:6px 10px;", fpa_screen(if (identical(r$shape, "straight")) "wt_shape_straight" else "wt_shape_bends"))
+      )
+    })
+    tog <- weight$together
+    foot <- if (is.data.frame(tog) && nrow(tog)) {
+      d_at <- function(step) {
+        v <- tog$delta[tog$step == step]
+        if (length(v)) v[[1]] else NA_real_
+      }
+      up <- d_at(10)
+      shiny::tags$tr(
+        style = "border-top:2px solid #0f2f3a;background:#eef4f6;font-weight:700;",
+        shiny::tags$td(style = "padding:6px 10px;white-space:nowrap;", fpa_screen("wt_together_row")),
+        shiny::tags$td(style = "padding:6px 10px;white-space:nowrap;", fpa_shiny_line_name("REV")),
+        eur_td(d_at(-10), TRUE), eur_td(up, TRUE), eur_td(d_at(20) - up, TRUE), eur_td(d_at(30) - d_at(20), TRUE),
+        eur_td(up / weight$n_months, TRUE),
+        shiny::tags$td(style = num_style, elast_txt(if (abs(weight$base_oi) > 0.5) (up / abs(weight$base_oi)) / 0.10 else NA_real_)),
+        shiny::tags$td(style = "padding:6px 10px;", fpa_screen("wt_shape_bends"))
+      )
+    }
+    moving_lab <- function(ids) {
+      labs <- s$label[match(ids, s$id)]
+      labs <- labs[!is.na(labs)]
+      if (length(labs) <= 1L) return(paste(labs, collapse = ""))
+      paste(paste(labs[-length(labs)], collapse = ", "), if (fpa_lang_current() == "en") "and" else "et", labs[[length(labs)]])
+    }
+    notes <- list(
+      shiny::tags$p(fpa_screen(if (all(s$shape == "straight")) "wt_straight" else "wt_bends"))
+    )
+    if (is.finite(weight$residual10)) {
+      notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen(
+        "wt_together", moving_lab(weight$sales_ids), fpa_shiny_eur(weight$residual10)
+      ))
+    }
+    if (all(c("prix", "quantite", "cout.variable.pct") %in% s$id)) {
+      pq <- s$per10[match(c("prix", "quantite"), s$id)]
+      if (all(is.finite(pq)) && abs(pq[[1]] - pq[[2]]) <= 0.005 * max(abs(pq))) {
+        notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("wt_cost_follows"))
+      }
+    }
+    quiet <- lev[lev$status != "moves", , drop = FALSE]
+    if (nrow(quiet)) {
+      reason <- vapply(seq_len(nrow(quiet)), function(i) {
+        st <- quiet$status[[i]]
+        if (identical(st, "cash_only")) {
+          fpa_screen("wt_r_cash")
+        } else if (identical(st, "other_identity")) {
+          fpa_screen("wt_r_identity", fpa_screen(if (quiet$id[[i]] %in% c("quantite", "prix")) "wt_id_cap" else "wt_id_qty"))
+        } else {
+          fpa_screen("wt_r_zero", tolower(fpa_shiny_line_name(quiet$line[[i]])))
+        }
+      }, character(1))
+      groups <- vapply(unique(reason), function(rs) {
+        head <- paste0(toupper(substr(rs, 1, 1)), substr(rs, 2, nchar(rs)))
+        paste0(head, " : ", paste(quiet$label[reason == rs], collapse = ", "), ".")
+      }, character(1))
+      notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("wt_none", paste(groups, collapse = " ")))
+    }
+    out_series <- setdiff(unique(as.character(series_names)), as.character(lev$id))
+    if (length(out_series)) {
+      notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen(
+        "wt_series_out", paste(unique(vapply(out_series, fpa_shiny_bottom_label, character(1))), collapse = ", ")
+      ))
+    }
+    tornado_h <- paste0(max(220L, 52L * nrow(s) + 90L), "px")
+    plot_out <- function(id, h) {
+      if (FPA_HAS_PLOTLY) plotly::plotlyOutput(id, height = h) else shiny::plotOutput(id, height = h)
+    }
+    shiny::tagList(
+      shiny::tags$p(if (identical(as.integer(weight$n_months), 1L)) {
+        fpa_screen("wt_lead_one", ym(weight$first), fpa_shiny_eur(weight$base_oi))
+      } else {
+        fpa_screen("wt_lead", weight$n_months, ym(weight$first), ym(weight$last), fpa_shiny_eur(weight$base_oi))
+      }),
+      shiny::div(
+        class = "fpa-wt-charts",
+        shiny::div(class = "fpa-wt-chart", plot_out("drv_weight_tornado", tornado_h)),
+        shiny::div(class = "fpa-wt-chart", plot_out("drv_weight_curve", "460px"))
+      ),
+      shiny::tags$div(
+        style = "border:1px solid #d6e1e5;border-radius:8px;overflow:auto;margin:0.6rem 0;",
+        shiny::tags$table(
+          style = "width:100%;border-collapse:collapse;font-size:13px;",
+          shiny::tags$thead(shiny::tags$tr(
+            shiny::tags$th(style = head_style, fpa_screen("wt_h_lever")),
+            shiny::tags$th(style = head_style, fpa_screen("wt_h_line")),
+            shiny::tags$th(style = num_head, "\u221210 %"),
+            shiny::tags$th(style = num_head, "+10 %"),
+            shiny::tags$th(style = num_head, fpa_screen("wt_h_next")),
+            shiny::tags$th(style = num_head, fpa_screen("wt_h_third")),
+            shiny::tags$th(style = num_head, fpa_screen("wt_h_month")),
+            shiny::tags$th(style = num_head, fpa_screen("wt_h_elast")),
+            shiny::tags$th(style = head_style, fpa_screen("wt_h_shape"))
+          )),
+          shiny::tags$tbody(rows, foot)
+        )
+      ),
+      shiny::tags$p(class = "fpa-wt-note", fpa_screen("wt_elast_note")),
+      notes
+    )
+  }
+  shiny::tags$details(
+    class = "fpa-drv-fold", open = "open",
+    shiny::tags$summary(fpa_screen("wt_fold")),
+    shiny::div(class = "fpa-drv-body", body)
+  )
+}
+
+fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NULL) {
   if (is.null(grades) || !nrow(grades)) {
     return(shiny::tags$p(fpa_screen("loc_no_drivers_engine")))
   }
@@ -4017,6 +4178,49 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
       )
     )
   }
+  weight_ok <- !is.null(weight) && isTRUE(weight$ok)
+  weight_rows <- function(ln) {
+    if (!weight_ok) return(data.frame())
+    s <- weight$summary
+    s[as.character(s$line) == as.character(ln) & abs(s$up10) >= 0.5, , drop = FALSE]
+  }
+  box_h <- function(ln) {
+    n <- nrow(weight_rows(ln))
+    if (n) 56 + 18 + 20 * n else 56
+  }
+  is_idle <- function(g) weight_ok && !(as.character(g$series_name) %in% as.character(weight$summary$id))
+  idle_cls <- function(g) if (is_idle(g)) " is-idle" else ""
+  if (nrow(links)) {
+    lns <- unique(as.character(links$target_line))
+    ys <- links$y_right[match(lns, links$target_line)]
+    hs <- vapply(lns, box_h, numeric(1))
+    o <- order(ys)
+    for (j in seq_along(o)[-1]) {
+      a <- o[j - 1]
+      b <- o[j]
+      if (ys[[b]] - ys[[a]] < hs[[a]] + 12) ys[[b]] <- ys[[a]] + hs[[a]] + 12
+    }
+    links$y_right <- unname(stats::setNames(ys, lns)[as.character(links$target_line)])
+  }
+  weight_block <- function(ln, x, w, y, cap_fill) {
+    rows <- weight_rows(ln)
+    if (!nrow(rows)) return(NULL)
+    top <- y + 28
+    out <- list(shiny::tags$text(x = x + 12, y = top + 8, fill = cap_fill, `font-size` = "10.5", fpa_screen("wt_line_cap")))
+    for (j in seq_len(nrow(rows))) {
+      ry <- top + 14 + 20 * (j - 1)
+      v <- rows$up10[[j]]
+      out <- c(out, list(
+        shiny::tags$rect(x = x + 8, y = ry, width = w - 16, height = 17, rx = 5, fill = "#ffffff"),
+        shiny::tags$text(x = x + 14, y = ry + 12.5, fill = "#0f2f3a", `font-size` = "10.5", rows$label[[j]]),
+        shiny::tags$text(
+          x = x + w - 14, y = ry + 12.5, `text-anchor` = "end", fill = if (v < 0) "#8c3a3a" else "#1f4e5f",
+          `font-size` = "10.5", `font-weight` = "700", fpa_shiny_eur_compact(v)
+        )
+      ))
+    }
+    out
+  }
   line_euro <- fpa_driver_map_line_euro(links)
   y_oi <- if (nrow(links)) mean(unique(links$y_right)) else 80
   gate_of <- function(ln) {
@@ -4072,13 +4276,14 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
   absorb_x <- c(line = line_x, mb = mb_x, ebe = ebe_x)
   absorb_w <- c(line = line_w, mb = gate_w, ebe = gate_w)
   svg_h <- if (nrow(links)) max(links$y_left) + card_h else 80
-  if (length(absorb_y)) svg_h <- max(svg_h, max(absorb_y) + 40)
+  if (nrow(links)) svg_h <- max(svg_h, max(links$y_right - 28 + vapply(as.character(links$target_line), box_h, numeric(1))) + 12)
+  if (length(absorb_y)) svg_h <- max(svg_h, max(absorb_y - 28 + vapply(names(absorb_y), box_h, numeric(1))) + 12)
   svg_edges <- lapply(seq_len(nrow(links)), function(i) {
     g <- links[i, , drop = FALSE]
     sid <- as.character(g$series_id)
     has_euro <- identical(as.character(g$euro_state), "value")
     shiny::tags$path(
-      class = "fpa-g-edge",
+      class = paste0("fpa-g-edge", idle_cls(g)),
       d = bez(left_x + card_w, g$y_left, line_x, g$y_right),
       fill = "none",
       stroke = if (has_euro && is.finite(g$euro) && g$euro < 0) "#8c3a3a" else "#1f4e5f",
@@ -4124,7 +4329,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
       pay_down = "residu", pay_up = "residu",
       if (is_mech) "attendu" else "r"
     )
-    pill(at$x, at$y, lab, ink$bg, ink$fg, "fpa-g-edge", as.character(g$series_id), as.character(g$target_line),
+    pill(at$x, at$y, lab, ink$bg, ink$fg, paste0("fpa-g-edge", idle_cls(g)), as.character(g$series_id), as.character(g$target_line),
          tip = fpa_screen(paste0("drv_tip_", tip_key)), tier = sid_tier(g$series_id))
   })
   left_nodes <- lapply(seq_len(nrow(links)), function(i) {
@@ -4143,7 +4348,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
       lab <- paste0(lab, if (nzchar(lab) && nzchar(prefix)) " · " else if (nzchar(lab) && !nzchar(prefix)) " · " else "", prefix, rw)
     }
     shiny::tags$g(
-      class = "fpa-g-card",
+      class = paste0("fpa-g-card", idle_cls(g)),
       `data-id` = sid,
       `data-line` = as.character(g$target_line),
       `data-tier` = tier,
@@ -4172,9 +4377,10 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
       `data-line` = as.character(ln),
       onclick = sprintf("fpaGraphFocusLine('%s')", gsub("[^A-Z0-9_]", "", as.character(ln))),
       shiny::tags$rect(
-        x = line_x, y = y - 28, width = line_w, height = 56, rx = 8,
+        x = line_x, y = y - 28, width = line_w, height = box_h(ln), rx = 8,
         fill = "#0f2f3a", stroke = "#0f2f3a"
       ),
+      weight_block(ln, line_x, line_w, y, "#b7cdd4"),
       shiny::tags$text(
         x = line_x + 12, y = y - 2,
         fill = "#ffffff", `font-size` = "13", `font-weight` = "700",
@@ -4252,9 +4458,10 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
         `data-line` = id,
         onclick = sprintf("fpaGraphFocusLine('%s')", id),
         shiny::tags$rect(
-          x = x, y = y - 28, width = w, height = 56, rx = 8,
+          x = x, y = y - 28, width = w, height = box_h(id), rx = 8,
           fill = "#f4f7f8", stroke = "#5c6b73", `stroke-width` = "1.3", `stroke-dasharray` = "5 4"
         ),
+        weight_block(id, x, w, y, "#5c6b73"),
         shiny::tags$text(x = x + 12, y = y - 2, fill = "#0f2f3a", `font-size` = "13", `font-weight` = "700", fpa_shiny_line_name(id)),
         shiny::tags$text(x = x + 12, y = y + 16, fill = "#5c6b73", `font-size` = "11", oi_sub(id))
       ),
@@ -4390,6 +4597,10 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
       }
       .fpa-drv-empty { color:#5c6b73; }
       .fpa-drv-svg { width:100%; height:auto; display:block; }
+      .fpa-wt-charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; margin:0.4rem 0; }
+      .fpa-wt-chart { background:#fff; border:1px solid #d6e1e5; border-radius:8px; padding:6px; min-width:0; }
+      .fpa-wt-note { font-size:12.5px; color:#5c6b73; }
+      #fpaGraph .is-idle { opacity:0.4; }
       .fpa-drv-toolbar { display:flex; gap:8px; margin:0 0 0.8rem; }
       .fpa-graph-wrap {
         background:#f4f8f9; border:1px solid #d6e1e5; border-radius:12px; padding:10px 12px 8px;
@@ -4553,7 +4764,18 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
                 shiny::tags$i(style = "background:#f4f7f8;border:1px dashed #5c6b73;"),
                 fpa_screen("drv_map_legend_absorb")
               )
-            )
+            ),
+            if (weight_ok) {
+              idle <- unique(vapply(
+                as.character(links$series_name)[vapply(seq_len(nrow(links)), function(i) is_idle(links[i, , drop = FALSE]), logical(1))],
+                fpa_shiny_bottom_label, character(1)
+              ))
+              shiny::tags$p(
+                class = "fpa-wt-note", style = "margin:6px 2px 0;",
+                fpa_screen("wt_map_lines"),
+                if (length(idle)) paste0(" ", fpa_screen("wt_map_idle", paste(idle, collapse = ", ")))
+              )
+            }
           ),
           shiny::tags$p(style = "margin:0.7rem 0 0.3rem;", fpa_screen("drv_map_table_lead")),
           shiny::tags$div(
@@ -4577,6 +4799,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL) {
           )
         )
       ),
+      fpa_shiny_weight_fold(weight, as.character(links$series_name)),
       shiny::tags$details(
         class = "fpa-drv-fold",
         shiny::tags$summary(fpa_screen("drv_map_fold_read", nrow(grades))),
@@ -30639,9 +30862,130 @@ server <- function(input, output, session) {
     )
     shiny::tagList(
       fpa_shiny_flat_ui(pnl_view(), p$config, place = "map"),
-      fpa_shiny_driver_map(fpa_shiny_apply_confirmations(p$grades, confirmations()), cands, shares)
+      fpa_shiny_driver_map(fpa_shiny_apply_confirmations(p$grades, confirmations()), cands, shares, drv_weight())
     )
   })
+
+  drv_weight <- shiny::reactive({
+    p <- pack()
+    if (!isTRUE(p$finance_ok)) return(NULL)
+    fin <- p$finance
+    if (is.null(fin) || !is.data.frame(fin$pnl) || !nrow(fin$pnl)) return(NULL)
+    open <- fpa_shiny_open_months(fin$pnl, fin$period_status)
+    actual <- setdiff(as.character(fin$pnl$periode), open)
+    ident <- tryCatch(as.character(fpa_revenue_identity_read(p$paths)$chosen %||% ""), error = function(e) "")
+    tryCatch(fpa_driver_weight(fin$pnl, p$config, actual, ident), error = function(e) NULL)
+  })
+
+  fpa_revenue_identity_read <- function(paths) {
+    empty <- list(chosen = "", basis = "none")
+    if (is.null(paths) || is.null(paths$work)) return(empty)
+    fp <- file.path(paths$work, "revenue-identity.json")
+    if (!file.exists(fp)) return(empty)
+    got <- tryCatch(jsonlite::read_json(fp, simplifyVector = TRUE), error = function(e) NULL)
+    if (is.null(got)) return(empty)
+    got
+  }
+
+  if (FPA_HAS_PLOTLY) {
+    output$drv_weight_tornado <- plotly::renderPlotly({
+      w <- drv_weight()
+      if (is.null(w) || !isTRUE(w$ok)) return(plotly::plotly_empty())
+      s <- w$summary[order(abs(w$summary$per10)), , drop = FALSE]
+      labs <- as.character(s$label)
+      labs_draw <- ifelse(nchar(labs) > 18, gsub(" / ", "<br>", labs, fixed = TRUE), labs)
+      tint <- function(v, soft) {
+        if (soft) ifelse(v < -0.5, "#c9a3a3", "#8fb0ba") else ifelse(v < -0.5, "#8c3a3a", "#1f4e5f")
+      }
+      hov <- function(v, tag) paste0(s$label, ", ", tag, " : ", vapply(v, fpa_shiny_eur_signed, character(1)), " EUR<extra></extra>")
+      p <- plotly::plot_ly()
+      p <- plotly::add_trace(p, type = "bar", orientation = "h", y = labs, x = s$down10, name = "\u221210 %",
+                             marker = list(color = tint(s$down10, TRUE)),
+                             hovertemplate = hov(s$down10, "\u221210 %"))
+      p <- plotly::add_trace(p, type = "bar", orientation = "h", y = labs, x = s$up10, name = "+10 %",
+                             marker = list(color = tint(s$up10, FALSE)),
+                             hovertemplate = hov(s$up10, "+10 %"))
+      span <- max(abs(c(s$down10, s$up10)), 1)
+      ann <- lapply(seq_along(labs), function(i) {
+        list(
+          x = 0, xref = "paper", y = labs[[i]], yref = "y",
+          text = labs_draw[[i]], showarrow = FALSE, xanchor = "right",
+          font = list(size = 11, color = "#0f2f3a"), xshift = -4
+        )
+      })
+      plotly::layout(
+        p, barmode = "overlay", showlegend = FALSE,
+        title = list(text = gsub(" : ", "<br>", fpa_screen("wt_tornado_title"), fixed = TRUE),
+                     font = list(size = 12, color = "#0f2f3a"), x = 0),
+        xaxis = list(title = "", range = c(-1.45 * span, 1.7 * span), zeroline = TRUE, zerolinecolor = "#0f2f3a",
+                     gridcolor = "#e6edef", tickformat = "~s", separatethousands = TRUE),
+        yaxis = list(title = "", showticklabels = FALSE),
+        annotations = ann,
+        margin = list(l = 118, r = 36, t = 52, b = 28),
+        font = list(size = 11),
+        separators = ", "
+      )
+    })
+    output$drv_weight_curve <- plotly::renderPlotly({
+      w <- drv_weight()
+      if (is.null(w) || !isTRUE(w$ok)) return(plotly::plotly_empty())
+      cols <- c("#1f4e5f", "#8c3a3a", "#c47b2b", "#5c6b73", "#3d7a8c", "#7a5c8c", "#0f2f3a", "#9a7b4f")
+      syms <- c("circle", "square", "diamond", "triangle-up", "cross", "x", "star", "hexagon")
+      p <- plotly::plot_ly()
+      ids <- w$summary$id
+      for (k in seq_along(ids)) {
+        cv <- w$curve[w$curve$id == ids[[k]], , drop = FALSE]
+        cv <- cv[order(cv$step), , drop = FALSE]
+        col <- cols[[(k - 1L) %% length(cols) + 1L]]
+        p <- plotly::add_trace(
+          p, type = "scatter", mode = "lines+markers", x = cv$step, y = cv$delta, name = cv$label[[1]],
+          line = list(color = col, width = 2.2),
+          marker = list(color = col, symbol = syms[[(k - 1L) %% length(syms) + 1L]], size = 8),
+          hovertemplate = paste0(cv$label[[1]], ", ", ifelse(cv$step > 0, "+", ""), cv$step, " % : ",
+                                 vapply(cv$delta, fpa_shiny_eur_signed, character(1)), " EUR<extra></extra>")
+        )
+      }
+      tog <- w$together
+      if (is.data.frame(tog) && nrow(tog)) {
+        tog <- tog[order(tog$step), , drop = FALSE]
+        p <- plotly::add_trace(
+          p, type = "scatter", mode = "lines", x = tog$step, y = tog$delta, name = fpa_screen("wt_together_row"),
+          line = list(color = "#0f2f3a", width = 2, dash = "dot"),
+          hovertemplate = paste0(fpa_screen("wt_together_row"), ", ", ifelse(tog$step > 0, "+", ""), tog$step, " % : ",
+                                 vapply(tog$delta, fpa_shiny_eur_signed, character(1)), " EUR<extra></extra>")
+        )
+      }
+      plotly::layout(
+        p,
+        title = list(text = gsub(" selon ", "<br>selon ", fpa_screen("wt_curve_title"), fixed = TRUE),
+                     font = list(size = 12, color = "#0f2f3a"), x = 0),
+        xaxis = list(title = fpa_screen("wt_curve_x"), tickvals = sort(unique(w$curve$step)),
+                     ticktext = paste0(ifelse(sort(unique(w$curve$step)) > 0, "+", ""), sort(unique(w$curve$step))),
+                     zeroline = TRUE, zerolinecolor = "#c5d0d4", gridcolor = "#e6edef"),
+        yaxis = list(title = fpa_screen("wt_curve_y"), zeroline = TRUE, zerolinecolor = "#0f2f3a",
+                     gridcolor = "#e6edef", tickformat = "~s", automargin = TRUE),
+        legend = list(orientation = "h", y = -0.35),
+        margin = list(l = 8, r = 8, t = 36, b = 110),
+        font = list(size = 12),
+        separators = ", "
+      )
+    })
+  } else {
+    output$drv_weight_tornado <- shiny::renderPlot({
+      w <- drv_weight()
+      if (is.null(w) || !isTRUE(w$ok)) return(invisible(NULL))
+      s <- w$summary[order(abs(w$summary$per10)), , drop = FALSE]
+      graphics::par(mar = c(3, 10, 2, 1))
+      graphics::barplot(rbind(s$down10, s$up10), beside = TRUE, horiz = TRUE, names.arg = s$label, las = 1,
+                        col = c("#8fb0ba", "#1f4e5f"), border = NA, main = fpa_screen("wt_tornado_title"))
+    })
+    output$drv_weight_curve <- shiny::renderPlot({
+      w <- drv_weight()
+      if (is.null(w) || !isTRUE(w$ok)) return(invisible(NULL))
+      graphics::plot(range(w$curve$step), range(c(w$curve$delta, w$together$delta), na.rm = TRUE), type = "n",
+                     xlab = fpa_screen("wt_curve_x"), ylab = "", main = fpa_screen("wt_curve_title"))
+    })
+  }
 
   shiny::observeEvent(input$map_jump, {
     jump <- input$map_jump
