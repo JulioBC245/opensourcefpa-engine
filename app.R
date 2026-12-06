@@ -16065,7 +16065,7 @@ ui <- bslib::page_navbar(
     shiny::tags$div(
       class = "fpa-chartx",
       shiny::tags$p(class = "fpa-chartx-kicker", fpa_screen("chart_kicker")),
-      shiny::tags$p(class = "fpa-chartx-lead", fpa_screen("chart_lead")),
+      shiny::uiOutput("chart_expert_decide"),
       shiny::tags$div(
         class = "fpa-chartx-tools",
         shiny::radioButtons(
@@ -23041,6 +23041,12 @@ server <- function(input, output, session) {
         )
       }
       shiny::tags$p(class = "fpa-chartx-sub", txt)
+    })
+    output$chart_expert_decide <- shiny::renderUI({
+      fpa_lang_current()
+      which <- input$chart_expert_which
+      if (is.null(which) || !which %in% c("be", "dupont", "terrain", "cube", "sky", "cloud")) which <- "be"
+      shiny::tags$p(class = "fpa-chartx-lead", fpa_screen(paste0("chart_decide_", which)))
     })
     output$chart_expert_notes <- shiny::renderUI({
       fpa_lang_current()
