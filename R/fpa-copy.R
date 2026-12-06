@@ -7386,12 +7386,12 @@ fpa_copy <- list(
     en = "Operating margin: operating income divided by revenue."
   ),
   chart_def_turn = c(
-    fr = "Rotation des actifs : le chiffre d'affaires divisé par l'actif (trésorerie, clients, stocks, immobilisations et autres actifs).",
-    en = "Asset turnover: revenue divided by assets (cash, receivables, inventory, fixed assets and other assets)."
+    fr = "Rotation des actifs : le chiffre d'affaires du mois divisé par l'actif (trésorerie, clients, stocks, immobilisations et autres actifs). Le résultat se lit en fois.",
+    en = "Asset turnover: the month's revenue divided by assets (cash, receivables, inventory, fixed assets and other assets). The figure is in times."
   ),
   chart_def_roe = c(
-    fr = "Rentabilité des capitaux : le résultat net divisé par les capitaux propres.",
-    en = "Return on equity: net income divided by equity."
+    fr = "Rentabilité des capitaux : le résultat net du mois divisé par les capitaux propres. Le résultat se lit en pourcentage.",
+    en = "Return on equity: the month's net income divided by equity. The figure is a percent."
   ),
   chart_def_dso = c(
     fr = "Clients (jours) : les créances divisées par le chiffre d'affaires du mois, fois 30.",
@@ -7547,7 +7547,9 @@ fpa_copy <- list(
   chart_ax_margin = c(fr = "Marge nette", en = "Net margin"),
   chart_ax_om = c(fr = "Marge d'exploitation", en = "Operating margin"),
   chart_ax_turn = c(fr = "Rotation des actifs", en = "Asset turnover"),
+  chart_ax_turn_month = c(fr = "Rotation des actifs, pour le mois", en = "Asset turnover, for the month"),
   chart_ax_roe = c(fr = "Rentabilité des capitaux", en = "Return on equity"),
+  chart_ax_roe_month = c(fr = "Rentabilité des capitaux, pour le mois", en = "Return on equity, for the month"),
   chart_ax_month = c(fr = "Mois", en = "Month"),
   chart_ax_line = c(fr = "Ligne", en = "Line"),
   chart_ax_amount = c(fr = "Montant", en = "Amount"),
