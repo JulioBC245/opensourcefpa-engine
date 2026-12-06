@@ -1071,7 +1071,7 @@ fpa_chart_plot_cloud <- function(scenarios, spin, narrow = FALSE) {
       if (nrow(b)) {
         bm <- if (b$REV[[1]] > 0) b$OI[[1]] / b$REV[[1]] else NA_real_
         d_m <- fpa_chart_pct(margin[[i]] - bm)
-        d_c <- paste0(fpa_chart_signed(cash[[i]] - b$cash_close[[1]]), " EUR")
+        d_c <- fpa_chart_signed(cash[[i]] - b$cash_close[[1]])
       } else {
         d_m <- "n/a"
         d_c <- "n/a"
@@ -1125,7 +1125,7 @@ fpa_chart_plot_cloud <- function(scenarios, spin, narrow = FALSE) {
   xax$tickmode <- "array"
   xax$range <- fpa_chart_span(month_all, 0.18)
   yr <- fpa_chart_span(margin_all, 0.28)
-  yax <- fpa_chart_pct_axis(fpa_screen("chart_ax_margin"), yr[[1]], yr[[2]], digits = 1)
+  yax <- fpa_chart_pct_axis(fpa_screen("chart_ax_om"), yr[[1]], yr[[2]], digits = 1)
   zax <- fpa_chart_axis(paste0(fpa_screen("chart_ax_cash"), " (EUR)"))
   zax$range <- fpa_chart_span(cash_all, 0.22)
   scene <- list(
@@ -1511,7 +1511,7 @@ fpa_chart_math_cloud <- function(scenarios) {
   list(
     defs = c(
       fpa_screen("chart_def_month"),
-      fpa_screen("chart_def_margin"),
+      fpa_screen("chart_def_om"),
       fpa_screen("chart_def_cash")
     ),
     periods = periods,
@@ -1530,7 +1530,7 @@ fpa_chart_math_cloud <- function(scenarios) {
         margin <- if (is.finite(rev) && rev != 0) oi / rev else NA_real_
         c(
           fpa_chart_eq(
-            paste(who, fpa_screen("chart_ax_margin")),
+            paste(who, fpa_screen("chart_ax_om")),
             paste(fpa_chart_num(oi), "/", fpa_chart_num(rev)),
             fpa_chart_pct(margin, signed = FALSE)
           ),
