@@ -4976,6 +4976,44 @@ fpa_copy <- list(
     en = "Faded cards: %s. These series do not move income in this calculation. Their link stays a correlation."
   ),
   wt_empty = c(fr = "Aucun mois ouvert : il n'y a pas de poids à calculer.", en = "No open month: there is no weight to calculate."),
+  tie_kicker = c(fr = "D'où viennent les montants", en = "Where the figures come from"),
+  tie_fact = c(
+    fr = "Jusqu'à %s, le compte de résultat et le prix × volume sont le même montant, %s EUR.",
+    en = "Through %s the monthly statement and price × volume are the same figure, %s EUR."
+  ),
+  tie_fact_gap = c(
+    fr = "Jusqu'à %s, le compte de résultat est %s EUR et le prix × volume est %s EUR.",
+    en = "Through %s the monthly statement is %s EUR and price × volume is %s EUR."
+  ),
+  tie_line = c(
+    fr = "Les mois ouverts prolongent le prix de vente %s et le rythme de volume de %s. La ligne orange est le budget voté.",
+    en = "Open months continue the selling price of %s and the volume pace of %s. The orange line is the voted budget."
+  ),
+  tie_why = c(
+    fr = "Le prix × volume reproduit le compte de résultat sur les mois clos, donc la prévision retient ce montant. Capacité × utilisation × tarif vaut %s EUR sur ces mois, %s des ventes. C'est une autre mesure, elle n'est pas ajoutée.",
+    en = "Price × volume matches the monthly statement on the closed months, so the forecast uses that figure. Capacity × utilisation × rate is %s EUR on those months, %s of sales. It is a separate measure and it is not added."
+  ),
+  tie_month = c(
+    fr = "%s : l'an dernier %s unités, prolongées à %s, au prix %s, soit %s EUR. Le budget voté du fichier volumes est %s EUR.",
+    en = "%s: last year %s units, continued to %s, at the price %s, so %s EUR. The voted volume file for the month is %s EUR."
+  ),
+  tie_pace = c(
+    fr = "Le rythme est %s, pris sur %s face aux mêmes mois un an plus tôt.",
+    en = "The pace is %s, taken from %s against the same months one year earlier."
+  ),
+  tie_fan = c(
+    fr = "Prudent et ambitieux appliquent les largeurs du scénario à cette prolongation : quantité %s, prix %s. L'utilisation reste sur la mesure de capacité et ne déplace pas la ligne des ventes.",
+    en = "Cautious and ambitious apply the scenario widths to this continuation: quantity %s, price %s. Utilisation stays on the capacity measure and does not move the sales line."
+  ),
+  tie_payroll = c(
+    fr = "L'effectif × le coût moyen ne reproduit pas la ligne de masse salariale, donc il n'est pas ajouté aux mois ouverts.",
+    en = "Headcount × average cost does not match the payroll line, so it is not added to the open months."
+  ),
+  tie_opex = c(
+    fr = "Les autres charges d'exploitation des mois ouverts restent à %s EUR, la médiane des mois clos. Aucun fichier de drivers ne reproduit cette ligne.",
+    en = "Other operating costs on the open months stay at %s EUR, the median of the closed months. No driver file reproduces that line."
+  ),
+  tie_open_file = c(fr = "Ouvrir %s", en = "Open %s"),
   drv_map_table_lead = c(
     fr = "Le tableau reprend chaque trait du schéma avec ses chiffres.",
     en = "The table repeats each edge of the diagram with its figures."

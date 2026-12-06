@@ -13913,6 +13913,8 @@ ui <- bslib::page_navbar(
     ")),
     shiny::tags$p(class = "fpa-sim-link", shiny::tags$a(href = "#", onclick = "Shiny.setInputValue('fpa_go',{tab:'Simulations',line:'',open:'',periode:''},{priority:'event'}); return false;", fpa_screen("sim_link"))),
     shiny::uiOutput("pnl_headline"),
+    shiny::uiOutput("pnl_tie_line"),
+    shiny::uiOutput("pnl_tie"),
     shiny::div(
       class = "fpa-chart-open",
       shiny::uiOutput("pnl_band"),
@@ -24848,6 +24850,72 @@ server <- function(input, output, session) {
       }
     }
     if (changed) scn_choice(cur)
+  })
+
+  pnl_tie_ident <- shiny::reactive({
+    p <- pack()
+    saved <- fpa_revenue_identity_read(p$paths)
+    if (nzchar(as.character(saved$chosen %||% ""))) return(saved)
+    fin <- p$finance
+    if (is.null(fin$pnl) || !nrow(fin$pnl) || !("REV" %in% names(fin$pnl))) {
+      return(list(chosen = "", basis = "none"))
+    }
+    vol <- tryCatch(fpa_read_volumes(p$config, p$paths), error = function(e) NULL)
+    if (is.null(vol) || !isTRUE(vol$ok) || is.null(vol$data) || !nrow(vol$data)) {
+      return(list(chosen = "", basis = "none"))
+    }
+    open <- fpa_shiny_open_months(fin$pnl, fin$period_status)
+    pers <- as.character(fin$pnl$periode)
+    actual <- setdiff(pers, open)
+    rev <- stats::setNames(suppressWarnings(as.numeric(fin$pnl$REV)), pers)
+    tryCatch(
+      fpa_revenue_identity_diagnose(vol$data, rev, actual, p$config, p$paths, vol$path),
+      error = function(e) list(chosen = "", basis = "none")
+    )
+  })
+
+  output$pnl_tie_line <- shiny::renderUI({
+    NULL
+  })
+
+  output$pnl_tie <- shiny::renderUI({
+    ident <- pnl_tie_ident()
+    if (!nzchar(as.character(ident$chosen %||% ""))) return(NULL)
+    eur <- function(x) format(round(suppressWarnings(as.numeric(x))), big.mark = " ", scientific = FALSE, trim = TRUE)
+    through <- fpa_shiny_month_name(ident$actual_through)
+    through <- paste(through, substr(as.character(ident$actual_through %||% ""), 1, 4))
+    same <- is.finite(suppressWarnings(as.numeric(ident$pnl_revenue))) &&
+      is.finite(suppressWarnings(as.numeric(ident$qty_revenue))) &&
+      abs(round(as.numeric(ident$pnl_revenue)) - round(as.numeric(ident$qty_revenue))) < 1
+    fact <- if (isTRUE(same)) {
+      fpa_screen("tie_fact", through, eur(ident$pnl_revenue))
+    } else {
+      fpa_screen("tie_fact_gap", through, eur(ident$pnl_revenue), eur(ident$qty_revenue))
+    }
+    files <- fpa_revenue_identity_files(ident$files)
+    buttons <- lapply(seq_len(nrow(files)), function(i) {
+      sid <- gsub("[^A-Za-z0-9_:.-]", "", as.character(files$source_id[[i]]))
+      label <- as.character(files$name[[i]] %||% files$file[[i]])
+      if (!nzchar(sid) || !nzchar(label)) return(NULL)
+      shiny::tags$button(
+        type = "button",
+        class = "fpa-map-btn fpa-map-btn-primary",
+        style = "margin:0 8px 8px 0;",
+        onclick = sprintf("Shiny.setInputValue('raw_file','src:%s',{priority:'event'})", sid),
+        fpa_screen("tie_open_file", label)
+      )
+    })
+    buttons <- buttons[!vapply(buttons, is.null, logical(1))]
+    shiny::tags$details(
+      class = "fpa-fold",
+      open = "open",
+      style = "margin:0 0 10px;",
+      shiny::tags$summary(
+        shiny::tags$span(class = "fpa-fold-k", fpa_screen("tie_kicker")),
+        shiny::tags$span(class = "fpa-fold-fact", fact)
+      ),
+      if (length(buttons)) shiny::tags$div(class = "fpa-fold-body", buttons)
+    )
   })
 
   output$pnl_headline <- shiny::renderUI({

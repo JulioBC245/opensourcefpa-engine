@@ -138,6 +138,7 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   first_open <- if (length(forecast_periods)) min(forecast_periods) else NULL
 
   da_extra <- fpa_da_from_capex(dec_dated, periods %||% character(0), not_before = first_open)
+  revenue_identity <- fpa_revenue_identity_build(vol, mapped, actual_periods, config, paths)
   overlays <- list()
   if (isTRUE(vol$ok) && !is.null(vol$revenue) && length(vol$revenue)) {
     overlays$REV <- vol$revenue
@@ -366,7 +367,8 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
     assumptions = assum,
     decisions = dec,
     manual = man,
-    drivers = drivers
+    drivers = drivers,
+    revenue_identity = revenue_identity
   )
   if (write) {
     fpa_write_outputs(result, paths)
@@ -411,6 +413,13 @@ fpa_write_outputs <- function(result, paths = result$paths) {
   }
   if (!is.null(result$findings) && nrow(result$findings)) {
     utils::write.csv(result$findings, file.path(paths$reports, "findings.csv"), row.names = FALSE)
+  }
+  if (!is.null(result$revenue_identity) && nzchar(as.character(result$revenue_identity$chosen %||% ""))) {
+    jsonlite::write_json(
+      result$revenue_identity,
+      file.path(paths$work, "revenue-identity.json"),
+      auto_unbox = TRUE, pretty = TRUE, digits = 8, null = "null"
+    )
   }
   invisible(TRUE)
 }
