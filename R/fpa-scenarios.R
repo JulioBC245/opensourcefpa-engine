@@ -78,26 +78,29 @@ fpa_scenario_line_of <- function(id) {
 
 #' Shock forecast months. Costs that follow revenue move with it, then the cost width.
 fpa_scenario_pnl <- function(pnl, inputs, case_id, actual_periods = character(), config = NULL) {
-  out <- pnl
-  if (!nrow(out) || !nrow(inputs) || identical(case_id, "base")) return(fpa_pnl_derive(out))
-  fc <- !(as.character(out$periode) %in% as.character(actual_periods))
-  if (!any(fc)) return(fpa_pnl_derive(out))
-  rev_f <- rep(1, nrow(out))
-  cogs_f <- rep(1, nrow(out))
-  pay_f <- rep(1, nrow(out))
-  opex_f <- rep(1, nrow(out))
+  if (!nrow(pnl) || !nrow(inputs) || identical(case_id, "base")) return(fpa_pnl_derive(pnl))
+  f <- list(REV = 1, COGS = 1, PAYROLL = 1, OPEX_OTHER = 1)
   for (i in seq_len(nrow(inputs))) {
     id <- inputs$id[[i]]
     pct <- if (identical(case_id, "low")) inputs$low_pct[[i]] else inputs$high_pct[[i]]
-    f <- fpa_scenario_input_factor(id, pct, case_id)
     line <- fpa_scenario_line_of(id)
-    if (identical(line, "REV")) rev_f <- rev_f * f
-    if (identical(line, "COGS")) cogs_f <- cogs_f * f
-    if (identical(line, "PAYROLL")) pay_f <- pay_f * f
-    if (identical(line, "OPEX_OTHER")) opex_f <- opex_f * f
+    if (!is.na(line) && line %in% names(f)) f[[line]] <- f[[line]] * fpa_scenario_input_factor(id, pct, case_id)
+  }
+  fpa_scenario_pnl_factors(pnl, f, actual_periods, config)
+}
+
+#' Line multipliers on the forecast months. COGS follows revenue when the variable cost mechanism is on.
+fpa_scenario_pnl_factors <- function(pnl, f, actual_periods = character(), config = NULL) {
+  out <- pnl
+  if (!nrow(out)) return(fpa_pnl_derive(out))
+  fc <- !(as.character(out$periode) %in% as.character(actual_periods))
+  if (!any(fc)) return(fpa_pnl_derive(out))
+  mult <- function(line) {
+    v <- suppressWarnings(as.numeric(f[[line]] %||% 1))
+    if (length(v) != 1L || !is.finite(v)) 1 else v
   }
   base_rev <- suppressWarnings(as.numeric(pnl$REV))
-  out$REV[fc] <- base_rev[fc] * rev_f[fc]
+  out$REV[fc] <- base_rev[fc] * mult("REV")
   tracks <- !is.null(config) && isTRUE(tryCatch(
     fpa_mechanism_on(config, "variable_cost_pct_or_unit"),
     error = function(e) FALSE
@@ -107,9 +110,9 @@ fpa_scenario_pnl <- function(pnl, inputs, case_id, actual_periods = character(),
     ok <- is.finite(base_rev) & abs(base_rev) > 0.5
     ratio[ok] <- out$REV[ok] / base_rev[ok]
   }
-  out$COGS[fc] <- suppressWarnings(as.numeric(pnl$COGS))[fc] * ratio[fc] * cogs_f[fc]
-  out$PAYROLL[fc] <- suppressWarnings(as.numeric(pnl$PAYROLL))[fc] * pay_f[fc]
-  out$OPEX_OTHER[fc] <- suppressWarnings(as.numeric(pnl$OPEX_OTHER))[fc] * opex_f[fc]
+  out$COGS[fc] <- suppressWarnings(as.numeric(pnl$COGS))[fc] * ratio[fc] * mult("COGS")
+  out$PAYROLL[fc] <- suppressWarnings(as.numeric(pnl$PAYROLL))[fc] * mult("PAYROLL")
+  out$OPEX_OTHER[fc] <- suppressWarnings(as.numeric(pnl$OPEX_OTHER))[fc] * mult("OPEX_OTHER")
   fpa_pnl_derive(out)
 }
 
@@ -198,7 +201,7 @@ fpa_scenario_budget_oi <- function(budget) {
 }
 
 #' Each input shocked alone. oi_span is haut minus bas on the open months.
-fpa_scenario_ranks <- function(pnl, config, actual_periods = character()) {
+fpa_scenario_ranks <- function(pnl, config, actual_periods = character(), sales_identity = "") {
   empty <- data.frame(
     id = character(), label = character(),
     low_pct = numeric(), high_pct = numeric(),
@@ -232,6 +235,149 @@ fpa_scenario_ranks <- function(pnl, config, actual_periods = character()) {
   out <- out[order(-abs(out$oi_span), out$id), , drop = FALSE]
   rownames(out) <- NULL
   out
+}
+
+FPA_WEIGHT_STEPS <- c(-30, -20, -10, 10, 20, 30)
+
+FPA_WEIGHT_LABELS <- c(
+  quantite = "Volume vendu", prix = "Prix unitaire", capacite = "Capacit\u00e9",
+  taux_utilisation = "Taux d'utilisation", tarif = "Tarif", clients = "Clients",
+  depense_moyenne = "D\u00e9pense moyenne", croissance.ca = "Croissance du CA",
+  "cout.variable.pct" = "Co\u00fbt variable", effectif = "Effectif", cout_moyen = "Co\u00fbt moyen",
+  charges.fixes = "Charges fixes", dso = "D\u00e9lai clients", dpo = "D\u00e9lai fournisseurs",
+  dio = "Rotation des stocks"
+)
+
+fpa_driver_weight_line <- function(id) {
+  if (identical(id, "capacite")) return("REV")
+  fpa_scenario_line_of(id)
+}
+
+#' Every lever the forecast can move: the scenario widths, then the inputs of each mechanism that is on.
+#' status: moves, other_identity (the sales identity that tied does not use it), cash_only (days).
+fpa_driver_weight_levers <- function(config, sales_identity = "") {
+  ranges <- fpa_scenario_range_table(config)
+  ids <- as.character(ranges$id)
+  labs <- stats::setNames(as.character(ranges$label), ids)
+  on <- function(mech) isTRUE(tryCatch(fpa_mechanism_on(config, mech), error = function(e) FALSE))
+  if (on("qty_x_price")) ids <- c(ids, "quantite", "prix")
+  if (on("capacity_x_util_x_rate")) ids <- c(ids, "capacite", "taux_utilisation", "tarif")
+  if (on("customers_x_spend")) ids <- c(ids, "clients", "depense_moyenne")
+  if (on("variable_cost_pct_or_unit")) ids <- c(ids, "cout.variable.pct")
+  if (on("headcount_x_cost")) ids <- c(ids, "effectif", "cout_moyen")
+  if (on("fixed_monthly_expense")) ids <- c(ids, "charges.fixes")
+  ids <- unique(ids[nzchar(ids)])
+  if (!length(ids)) {
+    return(data.frame(id = character(), label = character(), line = character(), status = character(),
+                      stringsAsFactors = FALSE))
+  }
+  other <- if (identical(sales_identity, "qty_x_price")) {
+    c("capacite", "taux_utilisation", "tarif")
+  } else if (identical(sales_identity, "capacity_x_util_x_rate")) {
+    c("quantite", "prix")
+  } else {
+    character(0)
+  }
+  label <- vapply(ids, function(id) {
+    lab <- unname(labs[id])
+    if (length(lab) == 1L && !is.na(lab) && nzchar(lab)) return(lab)
+    lab <- unname(FPA_WEIGHT_LABELS[id])
+    if (length(lab) == 1L && !is.na(lab)) lab else id
+  }, character(1))
+  line <- vapply(ids, fpa_driver_weight_line, character(1))
+  status <- ifelse(ids %in% other, "other_identity", ifelse(is.na(line), "cash_only", "moves"))
+  data.frame(id = ids, label = unname(label), line = unname(line), status = unname(status),
+             stringsAsFactors = FALSE)
+}
+
+#' Operating income when one lever moves alone by each step, on the open months.
+#' The rule is the one the low and high cases use, so +width here equals the case column.
+#' per10 is half the gap between +10 % and -10 %. next10 and third10 are the second and third
+#' tranches above +10 %. A straight response gives three equal tranches.
+fpa_driver_weight <- function(pnl, config, actual_periods = character(), sales_identity = "",
+                              steps = FPA_WEIGHT_STEPS) {
+  empty <- list(
+    ok = FALSE, levers = fpa_driver_weight_levers(config, sales_identity),
+    curve = data.frame(), summary = data.frame(), base_oi = NA_real_,
+    n_months = 0L, first = "", last = "", sales_ids = character(0),
+    together = data.frame(), residual10 = NA_real_
+  )
+  if (is.null(pnl) || !nrow(pnl) || !("OI" %in% names(pnl)) || is.null(config)) return(empty)
+  pnl <- fpa_pnl_derive(pnl)
+  fc <- !(as.character(pnl$periode) %in% as.character(actual_periods))
+  if (!any(fc)) return(empty)
+  open <- as.character(pnl$periode[fc])
+  oi_of <- function(frame) sum(suppressWarnings(as.numeric(frame$OI))[fc], na.rm = TRUE)
+  base_oi <- oi_of(pnl)
+  steps <- sort(unique(c(as.numeric(steps), 0)))
+  levers <- empty$levers
+  line_sum <- function(line) {
+    if (!(line %in% names(pnl))) return(0)
+    sum(abs(suppressWarnings(as.numeric(pnl[[line]]))[fc]), na.rm = TRUE)
+  }
+  levers$status[levers$status == "moves" & vapply(levers$line, function(l) {
+    is.na(l) || line_sum(l) < 0.5
+  }, logical(1))] <- "zero_line"
+  moving <- levers[levers$status == "moves", , drop = FALSE]
+  shock <- function(f) oi_of(fpa_scenario_pnl_factors(pnl, f, actual_periods, config))
+  curve <- list()
+  summ <- list()
+  for (i in seq_len(nrow(moving))) {
+    id <- moving$id[[i]]
+    line <- moving$line[[i]]
+    oi <- vapply(steps, function(s) shock(stats::setNames(list(1 + s / 100), line)), numeric(1))
+    names(oi) <- as.character(steps)
+    curve[[length(curve) + 1L]] <- data.frame(
+      id = id, label = moving$label[[i]], line = line, step = steps, oi = oi, delta = oi - base_oi,
+      stringsAsFactors = FALSE
+    )
+    at <- function(s) {
+      v <- unname(oi[as.character(s)])
+      if (length(v) != 1L || is.na(v)) NA_real_ else v
+    }
+    up10 <- at(10) - base_oi
+    down10 <- at(-10) - base_oi
+    per10 <- (at(10) - at(-10)) / 2
+    next10 <- at(20) - at(10)
+    third10 <- at(30) - at(20)
+    tranches <- c(up10, next10, third10)
+    tranches <- tranches[is.finite(tranches)]
+    bend <- if (length(tranches) >= 2L && abs(per10) > 0.5) {
+      (max(abs(tranches)) - min(abs(tranches))) / abs(per10)
+    } else {
+      0
+    }
+    summ[[length(summ) + 1L]] <- data.frame(
+      id = id, label = moving$label[[i]], line = line,
+      down10 = down10, up10 = up10, per10 = per10, next10 = next10, third10 = third10,
+      per_month10 = up10 / length(open),
+      elasticity = if (abs(base_oi) > 0.5) (up10 / abs(base_oi)) / 0.10 else NA_real_,
+      bend = bend, shape = if (bend <= 0.005) "straight" else "bends",
+      stringsAsFactors = FALSE
+    )
+  }
+  curve <- if (length(curve)) do.call(rbind, curve) else data.frame()
+  summ <- if (length(summ)) do.call(rbind, summ) else data.frame()
+  if (nrow(summ)) {
+    summ <- summ[order(-abs(summ$per10), summ$id), , drop = FALSE]
+    rownames(summ) <- NULL
+  }
+  sales_ids <- if (nrow(moving)) moving$id[moving$line == "REV"] else character(0)
+  together <- data.frame()
+  residual10 <- NA_real_
+  if (length(sales_ids) >= 2L) {
+    k <- length(sales_ids)
+    oi_t <- vapply(steps, function(s) shock(list(REV = (1 + s / 100)^k)), numeric(1))
+    together <- data.frame(step = steps, oi = oi_t, delta = oi_t - base_oi, stringsAsFactors = FALSE)
+    singles <- sum(summ$up10[summ$id %in% sales_ids])
+    residual10 <- (oi_t[steps == 10] - base_oi) - singles
+    if (!length(residual10)) residual10 <- NA_real_
+  }
+  list(
+    ok = nrow(summ) > 0L, levers = levers, curve = curve, summary = summ, base_oi = base_oi,
+    n_months = length(open), first = min(open), last = max(open), sales_ids = sales_ids,
+    together = together, residual10 = residual10
+  )
 }
 
 #' Sum of operating profit on the open months, for the Synthèse sentence.
