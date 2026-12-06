@@ -158,5 +158,44 @@ sky_feb <- sky_bits[grepl("2026-02 ·", sky_bits, fixed = TRUE)]
 say(length(sky_jan) > 0 && !any(grepl("Face à", sky_jan, fixed = TRUE)) && !any(grepl("Premier mois", sky_jan, fixed = TRUE)) && !any(grepl("EUR EUR", sky_jan, fixed = TRUE)), "skyline drops the gap on the first month")
 say(length(sky_feb) > 0 && any(grepl("Face à 2026-01", sky_feb, fixed = TRUE)) && !any(grepl("EUR EUR", sky_feb, fixed = TRUE)), "skyline keeps one euro gap from the second month")
 
+jan_roe <- 147038 / 314644038
+say(identical(fpa_chart_pct(jan_roe, signed = FALSE), "0,0 %"), "one decimal still rounds January's return to zero")
+kept <- fpa_chart_pct_keep(jan_roe, signed = FALSE)
+say(identical(kept, "0,05 %"), "January 147 038 / 314 644 038 prints 0,05 %")
+say(grepl("fois", fpa_chart_times(0.08), fixed = TRUE) && !grepl("%", fpa_chart_times(0.08), fixed = TRUE), "turnover is in times")
+dup_pnl <- data.frame(
+  periode = c("2026-01", "2026-02", "2026-03"),
+  REV = c(73206000, 72459000, 80000000),
+  NI = c(147038, -364895, 500000),
+  stringsAsFactors = FALSE
+)
+dup_bs <- data.frame(
+  periode = dup_pnl$periode,
+  CASH = c(111434104, 169974178, 160000000),
+  AR = c(179472774, 196674429, 190000000),
+  INV = c(190447154, 211269733, 200000000),
+  PPE = c(159805111, 157291222, 155000000),
+  OTHER_CA = c(18043000, 18043000, 18043000),
+  EQUITY = c(314644038, 314279143, 314000000),
+  stringsAsFactors = FALSE
+)
+dup_math <- fpa_chart_math_dupont(dup_pnl, dup_bs, NULL)
+dup_eq <- paste(dup_math$eq("2026-01"), collapse = " ")
+dup_def <- paste(dup_math$defs, collapse = " ")
+say(grepl("Marge nette", dup_eq, fixed = TRUE) && grepl("0,05 %", dup_eq, fixed = TRUE) && !grepl("0,0 %", dup_eq, fixed = TRUE), "the DuPont card keeps net margin and does not zero the return")
+say(grepl("fois", dup_eq, fixed = TRUE) && grepl("du mois", dup_def, fixed = TRUE), "rotation and the return are named as the month")
+dup_built <- plotly::plotly_build(fpa_chart_plot_dupont(dup_pnl, dup_bs, NULL, FALSE, FALSE))
+dup_text <- paste(unlist(lapply(dup_built$x$data, function(tr) tr$text)), collapse = "\n")
+dup_jan <- dup_text[1]
+say(grepl("2026-01", dup_text, fixed = TRUE) && grepl("0,05 %", dup_text, fixed = TRUE) && grepl("fois", dup_text, fixed = TRUE) && grepl("Marge nette", dup_text, fixed = TRUE), "the January hover keeps net margin, a real percent and times")
+scene <- dup_built$x$layout$scene
+turn_title <- scene$yaxis$title$text
+roe_title <- scene$zaxis$title$text
+turn_ticks <- paste(scene$yaxis$ticktext, collapse = " ")
+roe_ticks <- paste(scene$zaxis$ticktext, collapse = " ")
+say(grepl("pour le mois", turn_title, fixed = TRUE) && grepl("fois", turn_ticks, fixed = TRUE), "the turnover axis says the month and times")
+say(grepl("pour le mois", roe_title, fixed = TRUE) && grepl("%", roe_ticks, fixed = TRUE), "the return axis is a monthly percent")
+say(identical(fpa_screen("chart_ax_margin"), "Marge nette"), "DuPont still calls the ratio net margin")
+
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

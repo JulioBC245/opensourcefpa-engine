@@ -28,6 +28,33 @@ fpa_chart_pct <- function(x, digits = 1, signed = TRUE) {
   paste0(if (signed && x[[1]] > 0) "+" else "", body, " %")
 }
 
+#' One decimal is the usual percent. A real rate that would print as zero gains a digit, up to three.
+fpa_chart_pct_keep <- function(x, digits = 1L, signed = TRUE, max_digits = 3L) {
+  x <- suppressWarnings(as.numeric(x))
+  if (!length(x) || !is.finite(x[[1]])) return("n/a")
+  d <- as.integer(digits)
+  cap <- as.integer(max_digits)
+  if (!is.finite(d) || d < 0L) d <- 1L
+  if (!is.finite(cap) || cap < d) cap <- d
+  repeat {
+    rounded <- round(x[[1]] * 100, d)
+    if (x[[1]] == 0 || rounded != 0 || d >= cap) {
+      return(fpa_chart_pct(x, digits = d, signed = signed))
+    }
+    d <- d + 1L
+  }
+}
+
+#' Asset turnover for one month. The number is times, not a percent.
+fpa_chart_times <- function(x, digits = 2L, signed = FALSE) {
+  x <- suppressWarnings(as.numeric(x))
+  if (!length(x) || !is.finite(x[[1]])) return("n/a")
+  mark <- if (identical(fpa_lang_current(), "en")) "." else ","
+  unit <- if (identical(fpa_lang_current(), "en")) " times" else " fois"
+  body <- format(round(x[[1]], digits), nsmall = digits, decimal.mark = mark, trim = TRUE)
+  paste0(if (signed && x[[1]] > 0) "+" else "", body, unit)
+}
+
 fpa_chart_pts <- function(x, signed = TRUE) {
   x <- suppressWarnings(as.numeric(x))
   if (!length(x) || !is.finite(x[[1]])) return("n/a")
@@ -436,9 +463,9 @@ fpa_chart_scale <- function() {
   )
 }
 
-fpa_chart_pct_axis <- function(title, lo, hi, digits = 0) {
+fpa_chart_pct_axis <- function(title, lo, hi, digits = 0, step = NULL) {
   span <- hi - lo
-  step <- if (digits >= 1) {
+  if (is.null(step) || !is.finite(step) || step <= 0) step <- if (digits >= 1) {
     raw <- if (!is.finite(span) || span <= 0) 10 else span / 4 * 100
     step_pct <- if (raw <= 6) 5 else if (raw <= 12) 10 else if (raw <= 25) 20 else if (raw <= 40) 25 else 50
     step_pct / 100
@@ -451,6 +478,20 @@ fpa_chart_pct_axis <- function(title, lo, hi, digits = 0) {
   ticks <- round(ticks[ticks >= lo - 1e-8 & ticks <= hi + 1e-8], 6)
   if (!length(ticks)) ticks <- c(lo, hi)
   labs <- vapply(ticks, function(v) fpa_chart_pct(v, digits = digits, signed = FALSE), "")
+  ax <- fpa_chart_axis(title, ticks, labs)
+  ax$tickmode <- "array"
+  ax$range <- c(min(lo, min(ticks)), max(hi, max(ticks)))
+  ax
+}
+
+#' Turnover ticks. The data stays a ratio. The label says times.
+fpa_chart_times_axis <- function(title, lo, hi) {
+  span <- hi - lo
+  step <- if (!is.finite(span) || span <= 0.08) 0.02 else if (span <= 0.2) 0.05 else 0.1
+  ticks <- seq(floor(lo / step) * step, ceiling(hi / step) * step, by = step)
+  ticks <- round(ticks[ticks >= lo - 1e-8 & ticks <= hi + 1e-8], 6)
+  if (!length(ticks)) ticks <- round(c(lo, hi), 6)
+  labs <- vapply(ticks, function(v) fpa_chart_times(v), "")
   ax <- fpa_chart_axis(title, ticks, labs)
   ax$tickmode <- "array"
   ax$range <- c(min(lo, min(ticks)), max(hi, max(ticks)))
@@ -859,15 +900,17 @@ fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE) {
     } else {
       d <- abs(cur - prev$vals)
       j <- which.max(d)
-      fpa_screen("chart_tip_move", prev$when, labels[[j]], fpa_chart_pct(cur[[j]] - prev$vals[[j]]))
+      delta <- cur[[j]] - prev$vals[[j]]
+      shown <- if (j == 2L) fpa_chart_times(delta, signed = TRUE) else fpa_chart_pct_keep(delta)
+      fpa_screen("chart_tip_move", prev$when, labels[[j]], shown)
     }
     tips[[k]] <- fpa_screen(
       "chart_tip_dupont",
       as.character(pnl$periode[[i]]),
       if (isTRUE(act[[i]])) fpa_screen("chart_st_act") else fpa_screen("chart_st_fc"),
-      fpa_chart_pct(roe[[i]]),
+      fpa_chart_pct_keep(roe[[i]]),
       fpa_chart_pct(margin[[i]]),
-      format(round(turn[[i]], 2), nsmall = 2, trim = TRUE),
+      fpa_chart_times(turn[[i]]),
       format(round(lev[[i]], 2), nsmall = 2, trim = TRUE),
       fpa_chart_num(ni[[i]]), fpa_chart_num(rev[[i]]),
       move
@@ -889,8 +932,12 @@ fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE) {
   }
   scene <- list(
     xaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_margin"), min(mg), max(mg), digits = 1),
-    yaxis = fpa_chart_axis(fpa_screen("chart_ax_turn")),
-    zaxis = fpa_chart_axis(fpa_screen("chart_ax_roe")),
+    yaxis = fpa_chart_times_axis(fpa_screen("chart_ax_turn_month"), min(tv), max(tv)),
+    zaxis = fpa_chart_pct_axis(
+      fpa_screen("chart_ax_roe_month"),
+      min(roe[ok]) - 0.005, max(roe[ok]) + 0.005,
+      digits = 1, step = 0.01
+    ),
     camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
   )
@@ -1432,12 +1479,12 @@ fpa_chart_math_dupont <- function(pnl, bs, status) {
         fpa_chart_eq(
           fpa_screen("chart_ax_turn"),
           paste(fpa_chart_num(rev[[i]]), "/", fpa_chart_num(assets[[i]])),
-          fpa_chart_ratio(rev[[i]] / assets[[i]])
+          fpa_chart_times(rev[[i]] / assets[[i]])
         ),
         fpa_chart_eq(
           fpa_screen("chart_ax_roe"),
           paste(fpa_chart_num(ni[[i]]), "/", fpa_chart_num(equity[[i]])),
-          fpa_chart_pct(ni[[i]] / equity[[i]], signed = FALSE)
+          fpa_chart_pct_keep(ni[[i]] / equity[[i]], signed = FALSE)
         )
       )
     },
@@ -1445,8 +1492,8 @@ fpa_chart_math_dupont <- function(pnl, bs, status) {
       i <- match(per, as.character(pnl$periode))
       c(
         fpa_screen("chart_gloss_margin", fpa_chart_num(ni[[i]]), fpa_chart_num(rev[[i]]), fpa_chart_pct(ni[[i]] / rev[[i]], signed = FALSE)),
-        fpa_screen("chart_gloss_turn", fpa_chart_num(rev[[i]]), fpa_chart_num(assets[[i]]), fpa_chart_ratio(rev[[i]] / assets[[i]])),
-        fpa_screen("chart_gloss_roe", fpa_chart_num(ni[[i]]), fpa_chart_num(equity[[i]]), fpa_chart_pct(ni[[i]] / equity[[i]], signed = FALSE))
+        fpa_screen("chart_gloss_turn", fpa_chart_num(rev[[i]]), fpa_chart_num(assets[[i]]), fpa_chart_times(rev[[i]] / assets[[i]])),
+        fpa_screen("chart_gloss_roe", fpa_chart_num(ni[[i]]), fpa_chart_num(equity[[i]]), fpa_chart_pct_keep(ni[[i]] / equity[[i]], signed = FALSE))
       )
     }
   )
