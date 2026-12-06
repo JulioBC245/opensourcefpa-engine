@@ -197,5 +197,26 @@ say(grepl("pour le mois", turn_title, fixed = TRUE) && grepl("fois", turn_ticks,
 say(grepl("pour le mois", roe_title, fixed = TRUE) && grepl("%", roe_ticks, fixed = TRUE), "the return axis is a monthly percent")
 say(identical(fpa_screen("chart_ax_margin"), "Marge nette"), "DuPont still calls the ratio net margin")
 
+pay_base <- function(pay) {
+  data.frame(
+    periode = c("2026-01", "2026-02", "2026-03"),
+    REV = c(100, 110, 120), COGS = c(40, 44, 48), GP = c(60, 66, 72),
+    PAYROLL = pay, OPEX_OTHER = c(10, 10, 10),
+    EBITDA = c(50, 56, 62), D_A = c(5, 5, 5), OI = c(45, 51, 57), NI = c(30, 34, 38),
+    stringsAsFactors = FALSE
+  )
+}
+pay0 <- fpa_chart_math_terrain(pay_base(c(0, 0, 0)), NULL)
+say(any(grepl("colonne des salaires est vide", pay0$defs, fixed = TRUE)), "an empty payroll column says so")
+pay_some <- fpa_chart_math_terrain(pay_base(c(0, 12, 0)), NULL)
+say(!any(grepl("colonne des salaires est vide", pay_some$defs, fixed = TRUE)), "a real payroll month keeps the sentence off")
+outside <- pay_base(c(0, 0, 0))
+outside <- rbind(data.frame(
+  periode = "2025-12", REV = 90, COGS = 30, GP = 60, PAYROLL = 8, OPEX_OTHER = 10,
+  EBITDA = 42, D_A = 5, OI = 37, NI = 20, stringsAsFactors = FALSE
+), outside)
+say(!fpa_chart_payroll_empty(outside), "one paid month anywhere in the file is enough")
+say(fpa_chart_payroll_empty(pay_base(c(0, NA, 0))), "a missing payroll amount still counts as empty")
+
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)

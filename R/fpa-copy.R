@@ -7415,6 +7415,10 @@ fpa_copy <- list(
     en = "Line: an asset, or an item of liabilities and equity. The wall separates the two sides."
   ),
   chart_def_amount = c(fr = "Montant : la hauteur, en euros.", en = "Amount: the height, in euros."),
+  chart_pay_empty = c(
+    fr = "La colonne des salaires est vide : 0 sur chaque mois du fichier, ce n'est pas une masse salariale.",
+    en = "The payroll column is empty: 0 in every month of the file, so this is not a payroll figure."
+  ),
   chart_def_cash = c(fr = "Trésorerie : le solde en fin de mois.", en = "Cash: the balance at the month end."),
   chart_def_price = c(
     fr = "Prix : le tarif du mois comparé au tarif moyen des mois clos.",
