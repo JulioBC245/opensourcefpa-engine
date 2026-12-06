@@ -7603,11 +7603,15 @@ fpa_shiny_oi_modal <- function(read, focus = "OI") {
   )
 }
 
-fpa_shiny_health_modal <- function(id, row, periode, bs_file, pnl_file, result_text, fy_month = fpa_screen("month_1")) {
+fpa_shiny_health_modal <- function(id, row, periode, bs_file, pnl_file, result_text, fy_month = fpa_screen("month_1"), days = NULL, year = FALSE) {
   spec <- fpa_health_explain(id)
   keys <- fpa_health_copy_keys(id)
   if (is.null(spec) || length(keys) < 2L) return(NULL)
-  days <- fpa_health_days(periode)
+  if (is.null(days) || !is.finite(suppressWarnings(as.numeric(days[[1]])))) {
+    days <- if (isTRUE(year)) 365 else fpa_health_days(periode)
+  } else {
+    days <- as.numeric(days[[1]])
+  }
   val_of <- function(field) {
     if (identical(field, "days")) return(days)
     if (identical(field, "a")) return(row$a)
@@ -7622,8 +7626,12 @@ fpa_shiny_health_modal <- function(id, row, periode, bs_file, pnl_file, result_t
     } else {
       fpa_cell_amt(x)
     }
-    lab <- fpa_screen(p$key)
-    if (grepl("%s", lab, fixed = TRUE)) lab <- fpa_screen(p$key, fy_month)
+    lab_key <- p$key
+    if (isTRUE(year) && identical(lab_key, "health_lab_days")) lab_key <- "health_lab_days_year"
+    if (isTRUE(year) && identical(lab_key, "health_lab_rev")) lab_key <- "health_lab_rev_year"
+    if (isTRUE(year) && identical(lab_key, "health_lab_cogs")) lab_key <- "health_lab_cogs_year"
+    lab <- fpa_screen(lab_key)
+    if (grepl("%s", lab, fixed = TRUE)) lab <- fpa_screen(lab_key, fy_month)
     list(op = p$op, label = lab, value = shown)
   })
   files <- if (identical(spec$files, "pnl")) {
@@ -7686,7 +7694,9 @@ fpa_shiny_health_modal <- function(id, row, periode, bs_file, pnl_file, result_t
     ),
     if (length(files)) shiny::tags$p(
       class = "fpa-read-lead",
-      fpa_screen(if (identical(spec$files, "pnl")) "health_src_pnl" else if (identical(spec$files, "both")) "health_src_both" else "health_src_bs"),
+      fpa_screen(if (isTRUE(year)) {
+        if (identical(spec$files, "pnl")) "health_src_year_pnl" else if (identical(spec$files, "both")) "health_src_year_both" else "health_src_year_bs"
+      } else if (identical(spec$files, "pnl")) "health_src_pnl" else if (identical(spec$files, "both")) "health_src_both" else "health_src_bs"),
       " ",
       file_btn(files[[1]]),
       if (length(files) > 1L) shiny::tagList(" · ", file_btn(files[[2]]))
@@ -27561,6 +27571,14 @@ server <- function(input, output, session) {
     left <- fpa_health_month(fin$bs, fin$pnl, closed, fy_start)
     right <- fpa_health_month(bs_p, pnl_p, path, fy_start)
     if (!nrow(left)) return(shiny::tags$p(fpa_screen("health_empty")))
+    hv_fold <- tryCatch(health_view(), error = function(e) NULL)
+    cmp <- !is.null(hv_fold) && isTRUE(hv_fold$ok) && isTRUE(hv_fold$cmp)
+    if (cmp && !is.null(hv_fold$left) && nrow(hv_fold$left)) {
+      left <- hv_fold$left
+      right <- hv_fold$right
+    } else {
+      cmp <- FALSE
+    }
     pick <- function(df, id, col) {
       if (is.null(df) || !nrow(df) || !id %in% df$id) return(NA_real_)
       suppressWarnings(as.numeric(df[[col]][df$id == id][[1]]))
@@ -27668,12 +27686,14 @@ server <- function(input, output, session) {
                 shiny::tags$thead(
                   shiny::tags$tr(
                     shiny::tags$th("Indicateur"),
-                    shiny::tags$th(fpa_screen("health_col_closed")),
-                    shiny::tags$th(fpa_screen("health_col_path")),
+                    shiny::tags$th(if (cmp) fpa_screen("health_col_a", fpa_shiny_health_mark(hv_fold$a, hv_fold$annual)) else fpa_screen("health_col_closed")),
+                    shiny::tags$th(if (cmp) fpa_screen("health_col_b", fpa_shiny_health_mark(hv_fold$b, hv_fold$annual)) else fpa_screen("health_col_path")),
+                    if (cmp) shiny::tags$th(fpa_screen("health_col_delta")),
                     shiny::tags$th(fpa_screen("health_col_read"))
                   )
                 ),
                 shiny::tags$tbody(lapply(g$ids, function(id) {
+                  move <- if (cmp) fpa_shiny_health_move(id, pick(left, id, "value"), pick(right, id, "value")) else NULL
                   shiny::tags$tr(
                     shiny::tags$td(
                       shiny::tags$button(
@@ -27685,6 +27705,7 @@ server <- function(input, output, session) {
                     ),
                     cell(id, pick(left, id, "value")),
                     cell(id, pick(right, id, "value")),
+                    if (!is.null(move)) shiny::tags$td(move$text),
                     shiny::tags$td(
                       class = "fpa-health-read",
                       if (id %in% thin_ids) {
@@ -27734,7 +27755,9 @@ server <- function(input, output, session) {
         src_of("opening_bs"),
         src_of(if (year) "pnl_actuals" else "pnl_monthly"),
         shown,
-        hv$fy_name
+        hv$fy_name,
+        days = if (isTRUE(year)) 365 else NULL,
+        year = year
       )
       if (!is.null(dlg)) shiny::showModal(dlg)
       return()
