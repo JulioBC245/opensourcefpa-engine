@@ -7694,7 +7694,9 @@ fpa_shiny_health_modal <- function(id, row, periode, bs_file, pnl_file, result_t
     ),
     if (length(files)) shiny::tags$p(
       class = "fpa-read-lead",
-      fpa_screen(if (identical(spec$files, "pnl")) "health_src_pnl" else if (identical(spec$files, "both")) "health_src_both" else "health_src_bs"),
+      fpa_screen(if (isTRUE(year)) {
+        if (identical(spec$files, "pnl")) "health_src_year_pnl" else if (identical(spec$files, "both")) "health_src_year_both" else "health_src_year_bs"
+      } else if (identical(spec$files, "pnl")) "health_src_pnl" else if (identical(spec$files, "both")) "health_src_both" else "health_src_bs"),
       " ",
       file_btn(files[[1]]),
       if (length(files) > 1L) shiny::tagList(" · ", file_btn(files[[2]]))
