@@ -7352,8 +7352,8 @@ fpa_copy <- list(
     en = "Which balance-sheet line is growing, stocks included, and whether the two sides still meet."
   ),
   chart_decide_cloud = c(
-    fr = "Sur les mois encore ouverts, de combien le prudent et l'ambitieux s'écartent de l'attendu, en marge et en trésorerie.",
-    en = "On the months still open, how far the cautious and ambitious paths leave the expected one, in margin and in cash."
+    fr = "Sur les mois encore ouverts, de combien le prudent et l'ambitieux s'écartent de l'attendu, en marge d'exploitation et en trésorerie.",
+    en = "On the months still open, how far the cautious and ambitious paths leave the expected one, in operating margin and in cash."
   ),
   chart_cloud_one_path = c(
     fr = "Les mois clos sont un seul chemin. La lecture s'ouvre sur le premier mois où les trois scénarios se séparent.",
@@ -7380,6 +7380,10 @@ fpa_copy <- list(
   chart_def_margin = c(
     fr = "Marge nette : le résultat net divisé par le chiffre d'affaires.",
     en = "Net margin: net income divided by revenue."
+  ),
+  chart_def_om = c(
+    fr = "Marge d'exploitation : le résultat d'exploitation divisé par le chiffre d'affaires.",
+    en = "Operating margin: operating income divided by revenue."
   ),
   chart_def_turn = c(
     fr = "Rotation des actifs : le chiffre d'affaires divisé par l'actif (trésorerie, clients, stocks, immobilisations et autres actifs).",
@@ -7528,8 +7532,8 @@ fpa_copy <- list(
     en = "%s payables · %s debt · %s equity · %s liabilities and equity"
   ),
   chart_gloss_cloud_m = c(
-    fr = "%s résultat d'exploitation · %s chiffre d'affaires · %s marge",
-    en = "%s operating income · %s revenue · %s margin"
+    fr = "%s résultat d'exploitation · %s chiffre d'affaires · %s marge d'exploitation",
+    en = "%s operating income · %s revenue · %s operating margin"
   ),
   chart_gloss_cloud_c = c(fr = "%s trésorerie en fin de mois", en = "%s cash at the month end"),
   chart_spin = c(fr = "Rotation", en = "Auto-rotate"),
@@ -7541,6 +7545,7 @@ fpa_copy <- list(
   chart_ax_volume = c(fr = "Volume", en = "Volume"),
   chart_ax_oi = c(fr = "Résultat d'exploitation", en = "Operating income"),
   chart_ax_margin = c(fr = "Marge nette", en = "Net margin"),
+  chart_ax_om = c(fr = "Marge d'exploitation", en = "Operating margin"),
   chart_ax_turn = c(fr = "Rotation des actifs", en = "Asset turnover"),
   chart_ax_roe = c(fr = "Rentabilité des capitaux", en = "Return on equity"),
   chart_ax_month = c(fr = "Mois", en = "Month"),
@@ -7632,8 +7637,8 @@ fpa_copy <- list(
     en = "%s · %s<br><b>%s EUR</b> · %s of the balance sheet<br>Against %s: %s EUR"
   ),
   chart_tip_cloud = c(
-    fr = "%s · %s<br><b>Marge %s</b><br>Chiffre d'affaires %s EUR · trésorerie %s EUR<br>Face à l'attendu : marge %s, trésorerie %s EUR",
-    en = "%s · %s<br><b>Margin %s</b><br>Revenue %s EUR · cash %s EUR<br>Against expected: margin %s, cash %s EUR"
+    fr = "%s · %s<br><b>Marge d'exploitation %s</b><br>Chiffre d'affaires %s EUR · trésorerie %s EUR<br>Face à l'attendu : marge d'exploitation %s, trésorerie %s EUR",
+    en = "%s · %s<br><b>Operating margin %s</b><br>Revenue %s EUR · cash %s EUR<br>Against expected: operating margin %s, cash %s EUR"
   ),
   chart_see_be = c(
     fr = "Le relief est le résultat d'exploitation pour chaque couple prix et volume, à partir du coût fixe et du coût variable lus sur les mois clos. Le plan doré est le zéro. La ligne dorée est l'endroit où le relief le traverse.",
@@ -7680,8 +7685,8 @@ fpa_copy <- list(
     en = "Three paths: cautious, expected, ambitious. The gap between them is the scenario. Closed months are the same path."
   ),
   chart_hover_cloud = c(
-    fr = "Le scénario, le mois, la marge, le chiffre d'affaires, la trésorerie, et l'écart avec l'attendu.",
-    en = "The scenario, the month, the margin, revenue, cash, and the gap against expected."
+    fr = "Le scénario, le mois, la marge d'exploitation, le chiffre d'affaires, la trésorerie, et l'écart avec l'attendu.",
+    en = "The scenario, the month, the operating margin, revenue, cash, and the gap against expected."
   ),
   chart_sub_be = c(
     fr = "Coût fixe %s EUR · variable %s du chiffre d'affaires · %d mois clos. Mois moyen : chiffre d'affaires %s EUR, résultat d'exploitation %s EUR.",
