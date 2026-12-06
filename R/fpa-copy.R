@@ -7355,6 +7355,10 @@ fpa_copy <- list(
     fr = "Sur les mois encore ouverts, de combien le prudent et l'ambitieux s'écartent de l'attendu, en marge et en trésorerie.",
     en = "On the months still open, how far the cautious and ambitious paths leave the expected one, in margin and in cash."
   ),
+  chart_cloud_one_path = c(
+    fr = "Les mois clos sont un seul chemin. La lecture s'ouvre sur le premier mois où les trois scénarios se séparent.",
+    en = "Closed months are one path. The reading opens on the first month where the three scenarios separate."
+  ),
   chart_be = c(fr = "Seuil de rentabilité", en = "Break-even surface"),
   chart_dupont = c(fr = "Trajectoire DuPont", en = "DuPont path"),
   chart_terrain = c(fr = "Relief du résultat", en = "P&L terrain"),
