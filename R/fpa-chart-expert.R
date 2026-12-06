@@ -1023,10 +1023,6 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
     legendgroup = "wall", showlegend = FALSE,
     lighting = list(ambient = 0.9, diffuse = 0.2, specular = 0.05)
   )
-  if (!isTRUE(narrow)) {
-    p <- fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets"), size = 13, position = "top center")
-    p <- fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding"), size = 13, position = "top center")
-  }
   zax <- fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)"))
   zax$range <- c(0, zmax)
   mon <- fpa_chart_mon(months)
