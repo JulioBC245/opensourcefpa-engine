@@ -24,8 +24,8 @@ fpa_build_cash_bridge <- function(pnl, wc_impact, capex, debt_net, opening_cash 
     stringsAsFactors = FALSE
   )
   bridge$delta_cash <- bridge$NI + bridge$D_A + bridge$wc_impact + bridge$wc_opening_release - bridge$capex + bridge$debt_net
-  bridge$cash_open <- NA_real_
-  bridge$cash_close <- NA_real_
+  bridge$cash_open <- rep(NA_real_, n)
+  bridge$cash_close <- rep(NA_real_, n)
   cash <- opening_cash
   for (i in seq_len(n)) {
     bridge$cash_open[[i]] <- cash

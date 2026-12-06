@@ -328,9 +328,9 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
 
   cash_long <- data.frame(
     periode = cash$periode,
-    line_id = "delta_cash",
+    line_id = rep("delta_cash", nrow(cash)),
     montant = cash$delta_cash,
-    evidence_label = FPA_LABEL_MECHANICAL,
+    evidence_label = rep(FPA_LABEL_MECHANICAL, nrow(cash)),
     stringsAsFactors = FALSE
   )
 

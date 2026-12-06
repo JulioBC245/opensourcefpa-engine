@@ -13,7 +13,7 @@ fpa_build_bs <- function(pnl, wc, cash_bridge, capex, debt, opening,
   periods <- pnl$periode
   ids <- fpa_bs_input_ids()
   out <- data.frame(periode = periods, stringsAsFactors = FALSE)
-  for (id in ids) out[[id]] <- NA_real_
+  for (id in ids) out[[id]] <- rep(NA_real_, length(periods))
 
   eq <- fpa_open_num(opening, "EQUITY")
   ppe <- fpa_open_num(opening, "PPE")
