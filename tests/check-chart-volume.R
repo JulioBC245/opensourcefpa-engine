@@ -110,6 +110,30 @@ tip <- fpa_screen("chart_tip_cloud", "Prudent", "2026-01", "+0,7 %", "73 206 000
 say(grepl("trésorerie 0 EUR", tip, fixed = TRUE) && !grepl("EUR EUR", tip, fixed = TRUE) && !grepl('fpa_chart_signed(cash[[i]] - b$cash_close[[1]]), " EUR"', chart, fixed = TRUE), "a zero cash gap prints one EUR")
 say(grepl("chart_ax_margin", chart, fixed = TRUE), "DuPont keeps the net margin name")
 say(!grepl('fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets")', chart, fixed = TRUE) && !grepl('fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding")', chart, fixed = TRUE), "skyline leaves Actif and Passif to the legend")
+cube_pnl <- data.frame(
+  periode = c("2026-01", "2026-02", "2026-03"),
+  REV = c(73206000, 70000000, 71000000),
+  COGS = c(40000000, 38000000, 39000000),
+  PAYROLL = c(0, 0, 0),
+  OPEX_OTHER = c(10000000, 10000000, 10000000),
+  OI = c(517555, 1, 1),
+  stringsAsFactors = FALSE
+)
+cube_bs <- data.frame(
+  periode = c("2026-01", "2026-02", "2026-03"),
+  AR = c(163011106, 160000000, 161000000),
+  INV = c(176451064, 170000000, 171000000),
+  AP = c(127839931, 120000000, 121000000),
+  stringsAsFactors = FALSE
+)
+cube_math <- fpa_chart_math("cube", cube_pnl, cube_bs, NULL, NULL, "2026-01")
+cube_gloss <- paste(cube_math$gloss, collapse = " ")
+say(grepl("66,8 jours clients", cube_gloss, fixed = TRUE) && grepl("jours de stock", cube_gloss, fixed = TRUE) && grepl("jours fournisseurs", cube_gloss, fixed = TRUE) && !grepl("jours jours", cube_gloss, fixed = TRUE), "the day gloss prints jours once")
+cube_plot <- fpa_chart_plot_cube(cube_pnl, cube_bs, NULL, FALSE, FALSE)
+cube_built <- plotly::plotly_build(cube_plot)
+cube_text <- paste(unlist(lapply(cube_built$x$data, function(tr) tr$text)), collapse = "\n")
+say(grepl("211 622 239 EUR de trésorerie", cube_text, fixed = TRUE) && !grepl("chiffre d'affaires sont pris", cube_text, fixed = TRUE), "January cash in the cycle is receivables plus stock minus payables")
+say(!grepl("ccc / 30 * rev", chart, fixed = TRUE), "the cube no longer scales the cycle by revenue")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)
