@@ -6,7 +6,7 @@
 FPA_LINE_CATALOG <- data.frame(
   id = c(
     "REV", "OTHER_OP_INC", "COGS", "PAYROLL", "OPEX_OTHER", "D_A", "FIN", "EXCEP", "TAX",
-    "CASH", "AR", "INV", "AP", "PPE", "ST_DEBT", "LT_DEBT", "OTHER_CA", "OTHER_CL", "EQUITY",
+    "CASH", "AR", "INV", "AP", "PPE", "ST_DEBT", "LT_DEBT", "OTHER_CA", "OTHER_CL", "OTHER_LIAB", "EQUITY",
     "SECTION", "SUBTOTAL", "IGNORE"
   ),
   fr = c(
@@ -28,6 +28,7 @@ FPA_LINE_CATALOG <- data.frame(
     "Dettes financieres long terme",
     "Autres actifs courants",
     "Autres passifs courants",
+    "Autres passifs hors charges a payer",
     "Capitaux propres",
     "En-tete de rubrique (plan)",
     "Sous-total / total (controle, avec niveau)",
@@ -35,7 +36,7 @@ FPA_LINE_CATALOG <- data.frame(
   ),
   family = c(
     rep("pnl", 9),
-    rep("bs", 10),
+    rep("bs", 11),
     "check", "check", "skip"
   ),
   stringsAsFactors = FALSE
@@ -74,7 +75,7 @@ fpa_bs_is_asset <- function(id) {
 }
 
 fpa_bs_is_liability <- function(id) {
-  id %in% c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL")
+  id %in% c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "OTHER_LIAB")
 }
 
 fpa_bs_is_equity <- function(id) {

@@ -54,7 +54,7 @@ fpa_anomaly_assets <- function(bs, i) {
   }
   list(
     assets = z("CASH") + z("AR") + z("INV") + z("PPE") + z("OTHER_CA"),
-    claims = z("AP") + z("ST_DEBT") + z("LT_DEBT") + z("OTHER_CL") + z("EQUITY"),
+    claims = z("AP") + z("ST_DEBT") + z("LT_DEBT") + z("OTHER_CL") + z("OTHER_LIAB") + z("EQUITY"),
     cash = z("CASH"),
     cl = z("AP") + z("ST_DEBT") + z("OTHER_CL")
   )
