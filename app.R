@@ -5242,10 +5242,12 @@ fpa_shiny_volumes <- function(config, paths) {
 
 #' Volume rows for the price chart only. The history file stays first.
 #' A later volume file adds months the history file does not have.
+#' A role that is present but cannot be read leaves the name guess in charge.
 fpa_shiny_chart_volumes <- function(config, paths) {
   roles <- if (is.null(config)) NULL else config$roles
   if (is.list(roles) && (!is.null(roles$volume) || !is.null(roles$price))) {
-    return(fpa_chart_volumes_from_roles(config))
+    got <- fpa_chart_volumes_from_roles(config)
+    if (!is.null(got)) return(got)
   }
   frames <- list()
   base <- tryCatch(fpa_shiny_volumes(config, paths), error = function(e) NULL)
