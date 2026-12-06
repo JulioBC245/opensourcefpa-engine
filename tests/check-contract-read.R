@@ -83,6 +83,37 @@ say(!is.null(role_cols) && identical(role_cols$q, "quantite") && identical(role_
 jan <- role_frame[role_frame$periode == "2026-01", , drop = FALSE]
 say(isTRUE(all.equal(as.numeric(jan$quantite), 871500)) && isTRUE(all.equal(as.numeric(jan$prix), 118)), "the price on the history file fills the volume month")
 say(is.null(fpa_chart_volumes_from_roles(list())), "a config without roles leaves the reader to the name guess")
+one_role <- cfg
+one_role$roles$price <- NULL
+say(is.null(fpa_chart_volumes_from_roles(one_role)), "one role alone does not build a volume frame")
+missing <- cfg
+missing$roles$volume$file <- file.path(dir, "missing-volumes.csv")
+missing$roles$price$file <- file.path(dir, "missing-prices.csv")
+missing$roles$volume_history <- NULL
+say(is.null(fpa_chart_volumes_from_roles(missing)), "roles whose files cannot be read return nothing")
+
+exprs <- parse(file.path(root, "app.R"), encoding = "UTF-8")
+for (e in exprs) {
+  if (!is.call(e) || !identical(as.character(e[[1]]), "<-") || !is.name(e[[2]])) next
+  if (!identical(as.character(e[[2]]), "fpa_shiny_chart_volumes")) next
+  eval(e, globalenv())
+}
+guess_frame <- data.frame(
+  periode = c("2026-01", "2026-02"),
+  nuitees_vendues = c(10, 11),
+  tarif = c(3, 3),
+  stringsAsFactors = FALSE
+)
+fpa_shiny_volumes <- function(config, paths) guess_frame
+only_volume <- fpa_shiny_chart_volumes(one_role, list())
+only_cols <- fpa_chart_volume_cols(only_volume)
+say(!is.null(only_cols) && identical(only_cols$q, "nuitees_vendues") && identical(only_cols$p, "tarif"), "one role falls through to the name guess")
+unread <- fpa_shiny_chart_volumes(missing, list())
+unread_cols <- fpa_chart_volume_cols(unread)
+say(!is.null(unread_cols) && identical(unread_cols$q, "nuitees_vendues"), "unreadable role files fall through to the name guess")
+kept <- fpa_shiny_chart_volumes(cfg, list())
+kept_cols <- fpa_chart_volume_cols(kept)
+say(!is.null(kept_cols) && identical(kept_cols$q, "quantite") && identical(kept_cols$p, "prix"), "readable roles still win over the name guess")
 
 cat(sprintf("\n%d passed, %d failed\n", ncheck - fail, fail))
 if (fail > 0) quit(status = 1)
