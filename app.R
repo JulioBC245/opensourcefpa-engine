@@ -27615,23 +27615,11 @@ server <- function(input, output, session) {
       list(title = "health_pro", q = "health_pro_q", lead = "oi_margin", ids = c("gross_margin", "ebitda_margin", "oi_margin", "roa")),
       list(title = "health_scr", q = "health_scr_q", lead = "book_ev", ids = c("book_ev", "roce"))
     )
-    when <- paste(fpa_shiny_month_name(closed), substr(closed, 1, 4))
     thin_ids <- fpa_health_thin_ids(left)
     thin_cl <- pick(left, "cash_ratio", "b")
     shiny::div(
       class = "fpa-health",
       shiny::tags$div(class = "fpa-period-chip", fpa_period_chip_label("actual", closed)),
-      shiny::tags$p(
-        style = "margin:0.2rem 0 0.35rem;line-height:1.45;font-weight:600;color:#1f4e5f;",
-        fpa_screen(
-          "health_head", when,
-          fpa_shiny_eur(pick(left, "cash_ratio", "a")),
-          fpa_shiny_eur(pick(left, "cash_ratio", "b")),
-          fpa_shiny_eur(pick(left, "debt_to_equity", "a")),
-          fy_name,
-          fpa_shiny_eur(pick(left, "oi_margin", "a"))
-        )
-      ),
       shiny::tags$p(style = "margin:0 0 4px;line-height:1.4;color:#3d4c54;", fpa_screen("health_path")),
       shiny::tags$p(style = "margin:0 0 10px;line-height:1.4;color:#3d4c54;", fpa_screen("health_skip")),
       shiny::div(
