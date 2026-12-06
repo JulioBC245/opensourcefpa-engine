@@ -15893,6 +15893,81 @@ ui <- bslib::page_navbar(
       .fpa-health .fpa-fold[open] > summary { grid-template-columns:12px minmax(0, 1fr); }
       .fpa-fold-gauge { grid-column:3; grid-row:1 / span 2; align-self:center; display:block; margin:0; max-width:none; width:100%; }
         .fpa-health .fpa-fold[open] > summary .fpa-fold-gauge { display:none; }
+      .fpa-health-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 8px; }
+      .fpa-health-chip { padding:4px 10px; border-radius:8px; font-size:13px; font-weight:600; line-height:1.3; }
+      .fpa-health-chip.is-now { background:#1f4e5f; color:#fff; }
+      .fpa-health-chip.is-past { background:#e6edef; color:#1a2b32; }
+      .fpa-health-chip.is-sim { background:#fff; color:#5a4420; border:1px dashed #c9a227; }
+      .fpa-health-chip.is-cmp { background:#f4f8f8; color:#1f4e5f; border:1px solid #1f4e5f; }
+      .fpa-health-strip { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-start; margin:16px 0 12px; }
+      .fpa-health-year {
+        display:flex; flex-wrap:wrap; align-items:center; gap:4px;
+        border:1px solid #9bb8c2; border-radius:8px; padding:4px 6px; background:#f3f8f9;
+      }
+      .fpa-health-year-lab { font-size:11px; font-weight:700; color:#1f4e5f; padding:0 4px 0 2px; letter-spacing:0.03em; }
+      .fpa-health-pill {
+        position:relative; border:1px solid #1f4e5f; background:#fff; color:#1f4e5f;
+        border-radius:8px; padding:6px 8px; font-size:12px; font-weight:600; cursor:pointer; line-height:1.2;
+      }
+      .fpa-health-pill.is-fc { border-style:dashed; color:#5a4420; border-color:#c9a227; }
+      .fpa-health-pill.is-a { background:#1d4f91; color:#fff; border-color:#1d4f91; }
+      .fpa-health-pill.is-b { background:#c46b12; color:#fff; border-color:#c46b12; }
+      .fpa-health-pill.is-fc.is-a { background:#1d4f91; color:#fff; border-style:dashed; border-color:#1d4f91; }
+      .fpa-health-pill.is-fc.is-b { background:#c46b12; color:#fff; border-style:dashed; border-color:#c46b12; }
+      .fpa-health-pill.is-ab { background:linear-gradient(90deg, #1d4f91 50%, #c46b12 50%); color:#fff; border-color:#1d4f91; }
+      .fpa-health-pin {
+        position:absolute; left:0; top:-15px; font-size:10px; font-weight:700;
+        color:#1f4e5f; white-space:nowrap; pointer-events:none;
+      }
+      .fpa-health-hit {
+        background:none; border:0; padding:0; margin:0; font:inherit; color:inherit;
+        cursor:pointer; text-align:inherit;
+      }
+      .fpa-health-hit:hover, .fpa-health-hit:focus { text-decoration:underline; }
+      .fpa-health-card .fpa-health-hit.lead { display:block; width:100%; text-align:left; }
+      .fpa-health-rest { display:flex; flex-direction:column; gap:10px; margin-top:6px; border-top:1px solid #e6edef; padding-top:8px; }
+      .fpa-health-line { display:grid; grid-template-columns:minmax(0, 1fr) auto auto; align-items:center; column-gap:10px; }
+      .fpa-health-line .nm { min-width:0; font-size:12px; line-height:1.35; color:#1a2b32; text-align:left; }
+      .fpa-health-pair { display:contents; }
+      .fpa-health-line .fpa-health-pair > :last-child { grid-column:3; }
+      .fpa-health-line .fpa-health-pair > :first-child:nth-last-child(2) { grid-column:2; }
+      .fpa-health .is-mark-a { background:#1d4f91; color:#fff; border-radius:6px; padding:1px 6px; font-weight:700; white-space:nowrap; font-size:11px; }
+      .fpa-health .is-mark-b { background:#c46b12; color:#fff; border-radius:6px; padding:1px 6px; font-weight:700; white-space:nowrap; font-size:11px; }
+      .fpa-health-chip .is-mark-a, .fpa-health-chip .is-mark-b { font-size:12px; }
+      .fpa-health th.is-col-a { background:#1d4f91; color:#fff; }
+      .fpa-health th.is-col-b { background:#c46b12; color:#fff; }
+      .fpa-gauge-key { display:flex; flex-wrap:nowrap; gap:10px; margin-top:8px; }
+      .fpa-gauge-key span { font-size:11px; line-height:1.3; border-radius:6px; padding:1px 6px; font-weight:700; white-space:nowrap; }
+      .fpa-gauge-key .is-a { background:#1d4f91; color:#fff; }
+      .fpa-gauge-key .is-b { background:#c46b12; color:#fff; }
+      .fpa-health td .fpa-health-hit { display:block; width:100%; text-align:right; }
+      .fpa-health-cards { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px; margin:0 0 10px; }
+      .fpa-health-card { border:1px solid #d6e1e5; border-radius:8px; padding:8px 10px 6px; background:#fff; min-width:0; }
+      .fpa-health-card .k { margin:0; font-size:12px; font-weight:700; color:#1f4e5f; }
+      .fpa-health-card .q { margin:2px 0 0; font-size:12px; color:#3d4c54; line-height:1.3; }
+      .fpa-health-card .lead { margin:4px 0 6px; font-size:22px; font-weight:700; color:#0f2f3a; font-variant-numeric:tabular-nums; line-height:1.1; }
+      .fpa-health-card .lead.neg { color:#8c3a3a; }
+      .fpa-health-card .lead.is-mark-a { display:inline-block; width:auto; background:#1d4f91; color:#fff; border-radius:8px; padding:2px 8px; }
+      .fpa-health-card .delta { margin:0 0 4px; font-size:12px; line-height:1.3; font-variant-numeric:tabular-nums; }
+      .fpa-health-card .delta.is-better, .fpa-health td.is-better { color:#1f4e5f; font-weight:600; }
+      .fpa-health-card .delta.is-worse, .fpa-health td.is-worse { color:#8c3a3a; font-weight:600; }
+      .fpa-health-card .delta.is-flat, .fpa-health td.is-flat { color:#3d4c54; font-weight:600; }
+      .fpa-health-card .delta .is-mark-b { color:#fff; margin-right:4px; }
+      .fpa-health-spark { width:100%; height:36px; display:block; margin-top:4px; }
+      .fpa-health-spark .is-solid { fill:none; stroke:#1f4e5f; stroke-width:1.6; }
+      .fpa-health-spark .is-dash { fill:none; stroke:#c9a227; stroke-width:1.6; stroke-dasharray:3 2; }
+      .fpa-health-spark .is-a { fill:#1d4f91; }
+      .fpa-health-spark .is-b { fill:#c46b12; }
+      .fpa-gauge-track i.is-a { background:#1d4f91; width:3px; }
+      .fpa-gauge-track i.is-b { background:#c46b12; width:3px; }
+      .fpa-health table { max-width:none; }
+      .fpa-health-note { margin:0 0 10px; color:#3d4c54; line-height:1.4; }
+      @media (max-width: 1100px) {
+        .fpa-health-cards { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 520px) {
+        .fpa-health-cards { grid-template-columns:1fr; }
+      }
         .fpa-rank-zone { border:1px solid #d9d2c5; border-radius:8px; background:#fffcf7; padding:8px 10px 4px; margin:0 0 10px; }
         .fpa-rank-zone.is-out { background:#f4f1ea; }
         .fpa-rank-zone-title { font-weight:700; color:#1f4d3a; font-size:13px; margin:0 0 6px; }
@@ -15914,7 +15989,32 @@ ui <- bslib::page_navbar(
         .fpa-rank-empty { margin:0 0 8px; font-size:12.5px; color:#5c6774; }
         .fpa-rank-note { margin:0 0 8px; font-size:12.5px; color:#8b2e2e; }
       ")),
-    fpa_scn_host("health", shiny::uiOutput("health_page"))
+    fpa_scn_host(
+      "health",
+      shiny::div(
+        class = "fpa-health",
+        shiny::div(
+          class = "fpa-health-bar",
+          shiny::div(
+            class = "fpa-health-modes fpa-stmt-modes",
+            shiny::radioButtons(
+              "health_mode", NULL,
+              choices = stats::setNames(
+                c("one", "cmp"),
+                c(fpa_screen("health_mode_one"), fpa_screen("health_mode_cmp"))
+              ),
+              selected = "one", inline = TRUE
+            )
+          ),
+          shiny::uiOutput("health_chip"),
+          shiny::uiOutput("health_reset")
+        ),
+        shiny::uiOutput("health_strip"),
+        shiny::uiOutput("health_cards"),
+        shiny::uiOutput("health_note"),
+        shiny::uiOutput("health_page")
+      )
+    )
   ),
   bslib::nav_panel(
     title = fpa_screen("nav_tab_impact"),
@@ -26844,7 +26944,7 @@ server <- function(input, output, session) {
     )
   })
 
-  fpa_shiny_health_gauge <- function(id, value) {
+  fpa_shiny_health_gauge <- function(id, value, value_b = NULL, label_a = "", label_b = "") {
     g <- fpa_health_gauge_zone(id, value)
     if (is.null(g)) {
       if (identical(id, "asset_turnover")) {
@@ -26875,6 +26975,16 @@ server <- function(input, output, session) {
     } else {
       fpa_screen("health_band_note", fmt_band(s$lo), fmt_band(s$hi))
     }
+    tip_a <- as.character(label_a %||% "")
+    tip_b <- as.character(label_b %||% "")
+    tick <- function(pos, cls, tip) {
+      shiny::tags$i(
+        class = cls,
+        title = if (nzchar(tip)) tip else NULL,
+        style = paste0("left:", round(100 * pos, 1), "%;")
+      )
+    }
+    gb <- if (is.null(value_b)) NULL else fpa_health_gauge_zone(id, value_b)
     shiny::tags$div(
       class = "fpa-gauge",
       shiny::tags$div(
@@ -26882,13 +26992,19 @@ server <- function(input, output, session) {
         shiny::tags$span(style = paste0("width:", round(w1, 1), "%;background:", cols[[1]], ";")),
         shiny::tags$span(style = paste0("width:", round(w2, 1), "%;background:", cols[[2]], ";")),
         shiny::tags$span(style = paste0("width:", round(w3, 1), "%;background:", cols[[3]], ";")),
-        shiny::tags$i(style = paste0("left:", round(100 * g$pos, 1), "%;"))
+        tick(g$pos, "is-a", tip_a),
+        if (!is.null(gb)) tick(gb$pos, "is-b", tip_b)
+      ),
+      if (nzchar(tip_a) || nzchar(tip_b)) shiny::tags$div(
+        class = "fpa-gauge-key",
+        if (nzchar(tip_a)) shiny::tags$span(class = "is-a", title = tip_a, tip_a),
+        if (nzchar(tip_b)) shiny::tags$span(class = "is-b", title = tip_b, tip_b)
       ),
       shiny::tags$div(class = "fpa-gauge-word", paste0(fpa_screen(g$key), ". ", note))
     )
   }
 
-  fpa_shiny_health_fold_gauge <- function(ids, values, skip = character(), cl = NA_real_) {
+  fpa_shiny_health_fold_gauge <- function(ids, values, skip = character(), cl = NA_real_, values_b = NULL, label_a = "", label_b = "") {
     mix <- fpa_health_fold_mix(ids, values, skip)
     if (length(mix$skipped) && (!is.finite(mix$pos) || mix$n_used < 1L)) {
       return(shiny::tags$span(
@@ -26921,6 +27037,10 @@ server <- function(input, output, session) {
     } else if (identical(trust_cash, "limited")) {
       note <- paste(note, fpa_screen("health_fold_limited"))
     }
+    mix_b <- if (is.null(values_b)) NULL else fpa_health_fold_mix(ids, values_b, skip)
+    tip_a <- as.character(label_a %||% "")
+    tip_b <- as.character(label_b %||% "")
+    show_b <- !is.null(mix_b) && is.finite(mix_b$pos) && nzchar(tip_b)
     shiny::tags$span(
       class = "fpa-gauge fpa-fold-gauge",
       shiny::tags$span(
@@ -26928,11 +27048,502 @@ server <- function(input, output, session) {
         shiny::tags$span(style = "width:33.3%;background:#f0c8c8;"),
         shiny::tags$span(style = "width:33.4%;background:#e7e0c8;"),
         shiny::tags$span(style = "width:33.3%;background:#c5ddd4;"),
-        shiny::tags$i(style = paste0("left:", formatC(100 * mix$pos, format = "f", digits = 1), "%;"))
+        shiny::tags$i(
+          class = if (show_b) "is-a",
+          title = if (nzchar(tip_a)) tip_a else NULL,
+          style = paste0("left:", formatC(100 * mix$pos, format = "f", digits = 1), "%;")
+        ),
+        if (show_b) shiny::tags$i(
+          class = "is-b",
+          title = tip_b,
+          style = paste0("left:", formatC(100 * mix_b$pos, format = "f", digits = 1), "%;")
+        )
+      ),
+      if (show_b) shiny::tags$span(
+        class = "fpa-gauge-key",
+        shiny::tags$span(class = "is-a", title = tip_a, tip_a),
+        shiny::tags$span(class = "is-b", title = tip_b, tip_b)
       ),
       shiny::tags$span(class = "fpa-gauge-word", style = "display:block;", note)
     )
   }
+
+  fpa_shiny_health_label <- function(id) {
+    key <- switch(
+      id,
+      current_ratio = "health_current", quick_ratio = "health_quick", cash_ratio = "health_cash",
+      debt_to_equity = "health_de", debt_to_assets = "health_da", interest_coverage = "health_cover",
+      dso_days = "health_dso", dio_days = "health_dio", asset_turnover = "health_turn",
+      gross_margin = "health_gm", ebitda_margin = "health_ebitda", oi_margin = "health_om",
+      roa = "health_roa", book_ev = "health_ev", roce = "health_roce", ""
+    )
+    if (!nzchar(key)) id else fpa_screen(key)
+  }
+
+  fpa_shiny_health_groups <- function() {
+    list(
+      list(title = "health_liq", q = "health_liq_q", lead = "cash_ratio", ids = c("current_ratio", "quick_ratio", "cash_ratio")),
+      list(title = "health_lev", q = "health_lev_q", lead = "debt_to_equity", ids = c("debt_to_equity", "debt_to_assets", "interest_coverage")),
+      list(title = "health_eff", q = "health_eff_q", lead = "dso_days", ids = c("dso_days", "dio_days", "asset_turnover")),
+      list(title = "health_pro", q = "health_pro_q", lead = "oi_margin", ids = c("gross_margin", "ebitda_margin", "oi_margin", "roa")),
+      list(title = "health_scr", q = "health_scr_q", lead = "book_ev", ids = c("book_ev", "roce"))
+    )
+  }
+
+  fpa_shiny_health_short <- function(per) {
+    m <- suppressWarnings(as.integer(substr(as.character(per), 6L, 7L)))
+    if (!is.finite(m) || m < 1L || m > 12L) return(as.character(per))
+    fpa_screen(sprintf("month_s_%d", m))
+  }
+
+  fpa_shiny_health_mark <- function(per, annual = character()) {
+    per <- as.character(per)
+    if (per %in% as.character(annual)) return(substr(per, 1L, 4L))
+    paste(fpa_shiny_health_short(per), substr(per, 3L, 4L))
+  }
+
+  fpa_shiny_health_move <- function(id, va, vb) {
+    d <- fpa_health_delta(id, va, vb)
+    lab <- switch(
+      d$word,
+      better = fpa_screen("health_better"),
+      worse = fpa_screen("health_worse"),
+      flat = fpa_screen("health_flat"),
+      fpa_screen("health_none_band")
+    )
+    num <- fpa_health_fmt(id, d$change)
+    list(word = d$word, text = paste(num, lab))
+  }
+
+  fpa_shiny_health_spark <- function(id, series, a, b, forecast, cmp) {
+    if (is.null(series) || !nrow(series)) return(NULL)
+    sl <- series[as.character(series$id) == id, , drop = FALSE]
+    if (!nrow(sl)) return(NULL)
+    sl <- sl[order(as.character(sl$periode)), , drop = FALSE]
+    pers <- as.character(sl$periode)
+    v <- suppressWarnings(as.numeric(sl$value))
+    ok <- is.finite(v)
+    if (!any(ok)) return(NULL)
+    mn <- min(v[ok])
+    mx <- max(v[ok])
+    if (!is.finite(mn) || !is.finite(mx) || abs(mx - mn) < 1e-12) {
+      mn <- mn - 1
+      mx <- mx + 1
+    }
+    n <- length(v)
+    W <- 168
+    H <- 36
+    xs <- if (n == 1L) W / 2 else 3 + (seq_len(n) - 1) * (W - 6) / (n - 1)
+    ys <- H - 3 - (H - 6) * (v - mn) / (mx - mn)
+    fc <- pers %in% as.character(forecast)
+    segs <- function(which) {
+      idx <- which(which)
+      if (!length(idx)) return("")
+      parts <- list()
+      start <- idx[[1]]
+      prev <- idx[[1]]
+      if (length(idx) > 1L) {
+        for (k in idx[-1]) {
+          if (k == prev + 1L) {
+            prev <- k
+            next
+          }
+          parts[[length(parts) + 1L]] <- start:prev
+          start <- k
+          prev <- k
+        }
+      }
+      parts[[length(parts) + 1L]] <- start:prev
+      paste(vapply(parts, function(ii) {
+        pts <- paste0(round(xs[ii], 1), ",", round(ys[ii], 1))
+        paste0("M", paste(pts, collapse = " L"))
+      }, character(1)), collapse = " ")
+    }
+    last_solid <- if (any(!fc & ok)) max(which(!fc & ok)) else 0L
+    dash_which <- if (last_solid >= 1L && any(fc & ok)) {
+      seq_len(n) >= last_solid & (fc | seq_len(n) == last_solid) & ok
+    } else {
+      fc & ok
+    }
+    mark <- function(per, cls) {
+      i <- match(as.character(per), pers)
+      if (is.na(i) || !ok[[i]]) return("")
+      sprintf('<circle class="%s" cx="%s" cy="%s" r="2.6"/>', cls, round(xs[[i]], 1), round(ys[[i]], 1))
+    }
+    marks <- mark(a, "is-a")
+    if (isTRUE(cmp)) marks <- paste0(marks, mark(b, "is-b"))
+    shiny::HTML(sprintf(
+      '<svg class="fpa-health-spark" viewBox="0 0 %d %d" aria-hidden="true"><path class="is-solid" d="%s"/><path class="is-dash" d="%s"/>%s</svg>',
+      W, H, segs(!fc & ok), segs(dash_which), marks
+    ))
+  }
+
+  health_a <- shiny::reactiveVal("")
+  health_b <- shiny::reactiveVal("")
+  health_next <- shiny::reactiveVal("a")
+
+  fpa_shiny_health_open <- function(id, side, ..., class = "fpa-health-hit") {
+    id <- gsub("[^A-Za-z0-9_]", "", as.character(id %||% ""))
+    side <- if (identical(as.character(side %||% ""), "b")) "b" else "a"
+    shiny::tags$button(
+      type = "button",
+      class = class,
+      onclick = sprintf(
+        "event.stopPropagation(); Shiny.setInputValue('health_read',{id:'%s',side:'%s',n:Date.now()},{priority:'event'})",
+        id, side
+      ),
+      ...
+    )
+  }
+
+  health_years <- shiny::reactive({
+    tryCatch(fpa_health_year_books(pack()$config), error = function(e) NULL)
+  })
+
+  health_view <- shiny::reactive({
+    p0 <- pack()
+    fin <- p0$finance
+    if (is.null(fin$bs) || !nrow(fin$bs) || is.null(fin$pnl) || !nrow(fin$pnl)) return(list(ok = FALSE))
+    fy_start <- fpa_fy_start_month(p0$config)
+    fy_name <- fpa_shiny_month_name(sprintf("2000-%02d", fy_start))
+    closed <- tryCatch(as.character(fpa_health_closed_month(fin$period_status) %||% ""), error = function(e) "")
+    v <- pnl_view()
+    ready <- isTRUE(v$ready)
+    bs_p <- if (ready) bs_view() else fin$bs
+    pnl_p <- if (ready) v$pnl else fin$pnl
+    if (is.null(bs_p) || !nrow(bs_p)) bs_p <- fin$bs
+    if (is.null(pnl_p) || !nrow(pnl_p)) pnl_p <- fin$pnl
+    hist <- health_years()
+    annual <- if (is.null(hist)) character() else as.character(hist$annual)
+    monthly <- sort(unique(c(as.character(fin$bs$periode), as.character(bs_p$periode))))
+    monthly <- monthly[nzchar(monthly) & !is.na(monthly)]
+    annual <- setdiff(annual, monthly)
+    if (!is.null(hist) && length(annual)) {
+      hist$bs <- hist$bs[as.character(hist$bs$periode) %in% annual, , drop = FALSE]
+      hist$pnl <- hist$pnl[as.character(hist$pnl$periode) %in% annual, , drop = FALSE]
+    }
+    months <- sort(unique(c(annual, monthly)))
+    months <- months[nzchar(months) & !is.na(months)]
+    if (!length(months)) return(list(ok = FALSE))
+    status <- fin$period_status
+    fc <- if (!is.null(status) && nrow(status) && all(c("periode", "status") %in% names(status))) {
+      as.character(status$periode[as.character(status$status) == "forecast"])
+    } else {
+      character()
+    }
+    fc <- intersect(fc, months)
+    if (!nzchar(closed) || !closed %in% months) closed <- months[[length(months)]]
+    a <- as.character(health_a() %||% "")
+    b <- as.character(health_b() %||% "")
+    if (!nzchar(a) || !a %in% months) a <- closed
+    if (!nzchar(b) || !b %in% months) b <- closed
+    cmp <- identical(as.character(input$health_mode %||% "one"), "cmp")
+    books_of <- function(per) {
+      if (per %in% annual && !is.null(hist)) return(list(bs = hist$bs, pnl = hist$pnl))
+      if (per %in% fc && ready) list(bs = bs_p, pnl = pnl_p) else list(bs = fin$bs, pnl = fin$pnl)
+    }
+    days_of <- function(per) if (per %in% annual) 365 else NULL
+    path <- fpa_year_end_info(p0$config, fin$period_status, as.character(fin$pnl$periode))$measured
+    if (!nzchar(path) || !path %in% as.character(pnl_p$periode)) {
+      path <- if (length(months)) months[[length(months)]] else a
+    }
+    left <- fpa_health_month(books_of(a)$bs, books_of(a)$pnl, a, fy_start, days = days_of(a))
+    if (!cmp) {
+      right <- fpa_health_month(bs_p, pnl_p, path, fy_start, days = days_of(path))
+    } else {
+      bk <- books_of(b)
+      right <- fpa_health_month(bk$bs, bk$pnl, b, fy_start, days = days_of(b))
+    }
+    if (!nrow(left)) return(list(ok = FALSE))
+    chunks <- lapply(months, function(per) {
+      bk <- books_of(per)
+      fpa_health_points(bk$bs, bk$pnl, per, fy_start, annual = if (per %in% annual) per else character())
+    })
+    chunks <- Filter(function(x) is.data.frame(x) && nrow(x) > 0, chunks)
+    series <- if (length(chunks)) do.call(rbind, chunks) else fpa_health_points(fin$bs, fin$pnl, character(), fy_start)
+    ytd_of <- function(per, bk) fpa_health_ytd_label(per, fy_start, as.character(bk$pnl$periode))
+    list(
+      ok = TRUE, months = months, forecast = fc, closed = closed, annual = annual,
+      a = a, b = b, cmp = cmp, path = path,
+      left = left, right = right, series = series,
+      fy_start = fy_start, fy_name = fy_name,
+      ytd_a = ytd_of(a, books_of(a)),
+      ytd_b = ytd_of(if (cmp) b else path, if (cmp) books_of(b) else list(pnl = pnl_p))
+    )
+  })
+
+  shiny::observe({
+    fin <- pack()$finance
+    closed <- tryCatch(as.character(fpa_health_closed_month(fin$period_status) %||% ""), error = function(e) "")
+    if (!nzchar(closed)) return()
+    if (!nzchar(shiny::isolate(health_a()))) health_a(closed)
+    if (!nzchar(shiny::isolate(health_b()))) health_b(closed)
+  })
+
+  shiny::observeEvent(input$health_mode, {
+    mode <- as.character(input$health_mode %||% "one")
+    fin <- pack()$finance
+    closed <- tryCatch(as.character(fpa_health_closed_month(fin$period_status) %||% ""), error = function(e) "")
+    months <- sort(unique(as.character(fin$bs$periode)))
+    v <- pnl_view()
+    if (isTRUE(v$ready)) {
+      bs_p <- bs_view()
+      if (!is.null(bs_p) && nrow(bs_p)) months <- sort(unique(c(months, as.character(bs_p$periode))))
+    }
+    hist <- tryCatch(health_years(), error = function(e) NULL)
+    annual <- if (is.null(hist)) character() else setdiff(as.character(hist$annual), months)
+    months <- sort(unique(c(months, annual)))
+    months <- months[nzchar(months)]
+    if (!length(months)) return()
+    if (!nzchar(closed) || !closed %in% months) closed <- months[[length(months)]]
+    monthlies <- months[!months %in% annual]
+    if (!length(monthlies)) monthlies <- months
+    if (identical(mode, "cmp")) {
+      y <- suppressWarnings(as.integer(substr(closed, 1L, 4L)))
+      mm <- substr(closed, 6L, 7L)
+      prior <- if (is.finite(y)) sprintf("%04d-%s", y - 1L, mm) else ""
+      health_a(if (nzchar(prior) && prior %in% months) prior else monthlies[[1]])
+      health_b(closed)
+      health_next("a")
+    } else {
+      health_a(closed)
+    }
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$health_pick, {
+    raw <- input$health_pick
+    per <- if (is.list(raw)) as.character(raw$per %||% "") else as.character(raw %||% "")
+    per <- gsub("[^0-9-]", "", per)
+    if (!grepl("^[0-9]{4}-[0-9]{2}$", per)) return()
+    if (identical(as.character(shiny::isolate(input$health_mode) %||% "one"), "cmp")) {
+      if (identical(shiny::isolate(health_next()), "b")) {
+        health_b(per)
+        health_next("a")
+      } else {
+        health_a(per)
+        health_next("b")
+      }
+    } else {
+      health_a(per)
+    }
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$health_reset, {
+    shiny::updateRadioButtons(session, "health_mode", selected = "one")
+    closed <- tryCatch(as.character(fpa_health_closed_month(pack()$finance$period_status) %||% ""), error = function(e) "")
+    if (nzchar(closed)) health_a(closed)
+  }, ignoreInit = TRUE)
+
+  output$health_chip <- shiny::renderUI({
+    hv <- health_view()
+    if (is.null(hv) || !isTRUE(hv$ok)) return(NULL)
+    if (isTRUE(hv$cmp)) {
+      return(shiny::tags$div(
+        class = "fpa-health-chip is-cmp",
+        fpa_screen("health_cmp_word"),
+        " · ",
+        shiny::tags$span(class = "is-mark-a", fpa_shiny_health_mark(hv$a, hv$annual)),
+        " ",
+        fpa_screen("health_toward"),
+        " ",
+        shiny::tags$span(class = "is-mark-b", fpa_shiny_health_mark(hv$b, hv$annual))
+      ))
+    } else if (identical(hv$a, hv$closed)) {
+      txt <- fpa_screen("health_chip_default")
+      cls <- "is-now"
+    } else if (hv$a %in% hv$annual) {
+      txt <- fpa_screen("health_chip_year")
+      cls <- "is-past"
+    } else if (hv$a %in% hv$forecast) {
+      txt <- fpa_screen("health_chip_sim", fpa_shiny_case_word(input$case_all %||% "base"))
+      cls <- "is-sim"
+    } else {
+      txt <- fpa_screen("health_chip_past")
+      cls <- "is-past"
+    }
+    shiny::tags$div(class = paste("fpa-health-chip", cls), txt)
+  })
+
+  output$health_reset <- shiny::renderUI({
+    hv <- health_view()
+    if (is.null(hv) || !isTRUE(hv$ok)) return(NULL)
+    if (!isTRUE(hv$cmp) && identical(hv$a, hv$closed)) return(NULL)
+    shiny::tags$button(
+      type = "button",
+      class = "fpa-path-btn is-quiet",
+      onclick = "Shiny.setInputValue('health_reset', Date.now(), {priority:'event'})",
+      fpa_screen("health_reset")
+    )
+  })
+
+  output$health_strip <- shiny::renderUI({
+    hv <- health_view()
+    if (is.null(hv) || !isTRUE(hv$ok)) return(NULL)
+    show_pin <- length(hv$months) <= 16L
+    years <- unique(substr(hv$months, 1L, 4L))
+    shiny::tags$div(
+      class = "fpa-health-strip",
+      lapply(years, function(yr) {
+        pers <- hv$months[substr(hv$months, 1L, 4L) == yr]
+        shiny::tags$div(
+          class = "fpa-health-year",
+          if (length(pers) > 1L) shiny::tags$span(class = "fpa-health-year-lab", yr),
+          lapply(pers, function(per) {
+            year_end <- per %in% hv$annual
+            lab <- if (length(pers) > 1L && !year_end) {
+              fpa_shiny_health_short(per)
+            } else if (year_end) {
+              substr(per, 1L, 4L)
+            } else {
+              fpa_shiny_health_mark(per, hv$annual)
+            }
+            cls <- "fpa-health-pill"
+            if (per %in% hv$forecast) cls <- paste(cls, "is-fc")
+            same <- isTRUE(hv$cmp) && identical(per, hv$a) && identical(per, hv$b)
+            if (same) {
+              cls <- paste(cls, "is-ab")
+            } else {
+              if (identical(per, hv$a)) cls <- paste(cls, "is-a")
+              if (isTRUE(hv$cmp) && identical(per, hv$b)) cls <- paste(cls, "is-b")
+            }
+            pin <- if (identical(per, hv$closed) && show_pin) {
+              shiny::tags$span(class = "fpa-health-pin", fpa_screen("health_pin"))
+            } else {
+              NULL
+            }
+            title <- if (year_end) {
+              fpa_screen("health_year_title", paste(fpa_shiny_month_name(per), substr(per, 1L, 4L)))
+            } else {
+              paste(fpa_shiny_month_name(per), substr(per, 1L, 4L))
+            }
+            if (identical(per, hv$closed)) title <- paste(title, fpa_screen("health_pin"))
+            onclick <- sprintf(
+              "var open=[];document.querySelectorAll('#health-folds details.fpa-fold').forEach(function(d,i){if(d.open)open.push(i+1)});Shiny.setInputValue('health_fold_open',open,{priority:'event'});Shiny.setInputValue('health_pick',{per:'%s',n:Date.now()},{priority:'event'});",
+              gsub("[^0-9-]", "", per)
+            )
+            shiny::tags$button(type = "button", class = cls, title = title, onclick = onclick, pin, lab)
+          })
+        )
+      })
+    )
+  })
+
+  output$health_cards <- shiny::renderUI({
+    hv <- health_view()
+    if (is.null(hv) || !isTRUE(hv$ok)) return(NULL)
+    pick <- function(df, id, col) {
+      if (is.null(df) || !nrow(df) || !id %in% df$id) return(NA_real_)
+      suppressWarnings(as.numeric(df[[col]][df$id == id][[1]]))
+    }
+    thin <- fpa_health_thin_ids(hv$left)
+    shiny::div(
+      class = "fpa-health-cards",
+      lapply(fpa_shiny_health_groups(), function(g) {
+        va <- pick(hv$left, g$lead, "value")
+        vb <- pick(hv$right, g$lead, "value")
+        thin_lead <- g$lead %in% thin
+        lead_cls <- "lead"
+        if (is.finite(va) && va < 0 && !isTRUE(hv$cmp)) lead_cls <- paste(lead_cls, "neg")
+        if (isTRUE(hv$cmp)) lead_cls <- paste(lead_cls, "is-mark-a")
+        lead <- if (thin_lead) {
+          fpa_screen("health_thin_read", fpa_shiny_eur(pick(hv$left, "cash_ratio", "b")))
+        } else {
+          fpa_health_fmt(g$lead, va)
+        }
+        move <- if (isTRUE(hv$cmp) && !thin_lead) fpa_shiny_health_move(g$lead, va, vb) else NULL
+        word <- if (is.null(move)) "flat" else if (identical(move$word, "none")) "flat" else move$word
+        mark_a <- fpa_shiny_health_mark(hv$a, hv$annual)
+        mark_b <- if (isTRUE(hv$cmp)) fpa_shiny_health_mark(hv$b, hv$annual) else ""
+        tip <- function(mark, id, val) paste(mark, if (id %in% thin) "" else fpa_health_fmt(id, val))
+        gauge <- if (thin_lead) {
+          NULL
+        } else if (isTRUE(hv$cmp)) {
+          fpa_shiny_health_gauge(g$lead, va, vb, mark_a, mark_b)
+        } else {
+          fpa_shiny_health_gauge(g$lead, va, label_a = mark_a)
+        }
+        shown_of <- function(id, df) {
+          if (id %in% thin) return(fpa_screen("health_thin_read", fpa_shiny_eur(pick(hv$left, "cash_ratio", "b"))))
+          fpa_health_fmt(id, pick(df, id, "value"))
+        }
+        shiny::tags$div(
+          class = "fpa-health-card",
+          shiny::tags$p(class = "k", fpa_screen(g$title)),
+          shiny::tags$p(class = "q", fpa_screen(g$q)),
+          fpa_shiny_health_open(g$lead, "a", class = paste("fpa-health-hit", lead_cls), title = tip(mark_a, g$lead, va), lead),
+          if (!is.null(move)) shiny::tags$p(
+            class = paste("delta", paste0("is-", word)),
+            shiny::tags$span(class = "is-mark-b", title = tip(mark_b, g$lead, vb), paste(fpa_screen("health_toward"), fpa_health_fmt(g$lead, vb))),
+            move$text
+          ),
+          gauge,
+          fpa_shiny_health_spark(g$lead, hv$series, hv$a, hv$b, hv$forecast, hv$cmp),
+          shiny::tags$div(
+            class = "fpa-health-rest",
+            lapply(g$ids, function(id) {
+              shiny::tags$div(
+                class = "fpa-health-line",
+                fpa_shiny_health_open(id, "a", class = "fpa-health-hit nm", fpa_shiny_health_label(id)),
+                shiny::tags$span(
+                  class = "fpa-health-pair",
+                  fpa_shiny_health_open(
+                    id, "a", class = if (isTRUE(hv$cmp)) "fpa-health-hit is-mark-a" else "fpa-health-hit",
+                    title = tip(mark_a, id, pick(hv$left, id, "value")),
+                    shown_of(id, hv$left)
+                  ),
+                  if (isTRUE(hv$cmp)) fpa_shiny_health_open(
+                    id, "b", class = "fpa-health-hit is-mark-b",
+                    title = tip(mark_b, id, pick(hv$right, id, "value")),
+                    shown_of(id, hv$right)
+                  )
+                )
+              )
+            })
+          )
+        )
+      })
+    )
+  })
+
+  output$health_note <- shiny::renderUI({
+    hv <- health_view()
+    if (is.null(hv) || !isTRUE(hv$ok)) return(NULL)
+    pick <- function(df, id, col) {
+      if (is.null(df) || !nrow(df) || !id %in% df$id) return(NA_real_)
+      suppressWarnings(as.numeric(df[[col]][df$id == id][[1]]))
+    }
+    bits <- list(shiny::tags$p(class = "fpa-health-note", fpa_screen("health_month_caption")))
+    if (!isTRUE(hv$cmp) && identical(hv$a, hv$closed)) {
+      when <- paste(fpa_shiny_month_name(hv$a), substr(hv$a, 1L, 4L))
+      bits <- c(list(shiny::tags$p(
+        class = "fpa-health-note",
+        style = "font-weight:600;color:#1f4e5f;",
+        fpa_screen(
+          "health_head", when,
+          fpa_shiny_eur(pick(hv$left, "cash_ratio", "a")),
+          fpa_shiny_eur(pick(hv$left, "cash_ratio", "b")),
+          fpa_shiny_eur(pick(hv$left, "debt_to_equity", "a")),
+          hv$fy_name,
+          fpa_shiny_eur(pick(hv$left, "oi_margin", "a"))
+        )
+      )), bits)
+    }
+    if (!isTRUE(hv$cmp)) bits <- c(bits, list(shiny::tags$p(class = "fpa-health-note", fpa_screen("health_path"))))
+    if (isTRUE(hv$cmp) && nzchar(hv$ytd_a) && nzchar(hv$ytd_b) && !identical(hv$ytd_a, hv$ytd_b)) {
+      a_year <- hv$a %in% hv$annual
+      b_year <- hv$b %in% hv$annual
+      if (!(a_year && b_year)) {
+        lab_a <- if (a_year) fpa_screen("health_ytd_year", substr(hv$a, 1L, 4L)) else hv$ytd_a
+        lab_b <- if (b_year) fpa_screen("health_ytd_year", substr(hv$b, 1L, 4L)) else hv$ytd_b
+        bits <- c(bits, list(shiny::tags$p(class = "fpa-health-note", fpa_screen("health_cmp_caption", lab_a, lab_b))))
+      }
+    }
+    if (hv$a %in% hv$annual || (isTRUE(hv$cmp) && hv$b %in% hv$annual)) {
+      bits <- c(bits, list(shiny::tags$p(class = "fpa-health-note", fpa_screen("health_year_note"))))
+    }
+    bits <- c(bits, list(shiny::tags$p(class = "fpa-health-note", fpa_screen("health_skip"))))
+    shiny::tagList(bits)
+  })
 
   output$health_page <- shiny::renderUI({
     p0 <- pack()
@@ -27106,6 +27717,40 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$health_read, {
+    raw <- input$health_read
+    if (is.list(raw)) {
+      id <- gsub("[^A-Za-z0-9_]", "", as.character(raw$id %||% ""))
+      side <- if (identical(as.character(raw$side %||% ""), "b")) "b" else "a"
+      if (!id %in% fpa_health_ids()) return()
+      hv <- tryCatch(health_view(), error = function(e) NULL)
+      if (is.null(hv) || !isTRUE(hv$ok)) return()
+      use_b <- identical(side, "b")
+      frame <- if (use_b) hv$right else hv$left
+      per <- if (use_b) { if (isTRUE(hv$cmp)) hv$b else hv$path } else hv$a
+      if (is.null(frame) || !nrow(frame) || !id %in% frame$id) return()
+      row <- frame[frame$id == id, , drop = FALSE]
+      shown <- fpa_health_fmt(id, suppressWarnings(as.numeric(row$value[[1]])))
+      src_of <- function(role) {
+        for (s in pack()$config$sources %||% list()) {
+          if (!identical(as.character(s$file_role %||% ""), role)) next
+          return(list(
+            id = as.character(s$source_id %||% ""),
+            name = basename(fpa_chain_source_path(pack()$config, s))
+          ))
+        }
+        list(id = "", name = "")
+      }
+      year <- per %in% hv$annual
+      dlg <- fpa_shiny_health_modal(
+        id, row, per,
+        src_of("opening_bs"),
+        src_of(if (year) "pnl_actuals" else "pnl_monthly"),
+        shown,
+        hv$fy_name
+      )
+      if (!is.null(dlg)) shiny::showModal(dlg)
+      return()
+    }
     id <- gsub("[^A-Za-z0-9_]", "", as.character(input$health_read %||% ""))
     if (!id %in% fpa_health_ids()) return()
     p <- pack()
