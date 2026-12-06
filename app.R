@@ -23124,7 +23124,13 @@ server <- function(input, output, session) {
       fpa_lang_current()
       math <- chart_math_bundle(NULL)
       if (is.null(math) || !length(math$periods)) return(NULL)
-      chart_month_pills("chart_math_period", math$periods, math$labels, math$forecast, math$periods[[1]], "radio")
+      picked <- if (!is.null(math$picked) && nzchar(as.character(math$picked))) as.character(math$picked) else math$periods[[1]]
+      pills <- chart_month_pills("chart_math_period", math$periods, math$labels, math$forecast, picked, "radio")
+      if (!identical(math$which, "cloud")) return(pills)
+      shiny::tags$div(
+        shiny::tags$p(class = "fpa-chartx-def", fpa_screen("chart_cloud_one_path")),
+        pills
+      )
     })
     output$chart_math_nav_b <- shiny::renderUI({
       fpa_lang_current()

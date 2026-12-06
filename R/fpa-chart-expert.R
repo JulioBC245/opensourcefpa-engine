@@ -1238,6 +1238,11 @@ fpa_chart_math <- function(which, pnl, bs, status, scenarios, periode = NULL, ma
   }
   if (is.null(built) || !length(built$periods)) return(empty)
   per <- fpa_chart_math_pick(built$periods, periode)
+  asked <- as.character(periode %||% "")
+  if (identical(which, "cloud") && (!nzchar(asked) || !asked %in% built$periods)) {
+    open <- fpa_chart_cloud_open(scenarios)
+    if (!is.null(open) && open %in% built$periods) per <- open
+  }
   eqs <- built$eq(per)
   gloss <- if (is.function(built$gloss)) built$gloss(per) else rep("", length(eqs))
   if (length(gloss) != length(eqs)) gloss <- rep("", length(eqs))
@@ -1247,8 +1252,31 @@ fpa_chart_math <- function(which, pnl, bs, status, scenarios, periode = NULL, ma
     labels = built$labels,
     forecast = if (is.null(built$forecast)) rep(FALSE, length(built$periods)) else as.logical(built$forecast),
     eqs = eqs,
-    gloss = gloss
+    gloss = gloss,
+    picked = per
   )
+}
+
+#' First month whose scenarios are not the same point. Closed months share one path.
+fpa_chart_cloud_open <- function(scenarios) {
+  if (is.null(scenarios) || !is.data.frame(scenarios) || !nrow(scenarios)) return(NULL)
+  if (!all(c("case", "periode", "REV", "OI", "cash_close") %in% names(scenarios))) return(NULL)
+  year <- substr(as.character(scenarios$periode), 1L, 4L)
+  scenarios <- scenarios[year == year[[1]], , drop = FALSE]
+  periods <- unique(as.character(scenarios$periode))
+  if (!length(periods)) return(NULL)
+  num <- function(x) suppressWarnings(as.numeric(x))
+  spread <- function(part, col) {
+    v <- round(num(part[[col]]), 2)
+    v <- v[is.finite(v)]
+    length(unique(v)) > 1L
+  }
+  for (per in periods) {
+    part <- scenarios[as.character(scenarios$periode) == per, , drop = FALSE]
+    if (nrow(part) < 2L) next
+    if (spread(part, "REV") || spread(part, "OI") || spread(part, "cash_close")) return(per)
+  }
+  periods[[1]]
 }
 
 fpa_chart_math_dupont <- function(pnl, bs, status) {

@@ -90,6 +90,20 @@ say(grepl('xax$tickmode <- "array"', chart, fixed = TRUE) && grepl("fpa_chart_ti
 say(grepl("chart_expert_decide", css, fixed = TRUE) && !grepl("Pilotage · essai", css, fixed = TRUE), "a decision sentence sits above the chart")
 copy <- paste(readLines("R/fpa-copy.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 say(grepl("chart_decide_cloud", copy, fixed = TRUE) && !grepl("autre hôtel", copy, fixed = TRUE) && grepl("les stocks et les immobilisations", copy, fixed = TRUE), "the decision sentences name the chart, and the skyline names stocks")
+cloud_sc <- data.frame(
+  case = rep(c("low", "base", "high"), each = 2),
+  periode = rep(c("2026-01", "2026-02"), 3),
+  REV = c(100, 80, 100, 100, 100, 140),
+  OI = c(10, 5, 10, 10, 10, 20),
+  cash_close = c(50, 40, 50, 50, 50, 70),
+  stringsAsFactors = FALSE
+)
+say(identical(fpa_chart_cloud_open(cloud_sc), "2026-02"), "the cloud reading opens where the paths first differ")
+cloud_math <- fpa_chart_math("cloud", NULL, NULL, NULL, cloud_sc, NULL)
+say(identical(cloud_math$picked, "2026-02"), "an empty choice uses that month")
+say(grepl("80", paste(cloud_math$eqs, collapse = " ")) && grepl("140", paste(cloud_math$eqs, collapse = " ")), "the cards show the split month, not the shared one")
+say(identical(fpa_chart_math("cloud", NULL, NULL, NULL, cloud_sc, "2026-01")$picked, "2026-01"), "a chosen month stays put")
+say(grepl("un seul chemin", copy, fixed = TRUE), "the cloud says the closed months are one path")
 say(!grepl('fpa_chart_text(p, 0.7, 2.5, 0, fpa_screen("chart_sky_assets")', chart, fixed = TRUE) && !grepl('fpa_chart_text(p, 0.7, 7, 0, fpa_screen("chart_sky_funding")', chart, fixed = TRUE), "skyline leaves Actif and Passif to the legend")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
