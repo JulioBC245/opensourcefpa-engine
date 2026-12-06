@@ -7612,6 +7612,10 @@ fpa_copy <- list(
     fr = "%s · %s<br><b>%s EUR</b> · %s du chiffre d'affaires<br>Face à %s : %s EUR<br>%s",
     en = "%s · %s<br><b>%s EUR</b> · %s of revenue<br>Against %s: %s EUR<br>%s"
   ),
+  chart_tip_land_first = c(
+    fr = "%s · %s<br><b>%s EUR</b> · %s du chiffre d'affaires",
+    en = "%s · %s<br><b>%s EUR</b> · %s of revenue"
+  ),
   chart_tip_land_share_up = c(
     fr = "La ligne prend une plus grande part du chiffre d'affaires.",
     en = "The line takes a larger share of revenue."
@@ -7635,6 +7639,10 @@ fpa_copy <- list(
   chart_tip_sky = c(
     fr = "%s · %s<br><b>%s EUR</b> · %s du bilan<br>Face à %s : %s EUR",
     en = "%s · %s<br><b>%s EUR</b> · %s of the balance sheet<br>Against %s: %s EUR"
+  ),
+  chart_tip_sky_first = c(
+    fr = "%s · %s<br><b>%s EUR</b> · %s du bilan",
+    en = "%s · %s<br><b>%s EUR</b> · %s of the balance sheet"
   ),
   chart_tip_cloud = c(
     fr = "%s · %s<br><b>Marge d'exploitation %s</b><br>Chiffre d'affaires %s EUR · trésorerie %s EUR<br>Face à l'attendu : marge d'exploitation %s, trésorerie %s EUR",

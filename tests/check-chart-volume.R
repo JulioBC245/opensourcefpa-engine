@@ -134,6 +134,29 @@ cube_built <- plotly::plotly_build(cube_plot)
 cube_text <- paste(unlist(lapply(cube_built$x$data, function(tr) tr$text)), collapse = "\n")
 say(grepl("211 622 239 EUR de trésorerie", cube_text, fixed = TRUE) && !grepl("chiffre d'affaires sont pris", cube_text, fixed = TRUE), "January cash in the cycle is receivables plus stock minus payables")
 say(!grepl("ccc / 30 * rev", chart, fixed = TRUE), "the cube no longer scales the cycle by revenue")
+land_pnl <- data.frame(
+  periode = c("2026-01", "2026-02"),
+  REV = c(100, 120), GP = c(40, 50), EBITDA = c(20, 25), OI = c(10, 12), NI = c(8, 9),
+  stringsAsFactors = FALSE
+)
+land_bits <- unlist(lapply(plotly::plotly_build(fpa_chart_plot_terrain(land_pnl, NULL, FALSE, FALSE))$x$data, function(tr) tr$text))
+land_bits <- land_bits[!is.na(land_bits) & nzchar(land_bits)]
+land_jan <- land_bits[grepl("2026-01 ·", land_bits, fixed = TRUE)]
+land_feb <- land_bits[grepl("2026-02 ·", land_bits, fixed = TRUE)]
+say(length(land_jan) > 0 && !any(grepl("Face à", land_jan, fixed = TRUE)) && !any(grepl("Premier mois", land_jan, fixed = TRUE)) && !any(grepl("EUR EUR", land_jan, fixed = TRUE)), "relief drops the gap on the first month")
+say(length(land_feb) > 0 && any(grepl("Face à 2026-01", land_feb, fixed = TRUE)) && !any(grepl("EUR EUR", land_feb, fixed = TRUE)), "relief keeps one euro gap from the second month")
+sky_bs <- data.frame(
+  periode = c("2026-01", "2026-02"),
+  CASH = c(10, 12), AR = c(20, 21), INV = c(15, 16), PPE = c(40, 40),
+  AP = c(8, 9), ST_DEBT = c(1, 1), LT_DEBT = c(5, 5), EQUITY = c(70, 74),
+  stringsAsFactors = FALSE
+)
+sky_bits <- unlist(lapply(plotly::plotly_build(fpa_chart_plot_sky(sky_bs, NULL, FALSE, NULL, FALSE))$x$data, function(tr) tr$text))
+sky_bits <- sky_bits[!is.na(sky_bits) & nzchar(sky_bits)]
+sky_jan <- sky_bits[grepl("2026-01 ·", sky_bits, fixed = TRUE)]
+sky_feb <- sky_bits[grepl("2026-02 ·", sky_bits, fixed = TRUE)]
+say(length(sky_jan) > 0 && !any(grepl("Face à", sky_jan, fixed = TRUE)) && !any(grepl("Premier mois", sky_jan, fixed = TRUE)) && !any(grepl("EUR EUR", sky_jan, fixed = TRUE)), "skyline drops the gap on the first month")
+say(length(sky_feb) > 0 && any(grepl("Face à 2026-01", sky_feb, fixed = TRUE)) && !any(grepl("EUR EUR", sky_feb, fixed = TRUE)), "skyline keeps one euro gap from the second month")
 
 cat("RESULT ", ncheck - fail, " passed, ", fail, " failed\n", sep = "")
 quit(status = if (fail) 1L else 0L)
