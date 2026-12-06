@@ -28,9 +28,143 @@ fpa_sniff_kind <- function(path) {
   "csv"
 }
 
-fpa_try_excel <- function(path) {
+fpa_header_expect <- function(src) {
+  if (is.null(src)) return(character())
+  cmap <- src$column_map %||% list()
+  declared <- src$headers_declared %||% character()
+  out <- unique(trimws(c(names(cmap), as.character(declared))))
+  out[!is.na(out) & nzchar(out)]
+}
+
+fpa_excel_norm <- function(x) {
+  x <- gsub("\u00a0", " ", as.character(x), fixed = TRUE)
+  tolower(trimws(gsub("\\s+", " ", x)))
+}
+
+fpa_excel_header_text <- function(cells) {
+  out <- as.character(cells)
+  out[is.na(out)] <- ""
+  num <- suppressWarnings(as.numeric(out))
+  serial <- grepl("^[0-9]{5}(\\.0+)?$", trimws(out)) & is.finite(num) & num > 20000 & num < 80000
+  if (any(serial)) {
+    d <- as.Date(num[serial], origin = "1899-12-30")
+    out[serial] <- sprintf(
+      "%s-%s-%s", month.abb[as.integer(format(d, "%m"))], format(d, "%d"), format(d, "%Y")
+    )
+  }
+  trimws(gsub("\\s+", " ", gsub("\u00a0", " ", out, fixed = TRUE)))
+}
+
+fpa_excel_row_hits <- function(cells, expect) {
+  got <- fpa_excel_norm(fpa_excel_header_text(cells))
+  got <- got[nzchar(got)]
+  sum(unique(fpa_excel_norm(expect)) %in% got)
+}
+
+#' The sheet and the row that carry the headers named in the JSON.
+fpa_excel_locate <- function(path, expect) {
+  sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character())
+  if (!length(sheets)) return(NULL)
+  best <- NULL
+  for (sh in sheets) {
+    preview <- tryCatch(
+      as.data.frame(
+        suppressWarnings(suppressMessages(readxl::read_excel(
+          path, sheet = sh, col_names = FALSE, n_max = 40, col_types = "text", .name_repair = "minimal"
+        ))),
+        stringsAsFactors = FALSE
+      ),
+      error = function(e) NULL
+    )
+    if (is.null(preview) || !nrow(preview)) next
+    for (i in seq_len(nrow(preview))) {
+      n <- fpa_excel_row_hits(unlist(preview[i, , drop = TRUE], use.names = FALSE), expect)
+      if (is.null(best) || n > best$n) best <- list(n = n, sheet = sh, row = i)
+    }
+  }
+  if (is.null(best) || best$n < 2L) return(NULL)
+  full <- tryCatch(
+    as.data.frame(
+      suppressWarnings(suppressMessages(
+        readxl::read_excel(path, sheet = best$sheet, col_names = FALSE, col_types = "text", .name_repair = "minimal")
+      )),
+      stringsAsFactors = FALSE
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(full) || best$row > nrow(full)) return(NULL)
+  hdr <- fpa_excel_header_text(unlist(full[best$row, , drop = TRUE], use.names = FALSE))
+  want <- fpa_excel_norm(expect)
+  hit <- match(fpa_excel_norm(hdr), want)
+  hdr[!is.na(hit)] <- expect[hit[!is.na(hit)]]
+  keep <- nzchar(hdr)
+  if (!any(keep)) return(NULL)
+  body <- full[-seq_len(best$row), keep, drop = FALSE]
+  names(body) <- hdr[keep]
+  if (any(duplicated(names(body)))) names(body) <- make.unique(names(body), sep = " ")
+  rownames(body) <- NULL
+  body
+}
+
+fpa_amount_num <- function(x) {
+  s <- trimws(as.character(x))
+  s[is.na(s)] <- ""
+  s <- gsub("[ \u00a0\u202f\u20ac$\u00a3]", "", s, perl = TRUE)
+  s <- sub("^\\((.*)\\)$", "-\\1", s)
+  comma <- regexpr(",[^,]*$", s)
+  dot <- regexpr("\\.[^.]*$", s)
+  both <- comma > 0 & dot > 0
+  both[is.na(both)] <- FALSE
+  eu <- both & comma > dot
+  eu[is.na(eu)] <- FALSE
+  s[eu] <- gsub(".", "", s[eu], fixed = TRUE)
+  s[both & !eu] <- gsub(",", "", s[both & !eu], fixed = TRUE)
+  s <- gsub(",", ".", s, fixed = TRUE)
+  s[!nzchar(s)] <- NA_character_
+  suppressWarnings(as.numeric(s))
+}
+
+fpa_scale_from_text <- function(text) {
+  t <- tolower(paste(as.character(text %||% ""), collapse = " "))
+  if (grepl("in millions|en millions", t)) return(1e6)
+  if (grepl("in thousands|en milliers", t)) return(1e3)
+  1
+}
+
+fpa_source_amount_scale <- function(source, path) {
+  declared <- suppressWarnings(as.numeric(source$amount_scale %||% NA_real_))
+  if (length(declared) && is.finite(declared[[1]]) && declared[[1]] > 0) return(declared[[1]])
+  if (!nzchar(path %||% "") || !file.exists(path)) return(1)
+  if (!grepl("\\.(xls|xlsx|xlsm)$", path, ignore.case = TRUE)) return(1)
+  if (!requireNamespace("readxl", quietly = TRUE)) return(1)
+  sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character())
+  for (sh in sheets) {
+    preview <- tryCatch(
+      as.data.frame(
+        suppressWarnings(suppressMessages(readxl::read_excel(
+          path, sheet = sh, n_max = 8, col_names = FALSE, col_types = "text",
+          .name_repair = "minimal"
+        ))),
+        stringsAsFactors = FALSE
+      ),
+      error = function(e) NULL
+    )
+    if (is.null(preview) || !nrow(preview)) next
+    scale <- fpa_scale_from_text(unlist(preview[seq_len(min(8L, nrow(preview))), , drop = FALSE]))
+    if (scale > 1) return(scale)
+  }
+  1
+}
+
+fpa_try_excel <- function(path, expect = NULL) {
   if (!requireNamespace("readxl", quietly = TRUE)) {
     stop("readxl manquant")
+  }
+  expect <- unique(trimws(as.character(expect %||% character())))
+  expect <- expect[!is.na(expect) & nzchar(expect)]
+  if (length(expect) >= 2L) {
+    found <- fpa_excel_locate(path, expect)
+    if (!is.null(found)) return(found)
   }
   as.data.frame(readxl::read_excel(path), stringsAsFactors = FALSE)
 }
@@ -216,14 +350,14 @@ fpa_csv_write_same <- function(df, path, sep = attr(df, "fpa_sep") %||% ",",
 }
 
 #' Read a CSV or Excel file into a data.frame.
-fpa_read_raw_file <- function(path) {
+fpa_read_raw_file <- function(path, expect = NULL) {
   if (!file.exists(path)) {
     return(structure(list(error = "missing", path = path, data = NULL), class = "fpa_read_result"))
   }
   kind <- fpa_sniff_kind(path)
   # An Excel file is never passed to read.table. A wrong sheet stops in the financial reader.
   if (identical(kind, "excel")) {
-    df <- tryCatch(fpa_try_excel(path), error = function(e) {
+    df <- tryCatch(fpa_try_excel(path, expect), error = function(e) {
       structure(
         list(error = "read_fail", path = path, message = conditionMessage(e), data = NULL),
         class = "fpa_read_result"
@@ -233,7 +367,7 @@ fpa_read_raw_file <- function(path) {
     return(structure(list(error = NULL, path = path, data = df), class = "fpa_read_result"))
   }
   first <- fpa_try_csv
-  second <- fpa_try_excel
+  second <- function(p) fpa_try_excel(p, expect)
   df <- tryCatch(
     first(path),
     error = function(e1) {
