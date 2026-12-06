@@ -5014,6 +5014,101 @@ fpa_copy <- list(
     en = "Other operating costs on the open months stay at %s EUR, the median of the closed months. No driver file reproduces that line."
   ),
   tie_open_file = c(fr = "Ouvrir %s", en = "Open %s"),
+  cmt_fold = c(fr = "Commentaire de direction", en = "Management commentary"),
+  cmt_intro = c(
+    fr = "Pour chaque écart important, dites si l'explication convient, pourquoi c'est arrivé, et si cela va se répéter.",
+    en = "For each large gap, say whether the explanation fits, why it happened, and whether it will happen again."
+  ),
+  cmt_month = c(fr = "Mois", en = "Month"),
+  cmt_pct = c(fr = "Seuil en %", en = "Percent threshold"),
+  cmt_abs = c(fr = "Seuil en montant", en = "Amount threshold"),
+  cmt_user = c(fr = "Votre nom", en = "Your name"),
+  cmt_fact = c(
+    fr = "%d ligne(s) à commenter ce mois-ci.",
+    en = "%d line(s) to comment on this month."
+  ),
+  cmt_none = c(
+    fr = "Aucun écart ne dépasse les deux seuils ce mois-ci.",
+    en = "No gap clears both thresholds this month."
+  ),
+  cmt_no_cash = c(
+    fr = "Le budget de ce mois n'a pas de ligne de trésorerie, donc aucun écart de trésorerie n'est listé.",
+    en = "This month's budget has no cash line, so no cash gap is listed."
+  ),
+  cmt_actual = c(fr = "Réalisé", en = "Actual"),
+  cmt_budget = c(fr = "Budget", en = "Budget"),
+  cmt_gap = c(fr = "Réalisé moins budget", en = "Actual minus budget"),
+  cmt_q1 = c(fr = "Cette explication est-elle juste ?", en = "Is this explanation right?"),
+  cmt_q1_yes = c(fr = "Oui", en = "Yes"),
+  cmt_q1_partial = c(fr = "En partie", en = "Partly"),
+  cmt_q1_no = c(fr = "Non", en = "No"),
+  cmt_q2 = c(fr = "Quelle est la raison, dans l'activité ?", en = "What was the business reason?"),
+  cmt_q3 = c(fr = "Et la suite ?", en = "What happens next?"),
+  cmt_q3_one = c(fr = "Ponctuel", en = "One-off"),
+  cmt_q3_rec = c(fr = "Cela va se répéter", en = "Recurring"),
+  cmt_q3_adj = c(fr = "Le prévisionnel doit bouger", en = "Forecast needs a change"),
+  cmt_q4 = c(fr = "Action prévue (facultatif)", en = "Planned action (optional)"),
+  cmt_submit = c(fr = "Enregistrer", en = "Save"),
+  cmt_saved = c(fr = "Enregistré.", en = "Saved."),
+  cmt_wait = c(fr = "En attente", en = "Awaiting input"),
+  cmt_done = c(fr = "Commenté", en = "Commented"),
+  cmt_flagged = c(
+    fr = "Cette ligne est marquée pour la revue du prévisionnel.",
+    en = "This line is flagged for forecast review."
+  ),
+  cmt_queue = c(fr = "File de revue du prévisionnel", en = "Forecast review queue"),
+  cmt_queue_empty = c(fr = "Aucune ligne marquée.", en = "No line is flagged."),
+  cmt_dl_csv = c(fr = "Télécharger le commentaire (CSV)", en = "Download commentary (CSV)"),
+  cmt_dl_html = c(fr = "Télécharger le commentaire (HTML)", en = "Download commentary (HTML)"),
+  cmt_need = c(
+    fr = "Répondez aux trois premières questions. La raison ne peut pas être vide.",
+    en = "Answer the first three questions. The reason cannot be empty."
+  ),
+  cmt_auto_over = c(
+    fr = "%s est %s au-dessus du budget (%s).",
+    en = "%s is %s above budget (%s)."
+  ),
+  cmt_auto_under = c(
+    fr = "%s est %s en dessous du budget (%s).",
+    en = "%s is %s below budget (%s)."
+  ),
+  cmt_auto_zero = c(
+    fr = "%s s'écarte du budget de %s. Le pourcentage n'existe pas : le budget est à zéro.",
+    en = "%s differs from budget by %s. There is no percent, because the budget is zero."
+  ),
+  cmt_auto_amt = c(
+    fr = "%s s'écarte du budget de %s.",
+    en = "%s differs from budget by %s."
+  ),
+  cmt_drv_price = c(
+    fr = " Le plus gros moteur nommé est le prix (%s).",
+    en = " The largest named driver is price (%s)."
+  ),
+  cmt_drv_volume = c(
+    fr = " Le plus gros moteur nommé est le volume (%s).",
+    en = " The largest named driver is volume (%s)."
+  ),
+  cmt_drv_mix = c(
+    fr = " Le plus gros moteur nommé est le mix (%s).",
+    en = " The largest named driver is mix (%s)."
+  ),
+  cmt_drv_rate = c(
+    fr = " Le plus gros moteur nommé est le taux (%s).",
+    en = " The largest named driver is the rate (%s)."
+  ),
+  cmt_drv_head = c(
+    fr = " Le plus gros moteur nommé est l'effectif (%s, %s personnes par rapport au plan).",
+    en = " The largest named driver is headcount (%s, %s people versus plan)."
+  ),
+  cmt_drv_head_eur = c(
+    fr = " Le plus gros moteur nommé est l'effectif (%s).",
+    en = " The largest named driver is headcount (%s)."
+  ),
+  cmt_drv_none = c(
+    fr = " Aucun moteur nommé n'est disponible pour cet écart.",
+    en = " No named driver is available for this gap."
+  ),
+  cmt_cash_line = c(fr = "Trésorerie", en = "Cash"),
   drv_map_table_lead = c(
     fr = "Le tableau reprend chaque trait du schéma avec ses chiffres.",
     en = "The table repeats each edge of the diagram with its figures."

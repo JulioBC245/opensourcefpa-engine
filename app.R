@@ -6431,6 +6431,115 @@ fpa_var_card_facts <- function(v, sl = NULL) {
   )
 }
 
+fpa_cmt_sid <- function(line) gsub("[^A-Za-z0-9_]", "_", as.character(line %||% ""))
+
+fpa_cmt_label <- function(id) {
+  lab <- fpa_shiny_line_name(id)
+  if (nzchar(lab) && !identical(lab, id) && !identical(lab, "aucune")) return(lab)
+  if (id %in% c("CASH", "CASH_CLOSE")) return(fpa_screen("cmt_cash_line"))
+  got <- tryCatch(fpa_line_fr(id), error = function(e) id)
+  if (nzchar(got)) got else as.character(id)
+}
+
+fpa_cmt_area <- function(id, label, value, max_n) {
+  value <- as.character(value %||% "")
+  shiny::tags$div(
+    class = "form-group shiny-input-container",
+    shiny::tags$label(`for` = id, label),
+    shiny::tags$textarea(
+      id = id, class = "form-control", rows = "3",
+      maxlength = max_n, `data-fpa-max` = max_n,
+      value
+    ),
+    shiny::tags$p(
+      id = paste0(id, "_n"), class = "fpa-cmt-count",
+      paste0(nchar(value), " / ", max_n)
+    )
+  )
+}
+
+fpa_cmt_cards <- function(rows, saved) {
+  shiny::tags$div(
+    class = "fpa-cmt-grid",
+    lapply(seq_len(nrow(rows)), function(i) {
+      row <- rows[i, , drop = FALSE]
+      line <- as.character(row$line_id[[1]])
+      per <- as.character(row$periode[[1]])
+      sid <- fpa_cmt_sid(line)
+      hit <- if (!is.null(saved) && nrow(saved)) {
+        which(saved$period == per & saved$line_item == line)
+      } else {
+        integer()
+      }
+      prev <- if (length(hit)) saved[hit[[1]], , drop = FALSE] else NULL
+      q1 <- if (!is.null(prev)) as.character(prev$q1_validation[[1]]) else ""
+      q2 <- if (!is.null(prev)) as.character(prev$q2_reason[[1]]) else ""
+      q3 <- if (!is.null(prev)) as.character(prev$q3_impact[[1]]) else ""
+      q4 <- if (!is.null(prev)) as.character(prev$q4_action[[1]]) else ""
+      gap <- suppressWarnings(as.numeric(row$variance[[1]]))
+      pct <- suppressWarnings(as.numeric(row$variance_pct[[1]]))
+      pct_txt <- if (is.finite(pct)) paste0(fpa_commentary_pct_txt(pct), " %") else "n/a"
+      shiny::tags$article(
+        class = "fpa-var-card fpa-cmt-card",
+        `data-cmt-line` = sid,
+        shiny::tags$h3(
+          fpa_cmt_label(line),
+          shiny::tags$span(
+            class = if (!is.null(prev)) "fpa-cmt-st is-on" else "fpa-cmt-st",
+            if (!is.null(prev)) fpa_screen("cmt_done") else fpa_screen("cmt_wait")
+          )
+        ),
+        shiny::tags$div(
+          class = "fpa-cmt-nums",
+          shiny::tags$span(fpa_screen("cmt_actual"), " ", shiny::tags$b(fpa_commentary_eur(row$actual[[1]]))),
+          shiny::tags$span(fpa_screen("cmt_budget"), " ", shiny::tags$b(fpa_commentary_eur(row$budget[[1]]))),
+          shiny::tags$span(
+            fpa_screen("cmt_gap"), " ",
+            shiny::tags$b(class = if (is.finite(gap) && gap < 0) "fpa-cmt-var is-neg" else "fpa-cmt-var", fpa_commentary_eur(gap)),
+            " (", pct_txt, ")"
+          )
+        ),
+        shiny::tags$p(class = "fpa-cmt-auto", as.character(row$auto_explanation[[1]] %||% "")),
+        shiny::radioButtons(
+          paste0("cmt_q1_", sid), fpa_screen("cmt_q1"),
+          choices = stats::setNames(
+            c("yes", "partial", "no"),
+            c(fpa_screen("cmt_q1_yes"), fpa_screen("cmt_q1_partial"), fpa_screen("cmt_q1_no"))
+          ),
+          selected = if (q1 %in% c("yes", "partial", "no")) q1 else character(0),
+          inline = TRUE
+        ),
+        fpa_cmt_area(paste0("cmt_q2_", sid), fpa_screen("cmt_q2"), q2, 500L),
+        shiny::radioButtons(
+          paste0("cmt_q3_", sid), fpa_screen("cmt_q3"),
+          choices = stats::setNames(
+            c("one_off", "recurring", "adjust"),
+            c(fpa_screen("cmt_q3_one"), fpa_screen("cmt_q3_rec"), fpa_screen("cmt_q3_adj"))
+          ),
+          selected = if (q3 %in% c("one_off", "recurring", "adjust")) q3 else character(0),
+          inline = TRUE
+        ),
+        shiny::conditionalPanel(
+          condition = sprintf(
+            "input['cmt_q3_%s'] == 'recurring' || input['cmt_q3_%s'] == 'adjust'",
+            sid, sid
+          ),
+          shiny::tags$p(class = "fpa-cmt-flag", fpa_screen("cmt_flagged"))
+        ),
+        fpa_cmt_area(paste0("cmt_q4_", sid), fpa_screen("cmt_q4"), q4, 300L),
+        shiny::tags$button(
+          type = "button", class = "fpa-path-btn",
+          onclick = sprintf(
+            "Shiny.setInputValue('cmt_submit', {line:'%s', n:Date.now()}, {priority:'event'})",
+            sid
+          ),
+          fpa_screen("cmt_submit")
+        )
+      )
+    })
+  )
+}
+
 #' Foldable Écarts card. `open` stays on this tag, so a redraw of the body does not collapse it.
 fpa_var_fold <- function(id, kicker, fact, ..., open = FALSE) {
   shiny::tags$details(
@@ -15698,6 +15807,27 @@ ui <- bslib::page_navbar(
       .fpa-vh-row.is-oi .fpa-vh-name { cursor:help; border-top:2px solid #0f2f3a; background:#f4f8f9; }
       .fpa-vh-row.is-oi .fpa-vh-c { cursor:default; font-weight:700; }
       .fpa-vh-wrap.is-dense .fpa-vh-c { min-width:14px; padding:9px 0; }
+      .fpa-cmt-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:0 0 12px; }
+      .fpa-cmt-controls .form-group { margin:0; }
+      .fpa-cmt-controls select, .fpa-cmt-controls input.form-control {
+        border:1px solid #1f4e5f; border-radius:8px; color:#0f2f3a;
+      }
+      .fpa-cmt-grid { display:flex; flex-direction:column; gap:12px; }
+      .fpa-cmt-card h3 { margin:0 0 6px; font-size:16px; color:#0f2f3a; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+      .fpa-cmt-nums { display:flex; flex-wrap:wrap; gap:16px; margin:0 0 8px; font-variant-numeric:tabular-nums; }
+      .fpa-cmt-nums span { color:#3d4c54; }
+      .fpa-cmt-nums b { color:#0f2f3a; font-weight:700; }
+      .fpa-cmt-var.is-neg { color:#8c3a3a; }
+      .fpa-cmt-auto { margin:0 0 8px; color:#1a2b32; }
+      .fpa-cmt-count { margin:2px 0 8px; font-size:12px; color:#3d4c54; text-align:right; }
+      .fpa-cmt-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+      .fpa-cmt-st { display:inline-block; border-radius:8px; padding:2px 8px; font-size:12px; font-weight:700; background:#e6edef; color:#0f2f3a; }
+      .fpa-cmt-st.is-on { background:#1f4e5f; color:#fff; }
+      .fpa-cmt-flag { margin:6px 0; color:#1f4e5f; font-weight:700; }
+      .fpa-cmt-queue { border:1px solid #d6e1e5; border-radius:8px; padding:10px 12px; background:#f4f8f9; margin-top:12px; }
+      .fpa-cmt-queue ul { margin:6px 0 0; padding-left:18px; }
+      .fpa-cmt-saved { color:#1f4e5f; font-weight:700; margin:8px 0; }
+      .fpa-cmt-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
       .fpa-var-page > .fpa-fold-tools { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
       .fpa-var-page > .fpa-var-fold { margin:0 0 12px; }
       .fpa-var-page .fpa-var-fold > summary .fpa-fold-k {
@@ -16091,6 +16221,40 @@ ui <- bslib::page_navbar(
         "months", fpa_screen("var_tbl_title"),
         shiny::uiOutput("var_fact_months", inline = TRUE),
         fpa_scn_host("months", shiny::uiOutput("var_table"))
+      ),
+      fpa_var_fold(
+        "commentary", fpa_screen("cmt_fold"),
+        shiny::uiOutput("cmt_fact", inline = TRUE),
+        open = TRUE,
+        shiny::tags$p(fpa_screen("cmt_intro")),
+        shiny::tags$div(
+          class = "fpa-cmt-controls",
+          shiny::selectInput("cmt_month", fpa_screen("cmt_month"), choices = c("\u2026" = ""), selectize = FALSE, width = "160px"),
+          shiny::numericInput("cmt_pct", fpa_screen("cmt_pct"), value = 10, min = 0, max = 100, step = 1, width = "140px"),
+          shiny::numericInput("cmt_abs", fpa_screen("cmt_abs"), value = 1000, min = 0, step = 100, width = "160px"),
+          shiny::textInput("cmt_user", fpa_screen("cmt_user"), value = "Direction", width = "180px")
+        ),
+        shiny::uiOutput("cmt_note"),
+        shiny::uiOutput("cmt_flash"),
+        shiny::uiOutput("cmt_chips"),
+        shiny::uiOutput("cmt_cards"),
+        shiny::uiOutput("cmt_queue"),
+        shiny::tags$div(
+          class = "fpa-cmt-actions",
+          shiny::downloadButton("cmt_csv", fpa_screen("cmt_dl_csv"), class = "fpa-path-btn"),
+          shiny::downloadButton("cmt_html", fpa_screen("cmt_dl_html"), class = "fpa-path-btn")
+        ),
+        shiny::tags$script(shiny::HTML(paste0(
+          "(function(){if(window.fpaCmtCount)return;window.fpaCmtCount=true;",
+          "document.addEventListener('input',function(ev){var t=ev.target;if(!t||!t.getAttribute)return;",
+          "var max=t.getAttribute('data-fpa-max');if(!max)return;var out=document.getElementById(t.id+'_n');",
+          "if(out)out.textContent=(t.value||'').length+' / '+max;});",
+          "function fpaCmtBind(){if(!window.Shiny||window.fpaCmtSaved)return;window.fpaCmtSaved=true;",
+          "Shiny.addCustomMessageHandler('cmt-saved',function(msg){",
+          "var card=document.querySelector('[data-cmt-line=\"'+msg.line+'\"] .fpa-cmt-st');",
+          "if(!card)return;card.textContent=msg.label;card.className='fpa-cmt-st is-on';});}",
+          "fpaCmtBind();document.addEventListener('shiny:connected',fpaCmtBind);})();"
+        )))
       )
     )
   ),
@@ -28328,6 +28492,219 @@ server <- function(input, output, session) {
       )
     )
   })
+
+  cmt_ready <- shiny::reactiveVal(FALSE)
+  cmt_tick <- shiny::reactiveVal(0L)
+  cmt_flash <- shiny::reactiveVal("")
+  cmt_months_sig <- shiny::reactiveVal("")
+
+  shiny::observe({
+    p <- pack()
+    if (!isTRUE(p$ok) || isTRUE(shiny::isolate(cmt_ready()))) return()
+    s <- fpa_commentary_settings_read(p$paths, p$config)
+    shiny::updateNumericInput(session, "cmt_pct", value = s$pct_points)
+    shiny::updateNumericInput(session, "cmt_abs", value = s$abs)
+    shiny::updateTextInput(session, "cmt_user", value = s$user)
+    cmt_ready(TRUE)
+  })
+
+  shiny::observe({
+    months <- fpa_commentary_months(variance_view())
+    sig <- paste(months, collapse = "|")
+    if (identical(sig, cmt_months_sig())) return()
+    cmt_months_sig(sig)
+    sel <- shiny::isolate(input$cmt_month)
+    if (!length(sel) || is.null(sel) || !sel %in% months) {
+      sel <- if (length(months)) months[[length(months)]] else ""
+    }
+    choices <- if (length(months)) stats::setNames(months, months) else c("\u2026" = "")
+    shiny::updateSelectInput(session, "cmt_month", choices = choices, selected = sel)
+  })
+
+  shiny::observeEvent(list(input$cmt_pct, input$cmt_abs, input$cmt_user), {
+    if (!isTRUE(shiny::isolate(cmt_ready()))) return()
+    p <- shiny::isolate(pack())
+    if (!isTRUE(p$ok)) return()
+    pct <- suppressWarnings(as.numeric(input$cmt_pct))
+    ab <- suppressWarnings(as.numeric(input$cmt_abs))
+    if (!is.finite(pct) || !is.finite(ab)) return()
+    fpa_commentary_settings_write(p$paths, pct, ab, as.character(input$cmt_user %||% "Direction"))
+  }, ignoreInit = TRUE)
+
+  cmt_rows <- shiny::reactive({
+    p <- pack()
+    month <- as.character(input$cmt_month %||% "")
+    pct <- suppressWarnings(as.numeric(input$cmt_pct))
+    ab <- suppressWarnings(as.numeric(input$cmt_abs))
+    if (!is.finite(pct)) pct <- 10
+    if (!is.finite(ab)) ab <- 1000
+    vol <- NULL
+    bud <- NULL
+    cash <- NULL
+    if (isTRUE(p$ok)) {
+      vol <- tryCatch(fpa_shiny_volumes(p$config, p$paths), error = function(e) NULL)
+      bud <- p$finance$budget
+      cash <- p$finance$cash
+    }
+    fpa_commentary_material(
+      variance_view(), month, pct = pct / 100, abs_amt = ab,
+      volumes = vol, budget = bud, cash = cash, label_fn = fpa_cmt_label
+    )
+  })
+
+  output$cmt_fact <- shiny::renderUI({
+    shiny::tags$span(fpa_screen("cmt_fact", nrow(cmt_rows())))
+  })
+  shiny::outputOptions(output, "cmt_fact", suspendWhenHidden = FALSE)
+
+  output$cmt_note <- shiny::renderUI({
+    p <- pack()
+    month <- as.character(input$cmt_month %||% "")
+    if (!nzchar(month)) return(NULL)
+    bud <- if (isTRUE(p$ok)) p$finance$budget else NULL
+    if (fpa_commentary_cash_budget_month(bud, month)) return(NULL)
+    shiny::tags$p(fpa_screen("cmt_no_cash"))
+  })
+
+  output$cmt_flash <- shiny::renderUI({
+    msg <- cmt_flash()
+    if (!nzchar(msg)) return(NULL)
+    shiny::tags$p(class = "fpa-cmt-saved", msg)
+  })
+
+  output$cmt_chips <- shiny::renderUI({
+    cmt_tick()
+    rows <- cmt_rows()
+    if (!nrow(rows)) return(NULL)
+    p <- pack()
+    saved <- if (isTRUE(p$ok)) fpa_commentary_read(p$paths) else fpa_commentary_empty()
+    shiny::tags$div(
+      class = "fpa-cmt-chips",
+      lapply(seq_len(nrow(rows)), function(i) {
+        id <- as.character(rows$line_id[[i]])
+        per <- as.character(rows$periode[[i]])
+        on <- any(saved$period == per & saved$line_item == id)
+        shiny::tags$span(
+          class = if (on) "fpa-cmt-st is-on" else "fpa-cmt-st",
+          paste(fpa_cmt_label(id), if (on) fpa_screen("cmt_done") else fpa_screen("cmt_wait"), sep = " · ")
+        )
+      })
+    )
+  })
+
+  output$cmt_cards <- shiny::renderUI({
+    rows <- cmt_rows()
+    if (!nrow(rows)) return(shiny::tags$p(fpa_screen("cmt_none")))
+    p <- pack()
+    saved <- if (isTRUE(p$ok)) fpa_commentary_read(p$paths) else fpa_commentary_empty()
+    fpa_cmt_cards(rows, saved)
+  })
+
+  output$cmt_queue <- shiny::renderUI({
+    cmt_tick()
+    p <- pack()
+    queued <- if (isTRUE(p$ok)) fpa_commentary_queue(fpa_commentary_read(p$paths)) else fpa_commentary_empty()
+    items <- if (!nrow(queued)) {
+      shiny::tags$p(fpa_screen("cmt_queue_empty"))
+    } else {
+      shiny::tags$ul(
+        lapply(seq_len(nrow(queued)), function(i) {
+          impact <- switch(
+            as.character(queued$q3_impact[[i]]),
+            recurring = fpa_screen("cmt_q3_rec"),
+            adjust = fpa_screen("cmt_q3_adj"),
+            as.character(queued$q3_impact[[i]])
+          )
+          shiny::tags$li(paste(
+            queued$period[[i]], fpa_cmt_label(queued$line_item[[i]]), impact,
+            sep = " · "
+          ))
+        })
+      )
+    }
+    shiny::tags$div(
+      class = "fpa-cmt-queue",
+      shiny::tags$strong(fpa_screen("cmt_queue")),
+      items
+    )
+  })
+
+  shiny::observeEvent(input$cmt_submit, {
+    sid <- gsub("[^A-Za-z0-9_]", "", as.character(input$cmt_submit$line %||% ""))
+    if (!nzchar(sid)) return()
+    rows <- shiny::isolate(cmt_rows())
+    if (!nrow(rows)) return()
+    hit <- which(vapply(rows$line_id, fpa_cmt_sid, character(1)) == sid)
+    if (!length(hit)) return()
+    row <- rows[hit[[1]], , drop = FALSE]
+    q1 <- as.character(shiny::isolate(input[[paste0("cmt_q1_", sid)]]) %||% "")
+    q2 <- as.character(shiny::isolate(input[[paste0("cmt_q2_", sid)]]) %||% "")
+    q3 <- as.character(shiny::isolate(input[[paste0("cmt_q3_", sid)]]) %||% "")
+    q4 <- as.character(shiny::isolate(input[[paste0("cmt_q4_", sid)]]) %||% "")
+    user <- as.character(shiny::isolate(input$cmt_user) %||% "")
+    p <- shiny::isolate(pack())
+    if (!isTRUE(p$ok)) return()
+    stamp <- tryCatch(
+      format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "Europe/Paris"),
+      error = function(e) format(Sys.time(), "%Y-%m-%dT%H:%M:%S")
+    )
+    out <- fpa_commentary_save(p$paths, data.frame(
+      period = as.character(row$periode[[1]]),
+      line_item = as.character(row$line_id[[1]]),
+      actual = as.numeric(row$actual[[1]]),
+      budget = as.numeric(row$budget[[1]]),
+      variance_abs = as.numeric(row$variance[[1]]),
+      variance_pct = as.numeric(row$variance_pct[[1]]),
+      auto_explanation = as.character(row$auto_explanation[[1]] %||% ""),
+      q1_validation = q1,
+      q2_reason = q2,
+      q3_impact = q3,
+      q4_action = q4,
+      submitted_at = stamp,
+      user_label = user,
+      stringsAsFactors = FALSE
+    ))
+    if (isTRUE(out$ok)) {
+      cmt_flash(fpa_screen("cmt_saved"))
+      cmt_tick(shiny::isolate(cmt_tick()) + 1L)
+      session$sendCustomMessage("cmt-saved", list(line = sid, label = fpa_screen("cmt_done")))
+      shiny::showNotification(fpa_screen("cmt_saved"), type = "message", duration = 4)
+    } else {
+      cmt_flash(fpa_screen("cmt_need"))
+      shiny::showNotification(fpa_screen("cmt_need"), type = "warning", duration = 5)
+    }
+  })
+
+  output$cmt_csv <- shiny::downloadHandler(
+    filename = function() {
+      per <- gsub("[^0-9-]", "", as.character(input$cmt_month %||% ""))
+      if (!nzchar(per)) "commentaire.csv" else paste0("commentaire-", per, ".csv")
+    },
+    content = function(file) {
+      p <- pack()
+      df <- if (isTRUE(p$ok)) fpa_commentary_read(p$paths) else fpa_commentary_empty()
+      df <- fpa_commentary_period(df, as.character(input$cmt_month %||% ""))
+      utils::write.csv(df, file, row.names = FALSE, fileEncoding = "UTF-8", na = "")
+    }
+  )
+
+  output$cmt_html <- shiny::downloadHandler(
+    filename = function() {
+      per <- gsub("[^0-9-]", "", as.character(input$cmt_month %||% ""))
+      if (!nzchar(per)) "commentaire.html" else paste0("commentaire-", per, ".html")
+    },
+    content = function(file) {
+      p <- pack()
+      df <- if (isTRUE(p$ok)) fpa_commentary_read(p$paths) else fpa_commentary_empty()
+      per <- as.character(input$cmt_month %||% "")
+      df <- fpa_commentary_period(df, per)
+      company <- if (isTRUE(p$ok)) as.character(p$config$company$name %||% "") else ""
+      html <- fpa_commentary_html(df, per, company)
+      con <- file(file, open = "w", encoding = "UTF-8")
+      on.exit(close(con), add = TRUE)
+      writeLines(html, con, useBytes = FALSE)
+    }
+  )
 
   var_line <- shiny::reactiveVal(NULL)
   var_month <- shiny::reactiveVal("")

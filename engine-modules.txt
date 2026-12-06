@@ -26,6 +26,7 @@ fpa-chart-expert.R
 fpa-phasing.R
 fpa-pnl.R
 fpa-variance.R
+fpa-commentary.R
 fpa-scenarios.R
 fpa-match.R
 fpa-scn-page.R
