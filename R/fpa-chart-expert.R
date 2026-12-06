@@ -464,10 +464,115 @@ fpa_chart_pct_axis <- function(title, lo, hi, digits = 0) {
 fpa_chart_volume_cols <- function(vol) {
   if (is.null(vol) || !is.data.frame(vol) || !nrow(vol)) return(NULL)
   if (!"periode" %in% names(vol)) return(NULL)
+  role_q <- attr(vol, "fpa_role_volume", exact = TRUE)
+  role_p <- attr(vol, "fpa_role_price", exact = TRUE)
+  if (is.character(role_q) && length(role_q) == 1L && nzchar(role_q) && role_q %in% names(vol) &&
+      is.character(role_p) && length(role_p) == 1L && nzchar(role_p) && role_p %in% names(vol)) {
+    return(list(q = role_q, p = role_p))
+  }
   q <- if ("nuitees_vendues" %in% names(vol)) "nuitees_vendues" else if ("quantite" %in% names(vol)) "quantite" else ""
   px <- if ("tarif" %in% names(vol)) "tarif" else if ("prix" %in% names(vol)) "prix" else ""
   if (!nzchar(q) || !nzchar(px)) return(NULL)
   list(q = q, p = px)
+}
+
+#' Path named by a contract role. An existing file wins. A source id is the next try.
+fpa_chart_role_path <- function(config, role) {
+  if (is.null(role) || !is.list(role)) return("")
+  f <- as.character(role$file %||% "")
+  if (length(f) != 1L || is.na(f)) f <- ""
+  if (nzchar(f) && file.exists(f)) return(normalizePath(f, winslash = "/", mustWork = FALSE))
+  sid <- as.character(role$source_id %||% "")
+  if (length(sid) != 1L || is.na(sid)) sid <- ""
+  if (nzchar(sid) && exists("fpa_extra_path_for", mode = "function")) {
+    hit <- tryCatch(fpa_extra_path_for(config, sid), error = function(e) NA_character_)
+    if (is.character(hit) && length(hit) == 1L && !is.na(hit) && nzchar(hit) && file.exists(hit)) {
+      return(normalizePath(hit, winslash = "/", mustWork = FALSE))
+    }
+  }
+  if (nzchar(sid)) {
+    for (s in config$sources %||% list()) {
+      if (!identical(as.character(s$source_id %||% ""), sid)) next
+      role_name <- as.character(s$file_role %||% "")
+      if (!nzchar(role_name) || !exists("fpa_resolve_path", mode = "function")) next
+      hit <- tryCatch(fpa_resolve_path(config, role_name), error = function(e) NA_character_)
+      if (is.character(hit) && length(hit) == 1L && !is.na(hit) && nzchar(hit) && file.exists(hit)) {
+        return(normalizePath(hit, winslash = "/", mustWork = FALSE))
+      }
+    }
+  }
+  if (!nzchar(f)) return("")
+  roots <- c(as.character((config$paths %||% list())$working_root_hint %||% ""), getwd())
+  for (root in roots) {
+    if (!nzchar(root)) next
+    p <- file.path(root, f)
+    if (file.exists(p)) return(normalizePath(p, winslash = "/", mustWork = FALSE))
+  }
+  ""
+}
+
+fpa_chart_read_role_csv <- function(path) {
+  if (!is.character(path) || length(path) != 1L || !nzchar(path) || !file.exists(path)) return(NULL)
+  df <- tryCatch(utils::read.csv(path, stringsAsFactors = FALSE, check.names = FALSE), error = function(e) NULL)
+  if (is.null(df) || !nrow(df)) return(NULL)
+  names(df) <- tolower(gsub(" ", "_", names(df)))
+  if (!"periode" %in% names(df)) return(NULL)
+  df$periode <- as.character(df$periode)
+  df
+}
+
+fpa_chart_role_col <- function(df, want) {
+  want <- as.character(want %||% "")
+  if (length(want) != 1L || is.na(want) || !nzchar(want) || is.null(df)) return("")
+  nms <- names(df)
+  if (want %in% nms) return(want)
+  hit <- nms[tolower(nms) == tolower(want)]
+  if (length(hit)) hit[[1]] else ""
+}
+
+#' Fill a column left empty by the first file from a later role file for the same month.
+fpa_chart_fill_role_col <- function(bound, frames, col) {
+  if (is.null(bound) || !col %in% names(bound)) return(bound)
+  for (df in frames) {
+    if (is.null(df) || !col %in% names(df)) next
+    for (i in seq_len(nrow(bound))) {
+      cur <- suppressWarnings(as.numeric(bound[[col]][[i]]))
+      if (is.finite(cur)) next
+      hit <- match(bound$periode[[i]], as.character(df$periode))
+      if (is.na(hit)) next
+      bound[[col]][[i]] <- df[[col]][[hit]]
+    }
+  }
+  bound
+}
+
+#' Volume frame from roles.volume, roles.price and roles.volume_history.
+#' NULL when the config has no roles, so the name guess stays in charge.
+fpa_chart_volumes_from_roles <- function(config) {
+  roles <- if (is.null(config)) NULL else config$roles
+  if (!is.list(roles) || is.null(roles$volume) || is.null(roles$price)) return(NULL)
+  paths <- c(
+    fpa_chart_role_path(config, roles$volume),
+    fpa_chart_role_path(config, roles$price)
+  )
+  hist <- roles$volume_history
+  if (is.list(hist)) {
+    for (item in hist) paths <- c(paths, fpa_chart_role_path(config, item))
+  }
+  paths <- unique(paths[nzchar(paths)])
+  if (!length(paths)) return(NULL)
+  frames <- lapply(paths, fpa_chart_read_role_csv)
+  frames <- Filter(Negate(is.null), frames)
+  bound <- fpa_chart_bind_volumes(frames)
+  if (is.null(bound)) return(NULL)
+  q <- fpa_chart_role_col(bound, roles$volume$column)
+  p <- fpa_chart_role_col(bound, roles$price$column)
+  if (!nzchar(q) || !nzchar(p)) return(NULL)
+  bound <- fpa_chart_fill_role_col(bound, frames, q)
+  bound <- fpa_chart_fill_role_col(bound, frames, p)
+  attr(bound, "fpa_role_volume") <- q
+  attr(bound, "fpa_role_price") <- p
+  bound
 }
 
 #' One row per month. The first frame wins when two files share a month.

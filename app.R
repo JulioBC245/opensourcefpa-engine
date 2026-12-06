@@ -5243,6 +5243,10 @@ fpa_shiny_volumes <- function(config, paths) {
 #' Volume rows for the price chart only. The history file stays first.
 #' A later volume file adds months the history file does not have.
 fpa_shiny_chart_volumes <- function(config, paths) {
+  roles <- if (is.null(config)) NULL else config$roles
+  if (is.list(roles) && (!is.null(roles$volume) || !is.null(roles$price))) {
+    return(fpa_chart_volumes_from_roles(config))
+  }
   frames <- list()
   base <- tryCatch(fpa_shiny_volumes(config, paths), error = function(e) NULL)
   if (!is.null(base) && is.data.frame(base) && nrow(base)) frames[[length(frames) + 1L]] <- base
@@ -7883,6 +7887,7 @@ fpa_shiny_bs_name <- function(id) {
     ST_DEBT = "Dette court terme",
     LT_DEBT = "Dette long terme",
     OTHER_CL = "Autres dettes",
+    OTHER_LIAB = "Autres passifs hors charges à payer",
     EQUITY = "Capitaux propres",
     as.character(id)
   )
@@ -7929,7 +7934,7 @@ fpa_shiny_bs_grid <- function(bs, status = NULL, mode = "abs",
   mode <- as.character(mode %||% "abs")
   if (!mode %in% c("abs", "pct", "pop")) mode <- "abs"
   assets <- c("CASH", "AR", "INV", "PPE", "OTHER_CA")
-  claims <- c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "EQUITY")
+  claims <- c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "OTHER_LIAB", "EQUITY")
   assets <- intersect(assets, names(bs))
   claims <- intersect(claims, names(bs))
   months <- as.character(bs$periode)
@@ -8173,9 +8178,9 @@ fpa_shiny_bs_treemap <- function(bs, period) {
   if (!nzchar(per) || !per %in% pers) per <- pers[[length(pers)]]
   row <- bs[pers == per, , drop = FALSE][1, , drop = FALSE]
   assets <- c("CASH", "AR", "INV", "PPE", "OTHER_CA")
-  claims <- c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "EQUITY")
+  claims <- c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "OTHER_LIAB", "EQUITY")
   asset_col <- c(CASH = "#1f4e5f", AR = "#2f6d82", INV = "#4d8ea0", PPE = "#163844", OTHER_CA = "#7aabba")
-  claim_col <- c(AP = "#8c3a3a", ST_DEBT = "#a85a4a", LT_DEBT = "#6e2c2c", OTHER_CL = "#c4897a", EQUITY = "#3d5c66")
+  claim_col <- c(AP = "#8c3a3a", ST_DEBT = "#a85a4a", LT_DEBT = "#6e2c2c", OTHER_CL = "#c4897a", OTHER_LIAB = "#9a6a62", EQUITY = "#3d5c66")
   take <- function(ids, parent, cols) {
     out <- list()
     for (id in intersect(ids, names(row))) {
@@ -8226,7 +8231,8 @@ fpa_shiny_bs_treemap <- function(bs, period) {
 fpa_shiny_bs_color <- function(id) {
   cols <- c(
     CASH = "#1f4e5f", AR = "#2f6d82", INV = "#4d8ea0", PPE = "#163844", OTHER_CA = "#7aabba",
-    AP = "#8c3a3a", ST_DEBT = "#a85a4a", LT_DEBT = "#6e2c2c", OTHER_CL = "#c4897a", EQUITY = "#3d5c66"
+    AP = "#8c3a3a", ST_DEBT = "#a85a4a", LT_DEBT = "#6e2c2c", OTHER_CL = "#c4897a",
+    OTHER_LIAB = "#9a6a62", EQUITY = "#3d5c66"
   )
   hit <- unname(cols[as.character(id)])
   if (length(hit) == 1L && !is.na(hit)) hit else "#5c6b73"
@@ -26738,7 +26744,9 @@ server <- function(input, output, session) {
     if (is.null(bs) || !nrow(bs)) return(shiny::tags$p("Pas de bilan."))
     last <- bs[nrow(bs), , drop = FALSE]
     assets <- sum(last$CASH, last$AR, last$INV, last$PPE, last$OTHER_CA, na.rm = TRUE)
-    claims <- sum(last$AP, last$ST_DEBT, last$LT_DEBT, last$OTHER_CL, last$EQUITY, na.rm = TRUE)
+    oliab <- if ("OTHER_LIAB" %in% names(last)) suppressWarnings(as.numeric(last$OTHER_LIAB)) else 0
+    if (!length(oliab) || !is.finite(oliab[[1]])) oliab <- 0
+    claims <- sum(last$AP, last$ST_DEBT, last$LT_DEBT, last$OTHER_CL, oliab[[1]], last$EQUITY, na.rm = TRUE)
     gap <- assets - claims
     ok <- is.finite(gap) && abs(gap) < 1
     head <- fpa_shiny_bs_headline(bs)

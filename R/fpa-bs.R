@@ -21,6 +21,7 @@ fpa_build_bs <- function(pnl, wc, cash_bridge, capex, debt, opening,
   lt <- fpa_open_num(opening, "LT_DEBT")
   oca <- fpa_open_num(opening, "OTHER_CA")
   ocl <- fpa_open_num(opening, "OTHER_CL")
+  oliab <- fpa_open_num(opening, "OTHER_LIAB")
 
   draws <- debt$draw
   repays <- debt$repay
@@ -49,6 +50,7 @@ fpa_build_bs <- function(pnl, wc, cash_bridge, capex, debt, opening,
     out$LT_DEBT[[i]] <- max(0, lt)
     out$OTHER_CA[[i]] <- if (!is.null(other_ca)) other_ca[[p]] %||% oca else oca
     out$OTHER_CL[[i]] <- if (!is.null(wc$OTHER_CL)) wc$OTHER_CL[[p]] else if (!is.null(other_cl)) other_cl[[p]] %||% ocl else ocl
+    out$OTHER_LIAB[[i]] <- oliab
     # Break cost hits cash via CFF; absorb in equity so A = L + E holds (no plug).
     bc <- breaks[[p]] %||% 0
     eq <- eq + pnl$NI[[i]] - bc
@@ -63,7 +65,9 @@ fpa_assert_identity <- function(bs, tol = 1) {
   msgs <- character(0)
   for (i in seq_len(nrow(bs))) {
     assets <- bs$CASH[[i]] + bs$AR[[i]] + bs$INV[[i]] + bs$PPE[[i]] + bs$OTHER_CA[[i]]
-    liab <- bs$AP[[i]] + bs$ST_DEBT[[i]] + bs$LT_DEBT[[i]] + bs$OTHER_CL[[i]]
+    oliab <- if ("OTHER_LIAB" %in% names(bs)) bs$OTHER_LIAB[[i]] else 0
+    if (!is.finite(oliab)) oliab <- 0
+    liab <- bs$AP[[i]] + bs$ST_DEBT[[i]] + bs$LT_DEBT[[i]] + bs$OTHER_CL[[i]] + oliab
     eq <- bs$EQUITY[[i]]
     gap <- assets - (liab + eq)
     gaps <- c(gaps, gap)
@@ -81,7 +85,7 @@ fpa_assert_identity <- function(bs, tol = 1) {
 fpa_bs_side_ids <- function() {
   list(
     asset = c("PPE", "CASH", "AR", "INV", "OTHER_CA"),
-    claim = c("EQUITY", "LT_DEBT", "AP", "OTHER_CL", "ST_DEBT")
+    claim = c("EQUITY", "LT_DEBT", "AP", "OTHER_CL", "OTHER_LIAB", "ST_DEBT")
   )
 }
 

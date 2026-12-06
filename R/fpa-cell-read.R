@@ -655,7 +655,8 @@ fpa_cell_bs_name <- function(id) {
   switch(as.character(id),
     CASH = "Trésorerie", AR = "Clients", INV = "Stocks", PPE = "Immobilisations",
     OTHER_CA = "Autres actifs", AP = "Fournisseurs", ST_DEBT = "Dette court terme",
-    LT_DEBT = "Dette long terme", OTHER_CL = "Autres dettes", EQUITY = "Capitaux propres",
+    LT_DEBT = "Dette long terme", OTHER_CL = "Autres dettes",
+    OTHER_LIAB = "Autres passifs hors charges à payer", EQUITY = "Capitaux propres",
     as.character(id)
   )
 }
@@ -674,7 +675,9 @@ fpa_bs_cell_read <- function(config, periode, paths = fpa_paths(config), line = 
   if (is.null(row) || is.null(prow) || is.null(crow)) return(no)
   at <- function(id) fpa_cell_at(row, id)
   assets <- at("CASH") + at("AR") + at("INV") + at("PPE") + at("OTHER_CA")
-  claims <- at("AP") + at("ST_DEBT") + at("LT_DEBT") + at("OTHER_CL") + at("EQUITY")
+  oliab <- at("OTHER_LIAB")
+  if (!is.finite(oliab)) oliab <- 0
+  claims <- at("AP") + at("ST_DEBT") + at("LT_DEBT") + at("OTHER_CL") + oliab + at("EQUITY")
   if (!is.finite(assets) || abs(assets - claims) > 1) return(no)
   if (!fpa_cell_tie(at("CASH"), fpa_cell_at(crow, "cash_close"))) return(no)
 
@@ -818,6 +821,7 @@ fpa_bs_cell_read <- function(config, periode, paths = fpa_paths(config), line = 
         note = fpa_txt("bs_read_ocl")
       )
     } else if (shown("OTHER_CL")) fpa_cell_line("OTHER_CL", fpa_cell_bs_name("OTHER_CL"), at("OTHER_CL")),
+    if (shown("OTHER_LIAB")) fpa_cell_line("OTHER_LIAB", fpa_cell_bs_name("OTHER_LIAB"), at("OTHER_LIAB")),
     if (!is.null(prev) || shown("EQUITY")) {
       fpa_cell_line(
         "EQUITY", fpa_cell_bs_name("EQUITY"), at("EQUITY"),
@@ -827,7 +831,7 @@ fpa_bs_cell_read <- function(config, periode, paths = fpa_paths(config), line = 
     },
     fpa_cell_line(
       "claims", fpa_txt("bs_read_tot_claims"), claims, role = "sum",
-      factors = fac_sum(c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "EQUITY")),
+      factors = fac_sum(c("AP", "ST_DEBT", "LT_DEBT", "OTHER_CL", "OTHER_LIAB", "EQUITY")),
       note = fpa_txt("bs_read_identity", fpa_cell_amt(assets), fpa_cell_amt(claims), fpa_cell_amt(assets - claims))
     )
   )
