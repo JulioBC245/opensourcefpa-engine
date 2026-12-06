@@ -874,9 +874,12 @@ fpa_chart_plot_cube <- function(pnl, bs, status, spin, narrow = FALSE) {
   xs <- seq(xr[[1]], xr[[2]], length.out = 8L)
   ys <- seq(yr[[1]], yr[[2]], length.out = 8L)
   plane <- outer(ys, xs, function(a, b) a + b)
+  ar <- fpa_chart_col(bs, "AR")
+  inv <- fpa_chart_col(bs, "INV")
+  ap <- fpa_chart_col(bs, "AP")
   tips <- vapply(which(ok), function(i) {
     ccc <- dso[[i]] + dio[[i]] - dpo[[i]]
-    tied <- ccc / 30 * rev[[i]]
+    tied <- ar[[i]] + inv[[i]] - ap[[i]]
     read <- if (ccc <= 0) fpa_screen("chart_tip_cube_short") else fpa_screen("chart_tip_cube_long")
     fpa_screen(
       "chart_tip_cube",
@@ -1381,9 +1384,9 @@ fpa_chart_math_cube <- function(pnl, bs, status) {
     gloss = function(per) {
       i <- match(per, as.character(pnl$periode))
       c(
-        fpa_screen("chart_gloss_dso", fpa_chart_num(fpa_chart_col(bs, "AR")[[i]]), fpa_chart_num(rev[[i]]), paste(fpa_chart_ratio(dso[[i]], 1), fpa_screen("chart_math_days"))),
-        fpa_screen("chart_gloss_dio", fpa_chart_num(fpa_chart_col(bs, "INV")[[i]]), fpa_chart_num(cogs[[i]]), paste(fpa_chart_ratio(dio[[i]], 1), fpa_screen("chart_math_days"))),
-        fpa_screen("chart_gloss_dpo", fpa_chart_num(fpa_chart_col(bs, "AP")[[i]]), fpa_chart_num(spend[[i]]), paste(fpa_chart_ratio(dpo[[i]], 1), fpa_screen("chart_math_days")))
+        fpa_screen("chart_gloss_dso", fpa_chart_num(fpa_chart_col(bs, "AR")[[i]]), fpa_chart_num(rev[[i]]), fpa_chart_ratio(dso[[i]], 1)),
+        fpa_screen("chart_gloss_dio", fpa_chart_num(fpa_chart_col(bs, "INV")[[i]]), fpa_chart_num(cogs[[i]]), fpa_chart_ratio(dio[[i]], 1)),
+        fpa_screen("chart_gloss_dpo", fpa_chart_num(fpa_chart_col(bs, "AP")[[i]]), fpa_chart_num(spend[[i]]), fpa_chart_ratio(dpo[[i]], 1))
       )
     }
   )

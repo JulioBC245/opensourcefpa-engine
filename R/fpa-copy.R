@@ -7621,8 +7621,8 @@ fpa_copy <- list(
     en = "The line takes a smaller share of revenue."
   ),
   chart_tip_cube = c(
-    fr = "%s · %s<br><b>Cycle d'encaissement %s jours</b><br>Clients %s j · stocks %s j · fournisseurs %s j<br>Environ %s EUR de chiffre d'affaires sont pris dans le cycle.<br>%s",
-    en = "%s · %s<br><b>Cash cycle %s days</b><br>Customers %s d · stock %s d · suppliers %s d<br>About %s EUR of revenue sits in the cycle.<br>%s"
+    fr = "%s · %s<br><b>Cycle d'encaissement %s jours</b><br>Clients %s j · stocks %s j · fournisseurs %s j<br>Clients + stocks - fournisseurs = %s EUR de trésorerie.<br>%s",
+    en = "%s · %s<br><b>Cash cycle %s days</b><br>Customers %s d · stock %s d · suppliers %s d<br>Receivables + stock - payables = %s EUR of cash.<br>%s"
   ),
   chart_tip_cube_short = c(
     fr = "Cycle court : les fournisseurs financent une partie des clients et des stocks.",
@@ -7669,8 +7669,8 @@ fpa_copy <- list(
     en = "Each point is a month: customer days, stock days, supplier days. The plane is a zero cycle. A point under the plane advances cash."
   ),
   chart_hover_cube = c(
-    fr = "Les trois délais, le cycle en jours, et le chiffre d'affaires qui dort dans ce cycle.",
-    en = "The three delays, the cycle in days, and the revenue sitting in that cycle."
+    fr = "Les trois délais, le cycle en jours, et la trésorerie prise par les clients et les stocks moins les fournisseurs.",
+    en = "The three delays, the cycle in days, and the cash tied up by receivables and stock minus payables."
   ),
   chart_see_sky = c(
     fr = "Chaque barre est un poste du bilan, mois après mois. La trésorerie, les clients, les stocks et les immobilisations d'un côté. Les fournisseurs, la dette et les capitaux de l'autre.",
