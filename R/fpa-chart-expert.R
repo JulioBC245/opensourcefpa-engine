@@ -1555,18 +1555,28 @@ fpa_chart_math_cube <- function(pnl, bs, status) {
   )
 }
 
+#' True when every payroll amount in the file is missing or zero.
+fpa_chart_payroll_empty <- function(pnl) {
+  if (is.null(pnl) || !is.data.frame(pnl) || !nrow(pnl) || !"PAYROLL" %in% names(pnl)) return(FALSE)
+  pay <- fpa_chart_col(pnl, "PAYROLL")
+  length(pay) > 0L && all(!is.finite(pay) | abs(pay) < 0.5)
+}
+
 fpa_chart_math_terrain <- function(pnl, status) {
+  empty_pay <- fpa_chart_payroll_empty(pnl)
   pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
   if (is.null(pnl) || !nrow(pnl)) return(NULL)
   need <- c("REV", "GP", "EBITDA", "OI", "NI", "COGS", "PAYROLL", "OPEX_OTHER", "D_A")
   if (!all(need %in% names(pnl))) return(NULL)
   periods <- as.character(pnl$periode)
+  defs <- c(
+    fpa_screen("chart_def_month"),
+    fpa_screen("chart_def_line"),
+    fpa_screen("chart_def_amount")
+  )
+  if (isTRUE(empty_pay)) defs <- c(defs, fpa_screen("chart_pay_empty"))
   list(
-    defs = c(
-      fpa_screen("chart_def_month"),
-      fpa_screen("chart_def_line"),
-      fpa_screen("chart_def_amount")
-    ),
+    defs = defs,
     periods = periods,
     labels = fpa_chart_math_labels(periods),
     eq = function(per) {
