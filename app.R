@@ -1115,6 +1115,24 @@ fpa_shiny_scn_same <- function(a, b) {
   same_num(a$assum, b$assum) && same_num(a$lines, b$lines)
 }
 
+#' Append a calculated scenario unless the same slider settings are already in the list.
+#' The list stays at ten. A match returns the list unchanged.
+fpa_shiny_scn_log_add <- function(log, entry) {
+  if (is.null(log)) log <- list()
+  for (e in log) {
+    if (fpa_shiny_scn_same(entry$deltas, e$deltas)) return(list(log = log, added = FALSE))
+  }
+  log <- c(log, list(entry))
+  if (length(log) > 10L) log <- log[(length(log) - 9L):length(log)]
+  list(log = log, added = TRUE)
+}
+
+fpa_shiny_scn_log_drop <- function(log, i) {
+  i <- suppressWarnings(as.integer(i))
+  if (!length(i) || is.na(i[[1]]) || i[[1]] < 1L || i[[1]] > length(log)) return(log)
+  log[-i[[1]]]
+}
+
 #' French label for a solved lever bundle: "Chiffre d'affaires +10 % · DSO -5 jours".
 fpa_shiny_obj_move_lab <- function(deltas, keys) {
   bits <- fpa_shiny_scn_moves(deltas$assum %||% list(), deltas$lines %||% list(), keys)
@@ -1723,7 +1741,18 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
       num_cell(e$oi_fy %||% e$oi),
       num_cell(e$oi_fy_delta %||% e$oi_delta, signed = TRUE),
       num_cell(e$oi_last %||% NA_real_),
-      num_cell(e$oi_last_delta %||% NA_real_, signed = TRUE)
+      num_cell(e$oi_last_delta %||% NA_real_, signed = TRUE),
+      shiny::tags$td(
+        style = "padding:6px 10px;white-space:nowrap;",
+        shiny::tags$button(
+          type = "button", class = "fpa-scn-drop",
+          onclick = sprintf(
+            "event.stopPropagation(); Shiny.setInputValue('scn_drop', %d, {priority:'event'})",
+            i
+          ),
+          fpa_screen("scn_drop")
+        )
+      )
     )
   })
   last_month <- ""
@@ -1766,7 +1795,15 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
         shiny::tags$div(
           class = "fpa-scn-foot",
           shiny::tags$div(class = "fpa-scn-name", name),
-          shiny::tags$div(class = "fpa-scn-tm", when)
+          shiny::tags$div(class = "fpa-scn-tm", when),
+          shiny::tags$button(
+            type = "button", class = "fpa-scn-drop",
+            onclick = sprintf(
+              "event.stopPropagation(); Shiny.setInputValue('scn_drop', %d, {priority:'event'})",
+              i
+            ),
+            fpa_screen("scn_drop")
+          )
         )
       )
     })
@@ -1784,9 +1821,15 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
   }
   shiny::tagList(
     shiny::tags$div(
+      id = "scn-log",
       style = "display:flex;align-items:baseline;gap:10px;margin:0.8rem 0 0.3rem;",
       shiny::tags$h3(style = "margin:0;font-size:16px;color:#1f4e5f;", fpa_screen("scn_log_title")),
-      shiny::tags$span(style = "color:#5c6b73;font-size:13px;", fpa_screen("scn_log_count", n))
+      shiny::tags$span(style = "color:#5c6b73;font-size:13px;", fpa_screen("scn_log_count", n)),
+      if (n) shiny::tags$button(
+        type = "button", class = "fpa-scn-clear",
+        onclick = "Shiny.setInputValue('scn_clear', Date.now(), {priority:'event'})",
+        fpa_screen("scn_clear")
+      )
     ),
     if (!n) shiny::tags$p(style = "color:#5c6b73;margin:0 0 0.4rem;", fpa_screen("scn_log_empty")),
     if (n && flat) shiny::tags$p(class = "fpa-scn-flat", fpa_screen("scn_chart_flat")),
@@ -1806,7 +1849,8 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
             shiny::tags$th(style = head_style, fpa_screen("scn_h_oi_fy")),
             shiny::tags$th(style = head_style, fpa_screen("scn_h_gap")),
             shiny::tags$th(style = head_style, oi_last_head),
-            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap"))
+            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap")),
+            shiny::tags$th(style = head_style, "")
           )),
           shiny::tags$tbody(rows)
         )
@@ -29411,6 +29455,17 @@ server <- function(input, output, session) {
         .fpa-scn-foot { min-height:48px; margin-top:4px; text-align:center; max-width:10em; }
         .fpa-scn-name { font-size:11px; line-height:1.25; color:#1c2430; }
         .fpa-scn-tm { margin-top:2px; font-size:11px; color:#5c6774; font-variant-numeric:tabular-nums; }
+        .fpa-scn-drop, .fpa-scn-clear {
+          background:#fff; color:#8c3a3a; border:1px solid #8c3a3a; border-radius:8px;
+          font-weight:600; font-size:12px; padding:2px 8px; cursor:pointer;
+        }
+        .fpa-scn-clear { margin-left:auto; }
+        .fpa-scn-here {
+          margin:10px 0 4px; padding:10px 12px; border-radius:8px; background:#e7eef0;
+          color:#0f2f3a; max-width:42rem;
+        }
+        .fpa-scn-here p { margin:0 0 6px; font-weight:600; line-height:1.4; }
+        .fpa-scn-here a { color:#1f4e5f; font-weight:700; }
         .fpa-scn-flat { margin:0.4rem 0 0.6rem; color:#1c2430; font-size:0.95rem; line-height:1.4; }
         .fpa-scn-time { display:flex; align-items:center; gap:0; }
         .fpa-scn-mark {
@@ -29679,7 +29734,8 @@ server <- function(input, output, session) {
               "journal_save_last_scn", fpa_screen("journal_save_scenario"),
               style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;"
             )
-          )
+          ),
+          shiny::uiOutput("scn_here")
         ),
         shiny::div(
           class = "fpa-impact-rank",
@@ -29897,6 +29953,7 @@ server <- function(input, output, session) {
 
   #' Sliders are read on the click only. A drag does not run the engine.
   scn_log <- shiny::reactiveVal(list())
+  scn_here <- shiny::reactiveVal(NULL)
   obj_note <- shiny::reactiveVal(NULL)
   obj_mixes <- shiny::reactiveVal(list())
 
@@ -30695,6 +30752,27 @@ server <- function(input, output, session) {
     shiny::tags$p(style = "color:#1f4e5f;font-weight:600;margin:0.7rem 0 0.2rem;", msg)
   })
 
+  output$scn_here <- shiny::renderUI({
+    h <- scn_here()
+    if (is.null(h) || !length(h$kind)) return(NULL)
+    gap <- fpa_shiny_eur_signed(h$gap)
+    key <- if (identical(h$kind, "same")) "scn_here_same" else "scn_here_added"
+    shiny::tags$div(
+      class = "fpa-scn-here",
+      shiny::tags$p(fpa_screen(key, gap)),
+      shiny::tags$a(href = "#scn-log", fpa_screen("scn_here_go"))
+    )
+  })
+
+  shiny::observeEvent(input$scn_drop, {
+    scn_log(fpa_shiny_scn_log_drop(scn_log(), input$scn_drop))
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$scn_clear, {
+    scn_log(list())
+    scn_here(NULL)
+  }, ignoreInit = TRUE)
+
   output$scn_log_ui <- shiny::renderUI({
     lv <- scenario_levers()
     fpa_shiny_scn_log_ui(scn_log(), lv, fpa_shiny_scn_read(lv, input))
@@ -30755,9 +30833,12 @@ server <- function(input, output, session) {
         dials = fpa_shiny_scn_dial_rows(lv, now, p$finance$pnl, scen$pnl)
       )
     )
-    log <- c(scn_log(), list(entry))
-    if (length(log) > 10L) log <- log[(length(log) - 9L):length(log)]
-    scn_log(log)
+    added <- fpa_shiny_scn_log_add(scn_log(), entry)
+    scn_log(added$log)
+    scn_here(list(
+      kind = if (isTRUE(added$added)) "added" else "same",
+      gap = suppressWarnings(as.numeric(entry$cash_delta))
+    ))
     scenario_note("")
   }, ignoreInit = TRUE)
 

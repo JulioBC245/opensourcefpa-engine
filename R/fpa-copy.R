@@ -4086,6 +4086,17 @@ fpa_copy <- list(
     fr = "Calculer ce scénario",
     en = "Run this scenario"
   ),
+  scn_drop = c(fr = "Retirer", en = "Remove"),
+  scn_clear = c(fr = "Tout effacer", en = "Clear all"),
+  scn_here_added = c(
+    fr = "Écart de trésorerie contre la référence : %s. Le graphique en toile et la liste plus bas ont changé.",
+    en = "Cash gap against the reference: %s. The spider chart and the list further down have changed."
+  ),
+  scn_here_same = c(
+    fr = "Ce réglage est déjà dans la liste. Rien n'a été ajouté. L'écart de trésorerie reste %s.",
+    en = "This setting is already in the list. Nothing was added. The cash gap stays %s."
+  ),
+  scn_here_go = c(fr = "Voir la liste", en = "See the list"),
   scn_reset = c(
     fr = "Remettre les curseurs à zéro",
     en = "Reset the dials to zero"
