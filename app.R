@@ -31596,7 +31596,7 @@ server <- function(input, output, session) {
         list(
           x = 0, xref = "paper", y = labs[[i]], yref = "y",
           text = labs_draw[[i]], showarrow = FALSE, xanchor = "right",
-          font = list(size = 11, color = "#0f2f3a"), xshift = -4
+          font = list(size = 11, color = "#0f2f3a"), xshift = -42
         )
       })
       plotly::layout(
@@ -31604,10 +31604,10 @@ server <- function(input, output, session) {
         title = list(text = gsub(" : ", "<br>", fpa_screen("wt_tornado_title"), fixed = TRUE),
                      font = list(size = 12, color = "#0f2f3a"), x = 0),
         xaxis = list(title = "", range = c(-1.75 * span, 1.75 * span), zeroline = TRUE, zerolinecolor = "#0f2f3a",
-                     gridcolor = "#e6edef", tickformat = "~s", separatethousands = TRUE),
+                     gridcolor = "#e6edef", tickformat = "~s", separatethousands = TRUE, nticks = 3),
         yaxis = list(title = "", showticklabels = FALSE),
         annotations = ann,
-        margin = list(l = 118, r = 36, t = 52, b = 28),
+        margin = list(l = 156, r = 36, t = 52, b = 28),
         font = list(size = 11),
         separators = ", "
       )
