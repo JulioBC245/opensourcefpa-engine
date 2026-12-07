@@ -4974,6 +4974,10 @@ fpa_copy <- list(
     fr = "Dans chaque ligne, Confirmé est en haut, puis Mécanisme, puis Veille. Le lien le plus fort, en valeur absolue de r, est le premier de son groupe.",
     en = "On each line, Confirmed is at the top, then Mechanism, then Watch. The strongest link, by absolute r, is first in its group."
   ),
+  drv_map_no_series_euro = c(
+    fr = "L'effet en euros de chaque série n'est pas disponible dans cette configuration. Le bloc sous la ligne donne l'effet d'un mouvement de 10 % des leviers qui bougent le résultat.",
+    en = "The euro effect of each series is not available in this configuration. The block under the line gives the effect of a 10% move of the levers that change income."
+  ),
   drv_map_fold_links = c(fr = "Liens vers le compte de résultat", en = "Links to the income statement"),
   drv_map_fold_read = c(fr = "Trois questions par série · %s séries", en = "Three questions per series · %s series"),
   drv_map_fold_tiers = c(fr = "Les trois familles de séries", en = "The three families of series"),
