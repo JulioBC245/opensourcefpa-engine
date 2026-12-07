@@ -162,8 +162,12 @@ fpa_impact_chars <- function(raw) {
 fpa_impact_split_read <- function(config) {
   overlay <- fpa_impact_overlay_read(config)
   rank <- fpa_impact_chars(overlay$impact_rank)
+  user_order <- isTRUE(overlay$impact_user_order)
   if (!is.null(overlay$impact_ignored)) {
-    return(list(included = rank, ignored = fpa_impact_chars(overlay$impact_ignored), explicit = TRUE))
+    return(list(
+      included = rank, ignored = fpa_impact_chars(overlay$impact_ignored),
+      explicit = TRUE, user_order = user_order
+    ))
   }
   if (!is.null(overlay$obj_levers)) {
     checked <- fpa_impact_chars(overlay$obj_levers)
@@ -172,10 +176,11 @@ fpa_impact_split_read <- function(config) {
     return(list(
       included = included,
       ignored = pool[!pool %in% included],
-      explicit = TRUE
+      explicit = TRUE,
+      user_order = user_order
     ))
   }
-  list(included = rank, ignored = character(0), explicit = FALSE)
+  list(included = rank, ignored = character(0), explicit = FALSE, user_order = user_order)
 }
 
 #' Tokens missing from the file stay included. An empty included set means all of them.
@@ -216,7 +221,15 @@ fpa_impact_strength_order <- function(tokens, summary) {
   tokens[order(-score, tokens)]
 }
 
-fpa_impact_split_write <- function(config, included, ignored) {
+#' A file written when Impact opens is not a user's drag. Strength order is the default.
+#' impact_user_order stays TRUE only after the user dragged, moved, or hid a row.
+fpa_impact_display_included <- function(tokens, split, summary) {
+  resolved <- fpa_impact_split_resolve(tokens, split)
+  if (isTRUE(split$user_order)) return(resolved$included)
+  fpa_impact_strength_order(resolved$included, summary)
+}
+
+fpa_impact_split_write <- function(config, included, ignored, user_order = NULL) {
   fp <- fpa_local_overlay_path(config)
   overlay <- fpa_impact_overlay_read(config)
   included <- as.character(included %||% character(0))
@@ -225,6 +238,7 @@ fpa_impact_split_write <- function(config, included, ignored) {
   ignored <- ignored[nzchar(ignored) & !ignored %in% included]
   overlay$impact_rank <- as.list(included)
   overlay$impact_ignored <- as.list(ignored)
+  if (!is.null(user_order)) overlay$impact_user_order <- isTRUE(user_order)
   jsonlite::write_json(overlay, fp, auto_unbox = TRUE, pretty = TRUE)
   invisible(list(included = included, ignored = ignored))
 }
