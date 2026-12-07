@@ -3523,6 +3523,51 @@ fpa_copy <- list(
     en = "This slider shifts the chart. It does not change the accounts."
   ),
   drv_col_bilan = c(fr = "Bilan", en = "Overall"),
+  drv_col_calc = c(fr = "Dans le calcul", en = "In the calculation"),
+  drv_calc_yes = c(fr = "Oui", en = "Yes"),
+  drv_calc_no = c(fr = "Non", en = "No"),
+  drv_calc_still = c(fr = "Encore lue", en = "Still read"),
+  drv_calc_open = c(fr = "À trancher", en = "Your call"),
+  drv_calc_yes_tip = c(
+    fr = "La prévision lit cette série. L'avis enregistré est Garder, ou à défaut la proposition du moteur.",
+    en = "The forecast reads this series. The saved call is Keep, or else the engine proposal."
+  ),
+  drv_calc_yes_reject = c(
+    fr = "Vous avez écarté cette série. Une formule vérifiée la garde dans la prévision.",
+    en = "You set this series aside. A verified formula keeps it in the forecast."
+  ),
+  drv_calc_still_tip = c(
+    fr = "Vous avez écarté cette série. La prévision la lit encore, donc ce n'est pas un Non.",
+    en = "You set this series aside. The forecast still reads it, so this is not a No."
+  ),
+  drv_calc_still_engine = c(
+    fr = "La proposition du moteur est Écarter. La prévision la lit encore, donc ce n'est pas un Non.",
+    en = "The engine proposal is to set it aside. The forecast still reads it, so this is not a No."
+  ),
+  drv_calc_no_tip = c(
+    fr = "La prévision ne lit pas cette série.",
+    en = "The forecast does not read this series."
+  ),
+  drv_calc_no_kept = c(
+    fr = "Votre avis est Garder. La prévision ne lit pas cette série, donc le calcul ne s'en sert pas.",
+    en = "Your call is Keep. The forecast does not read this series, so the calculation does not use it."
+  ),
+  drv_calc_open_tip = c(
+    fr = "Pas de oui ni de non : la proposition est encore ouverte.",
+    en = "Neither yes nor no: the proposal is still open."
+  ),
+  drv_calc_open_used = c(
+    fr = "Pas de oui ni de non : la prévision lit encore cette série, et aucun avis n'est enregistré.",
+    en = "Neither yes nor no: the forecast still reads this series, and no call is saved."
+  ),
+  drv_calc_mid_tip = c(
+    fr = "Pas de oui ni de non : l'avis est %s.",
+    en = "Neither yes nor no: the call is %s."
+  ),
+  drv_calc_leg = c(
+    fr = "Oui : la prévision s'en sert. Non : elle ne s'en sert pas. Possible, Pas assez d'historique, À trancher et Encore lue ne sont ni l'un ni l'autre. L'avis enregistré prime sur la proposition du moteur. Une formule vérifiée reste dans la prévision.",
+    en = "Yes: the forecast uses it. No: it does not. Possible, Needs more history, Your call and Still read are neither. A saved call wins over the engine proposal. A verified formula stays in the forecast."
+  ),
   drv_bil_proved = c(fr = "Prouvée", en = "Proved"),
   drv_bil_proved_tip = c(
     fr = "Une formule vérifiée sur les comptes relie la série à sa ligne. La prévision s'en sert.",

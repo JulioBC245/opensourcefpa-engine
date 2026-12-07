@@ -46,6 +46,63 @@ only_failed <- only_failed[1, , drop = FALSE]
 check("only failed formulas get their own sentence",
       grepl("ne retrouve pas les comptes", html(fpa_shiny_driver_lead(only_failed, NULL)), fixed = TRUE))
 
+pill_row <- function(used, proved, failed, verdict, saved = "") {
+  data.frame(
+    verdict = verdict, saved_verdict = saved,
+    state_used = used, state_proved = proved, state_failed = failed,
+    stringsAsFactors = FALSE
+  )
+}
+yes_keep <- fpa_shiny_calc_pill(pill_row(TRUE, TRUE, FALSE, "Keep"))
+check("a verified formula the forecast reads is Oui", identical(yes_keep$kind, "yes") && identical(yes_keep$label, "Oui"))
+yes_reject <- fpa_shiny_calc_pill(pill_row(TRUE, TRUE, FALSE, "Keep", "Reject"))
+check("a saved Ecarter on a verified formula stays Oui",
+      identical(yes_reject$kind, "yes") && grepl("formule vérifiée", yes_reject$tip, fixed = TRUE))
+open_call <- fpa_shiny_calc_pill(pill_row(TRUE, FALSE, TRUE, "Keep"))
+check("an unsaved failed formula is A trancher, not Oui",
+      identical(open_call$kind, "mid") && identical(open_call$label, "À trancher") && !identical(open_call$label, "Oui"))
+saved_keep <- fpa_shiny_calc_pill(pill_row(TRUE, FALSE, TRUE, "Keep", "Keep"))
+check("a saved Garder on a series the forecast reads becomes Oui",
+      identical(saved_keep$kind, "yes") && identical(saved_keep$label, "Oui"))
+saved_out <- fpa_shiny_calc_pill(pill_row(FALSE, FALSE, FALSE, "Reject", "Reject"))
+check("a saved Ecarter the forecast does not read is Non",
+      identical(saved_out$kind, "no") && identical(saved_out$label, "Non"))
+engine_reject <- fpa_shiny_calc_pill(pill_row(TRUE, FALSE, FALSE, "Reject"))
+check("an engine Ecarter the forecast still reads does not claim a saved call",
+      identical(engine_reject$kind, "still") && identical(engine_reject$label, "Encore lue") &&
+        grepl("proposition du moteur", engine_reject$tip, fixed = TRUE))
+saved_reject_read <- fpa_shiny_calc_pill(pill_row(TRUE, FALSE, FALSE, "Keep", "Reject"))
+check("a saved Ecarter the forecast still reads says the call was saved",
+      identical(saved_reject_read$kind, "still") && grepl("Vous avez écarté", saved_reject_read$tip, fixed = TRUE))
+possible <- fpa_shiny_calc_pill(pill_row(TRUE, FALSE, FALSE, "Optional"))
+check("Possible stays its own word",
+      identical(possible$kind, "mid") && identical(possible$label, "Possible") &&
+        !identical(possible$label, "Oui") && !identical(possible$label, "Non"))
+kept_unread <- fpa_shiny_calc_pill(pill_row(FALSE, FALSE, FALSE, "Optional", "Keep"))
+check("a saved Garder the forecast does not read stays Non",
+      identical(kept_unread$kind, "no") && grepl("Garder", kept_unread$tip, fixed = TRUE))
+
+one_series <- data.frame(
+  series_id = "s1", series_name = "prix", target_line = "REV",
+  tier = "watch", verdict = "Keep", relation = "", flag = "", lag_status = "",
+  state_used = TRUE, state_proved = FALSE, state_failed = TRUE, state_stat = FALSE,
+  state_configured = FALSE, evidence_r = NA_real_, permutation_rank = NA_real_,
+  independence_r = NA_real_, bottom_r = NA_real_, bottom_rank = NA_real_,
+  stringsAsFactors = FALSE
+)
+one_page <- html(fpa_shiny_driver_work(one_series, list(), "", NULL))
+check("one series shows the calculation column as A trancher",
+      grepl("Dans le calcul", one_page, fixed = TRUE) &&
+        grepl("fpa-calc is-mid", one_page, fixed = TRUE) &&
+        grepl("fpa-calc-leg", one_page, fixed = TRUE) &&
+        !grepl("Reject|Optional", one_page))
+one_kept <- one_series
+one_kept$saved_verdict <- "Keep"
+kept_page <- html(fpa_shiny_driver_work(one_kept, list(), "", NULL))
+check("saving Garder on that series turns the pill to Oui",
+      grepl("fpa-calc is-yes", kept_page, fixed = TRUE) &&
+        grepl("aria-label=\"Oui\"", kept_page, fixed = TRUE))
+
 opt <- fpa_skip_if_no_optional_data("driver work table checks")
 work <- file.path(opt, "work", "drivers")
 grades <- utils::read.csv(file.path(work, "driver-grades.csv"), stringsAsFactors = FALSE)
@@ -102,6 +159,8 @@ check("table: 8 body rows, one marked as open", count("class=\"fpa-w-check\"", f
 check("table: 32 icons with a tooltip (4 per series)", count("class=\"fpa-pil is-", full) == 32L)
 check("table: no raw engine words on screen", !grepl("refused_reverse|part_whole|Reject|Optional|statistically", full))
 check("table: legend shows the four shapes", count("fpa-w-leg\"", full) == 4L)
+check("table: the calculation column and its legend are present",
+      grepl("Dans le calcul", full, fixed = TRUE) && grepl("fpa-calc-leg", full, fixed = TRUE))
 check("unsaved formula gaps stay À trancher", count("fpa-bil is-decide", full) == 2L)
 
 called <- list(
