@@ -192,6 +192,15 @@ fpa_driver_map_edge_tag <- function(r, euro, euro_state) {
   paste(bits, collapse = " · ")
 }
 
+#' Euro words on a map pill. A missing engine euro is named, never drawn as zero.
+fpa_driver_map_euro_bit <- function(euro, euro_state) {
+  euro <- suppressWarnings(as.numeric(euro))
+  if (length(euro) == 1L && identical(as.character(euro_state), "value") && is.finite(euro)) {
+    return(paste0(format(round(euro), big.mark = " ", scientific = FALSE, trim = TRUE), " EUR"))
+  }
+  "Pas chiffré"
+}
+
 #' Sum of engine euros on one target line. NA when that line has none.
 fpa_driver_map_line_euro <- function(links) {
   if (is.null(links) || !nrow(links)) return(stats::setNames(numeric(0), character(0)))
