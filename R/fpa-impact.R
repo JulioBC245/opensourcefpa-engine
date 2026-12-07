@@ -288,11 +288,18 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     ))
   }
   best <- list()
+  tested <- character(0)
+  unhelpful <- character(0)
   seen <- c(base_v)
   for (i in seq_along(ordered)) {
     k <- plan$probes[[i]]
     if (k < 1L) next
     lev <- ordered[[i]]
+    if (fpa_run_budget_n() >= cap) {
+      skipped <- c(skipped, token(lev))
+      next
+    }
+    tested <- c(tested, token(lev))
     pts <- fpa_impact_probe_points(lev, k)
     chosen <- NULL
     for (d in pts) {
@@ -312,7 +319,8 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       d_hi <- chosen$d
       v_hi <- chosen$value
       guard <- 0L
-      while (guard < 4L && chosen$gap > tol && fpa_run_budget_n() < cap) {
+      reserve <- sum(plan$probes[seq_along(ordered) > i]) + plan$mix_evals
+      while (guard < 4L && chosen$gap > tol && fpa_run_budget_n() < cap - reserve) {
         guard <- guard + 1L
         mid <- fpa_objectif_snap((d_lo + d_hi) / 2, lev$min, lev$max, lev$step)
         if (!is.finite(mid) || mid == d_lo || mid == d_hi) break
@@ -333,13 +341,19 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       }
     }
     if (is.null(chosen)) {
-      skipped <- c(skipped, token(lev))
+      unhelpful <- c(unhelpful, token(lev))
       next
     }
     best[[length(best) + 1L]] <- chosen
   }
   n_mix <- min(as.integer(plan$n_mixes), length(best))
-  mixes <- list()
+  # A checked improving probe is already a valid candidate. Do not lose it
+  # merely because subsequent refinement exhausted the engine-run budget.
+  mixes <- lapply(best, function(row) list(
+    levers = list(row$lever), deltas = fpa_impact_one_delta(row$lever, row$d),
+    value = row$value, base = base_v, gap = row$value - target,
+    reason = if (row$gap <= tol) "hit" else "closest", ye_month = ye_month
+  ))
   add_mix <- function(idx, t) {
     parts <- lapply(idx, function(j) {
       lev <- best[[j]]$lever
@@ -361,7 +375,12 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     )
   }
   if (n_mix >= 1L) {
-    for (i in seq_len(n_mix)) add_mix(seq_len(i), 1)
+    for (i in seq_len(n_mix)) {
+      idx <- seq_len(i)
+      span <- sum(vapply(best[idx], function(row) row$value - base_v, numeric(1)))
+      effort <- if (is.finite(span) && abs(span) > 0.5) (target - base_v) / span else 1
+      add_mix(idx, max(0, min(1, effort)))
+    }
     extra <- max(0L, as.integer(plan$mix_evals) - n_mix)
     if (extra > 0L && n_mix >= 1L) {
       for (t in c(0.5, 0.25)) {
@@ -389,7 +408,8 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       evals = runs, runs = runs, gap = NA_real_,
       reachable_lo = if (length(band)) band[[1]] else base_v,
       reachable_hi = if (length(band)) band[[2]] else base_v,
-      mixes = list(), skipped = unique(skipped), plan = plan, inert = list()
+      mixes = list(), skipped = unique(skipped), tested = tested,
+      unhelpful = unhelpful, error = run_error, plan = plan, inert = list()
     ))
   }
   top <- mixes[[1]]
@@ -408,9 +428,39 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     reachable_hi = if (length(band)) band[[2]] else base_v,
     mixes = mixes,
     skipped = unique(skipped),
+    tested = tested,
+    unhelpful = unhelpful,
+    error = run_error,
     plan = plan,
     inert = list()
   )
+}
+
+# Run the search outside Shiny's event loop. Only the small progress file is
+# polled by the session; the worker never writes the company's calculation outputs.
+fpa_impact_job_start <- function(root, args) {
+  if (!requireNamespace("callr", quietly = TRUE)) {
+    stop("Le calcul en arrière-plan nécessite le package R callr.")
+  }
+  progress_path <- tempfile("fpa-search-progress-", fileext = ".rds")
+  worker <- callr::r_bg(function(root, args, progress_path) {
+    if (.Platform$OS.type == "windows") Sys.setlocale("LC_CTYPE", "English_United States.utf8")
+    setwd(root)
+    options(fpa.skip_main = TRUE)
+    if (dir.exists(file.path(root, "R"))) {
+      source("R/fpa-paths.R", encoding = "UTF-8")
+      source("R/fpa-config.R", encoding = "UTF-8")
+      fpa_source_all(root)
+    } else {
+      source("fpa-engine.R", encoding = "UTF-8")
+    }
+    args$progress <- function(done, total) {
+      saveRDS(list(done = done, total = total), progress_path)
+    }
+    do.call(fpa_impact_search, args)
+  }, args = list(root = root, args = args, progress_path = progress_path),
+  supervise = TRUE, stdout = "|", stderr = "|")
+  list(worker = worker, progress_path = progress_path, started = Sys.time())
 }
 
 #' Sensitivity under the same cap and the same rank. Assumption ids only.

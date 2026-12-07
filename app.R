@@ -29583,7 +29583,7 @@ server <- function(input, output, session) {
         .fpa-obj-controls > .form-group { margin-right:28px; }
         .fpa-obj-ask {
           flex:1 1 auto; align-self:center;
-          display:flex; align-items:center; justify-content:center; gap:14px;
+          display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px 14px;
           min-height:34px;
         }
         .fpa-obj-ask .shiny-input-container { display:contents; }
@@ -29596,8 +29596,8 @@ server <- function(input, output, session) {
         }
         .fpa-obj-ask .fpa-obj-run { display:flex; align-items:center; margin:0; }
         .fpa-obj-ask .btn {
-          height:34px; display:inline-flex; align-items:center;
-          padding:0 16px; margin:0;
+          flex:0 0 auto; height:34px; display:inline-flex; align-items:center;
+          padding:0 16px; margin:0; white-space:nowrap;
         }
         .fpa-obj-controls .form-group,
         .fpa-obj-controls .shiny-input-container { margin-bottom:0; }
@@ -29920,12 +29920,16 @@ server <- function(input, output, session) {
               shiny::div(
                 id = "obj_progress", class = "fpa-obj-progress", role = "progressbar",
                 `aria-valuemin` = "0", `aria-valuenow` = "0", `aria-valuemax` = "20",
-                style = "display:none;flex:0 0 100%;width:100%;align-items:center;gap:10px;margin:8px 0 0;",
-                shiny::div(
-                  style = "flex:1 1 auto;height:8px;border-radius:8px;background:#e6edef;overflow:hidden;",
-                  shiny::div(class = "fill", style = "height:100%;width:0;background:#1f4e5f;transition:width .25s ease;")
+                style = "display:none;flex-wrap:wrap;width:100%;align-items:center;gap:8px 10px;margin:8px 0 0;",
+                shiny::span(class = "txt", style = "flex:1 1 auto;font-size:13px;color:#0f2f3a;font-variant-numeric:tabular-nums;white-space:nowrap;"),
+                shiny::actionButton(
+                  "obj_cancel", fpa_screen("obj_cancel"),
+                  style = "background:#fff;color:#8c3a3a;border:1px solid #8c3a3a;border-radius:8px;font-weight:600;"
                 ),
-                shiny::span(class = "txt", style = "font-size:13px;color:#0f2f3a;font-variant-numeric:tabular-nums;white-space:nowrap;")
+                shiny::div(
+                  style = "flex:1 0 100%;height:8px;border-radius:8px;background:#e6edef;overflow:hidden;",
+                  shiny::div(class = "fill", style = "height:100%;width:0;background:#1f4e5f;transition:width .25s ease;")
+                )
               ),
               shiny::tags$script(shiny::HTML(
                 "(function(){function inst(){if(window.fpaObjProgReady)return true;if(!window.Shiny||!Shiny.addCustomMessageHandler)return false;window.fpaObjProgReady=true;Shiny.addCustomMessageHandler('fpa-obj-progress',function(m){var box=document.getElementById('obj_progress');var btn=document.getElementById('obj_run');if(!box)return;if(m&&m.on){var t=Math.max(1,m.total||1);box.style.display='flex';box.querySelector('.fill').style.width=Math.round(100*Math.min(m.done,t)/t)+'%';box.querySelector('.txt').textContent=m.text||'';box.setAttribute('aria-valuenow',String(m.done));box.setAttribute('aria-valuemax',String(t));if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='0.6';btn.style.cursor='wait';}}else{box.style.display='none';if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.style.cursor='';}}});return true;}if(!inst())document.addEventListener('shiny:connected',inst);})();"
@@ -29956,6 +29960,25 @@ server <- function(input, output, session) {
   scn_here <- shiny::reactiveVal(NULL)
   obj_note <- shiny::reactiveVal(NULL)
   obj_mixes <- shiny::reactiveVal(list())
+  obj_job <- new.env(parent = emptyenv())
+  obj_job$active <- NULL
+  obj_cancel <- function() {
+    job <- obj_job$active
+    obj_job$active <- NULL
+    if (!is.null(job)) {
+      if (job$worker$is_alive()) job$worker$kill()
+      unlink(job$progress_path)
+    }
+    invisible(NULL)
+  }
+  session$onSessionEnded(obj_cancel)
+  shiny::observeEvent(input$obj_cancel, {
+    if (is.null(obj_job$active)) return()
+    obj_cancel()
+    shiny::removeNotification("fpa-obj")
+    session$sendCustomMessage("fpa-obj-progress", list(on = FALSE))
+    obj_note(list(ok = FALSE, text = fpa_screen("obj_cancelled")))
+  }, ignoreInit = TRUE)
 
   impact_split_now <- function(p, lv) {
     tokens <- c(paste0("assum:", lv$ids %||% character(0)), paste0("line:", lv$lines %||% character(0)))
@@ -30351,153 +30374,168 @@ server <- function(input, output, session) {
       id = "fpa-obj", duration = NULL, type = "message"
     )
     split <- impact_split_now(p, lv)
-    # Real progress: one step per engine run. The browser disables the button meanwhile.
-    obj_progress <- function(done, total) {
-      session$sendCustomMessage("fpa-obj-progress", list(
-        on = TRUE, done = done, total = total,
-        text = fpa_screen("obj_progress", as.character(done), as.character(total))
-      ))
-    }
-    obj_progress_off <- function() session$sendCustomMessage("fpa-obj-progress", list(on = FALSE))
-    if (identical(mode, "auto")) {
-      pool <- fpa_objectif_parse_levers(split$included, lv)
-      got <- tryCatch(
-        fpa_impact_search(
-          p$config_path, lv$base, lv$keys, pool,
-          target = target, metric = metric, ye_month = ye,
-          other_assum = lapply(now$assum, function(x) 0),
-          other_lines = lapply(now$lines, function(x) 0),
-          tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
-          horizon_months = horizon, progress = obj_progress
-        ),
-        error = function(e) e
-      )
-      obj_progress_off()
+    if (!is.null(obj_job$active)) return()
+    pool <- fpa_objectif_parse_levers(split$included, lv)
+    if (!length(pool)) {
       shiny::removeNotification("fpa-obj")
+      obj_note(list(ok = FALSE, text = fpa_screen("obj_no_lever")))
+      return()
+    }
+    obj_mixes(list())
+    obj_note(NULL)
+    say <- function(text, got) {
+      text <- fpa_impact_footer(text, got$runs, impact_skip_labs(lv, got$skipped %||% character(0)))
+      inert <- impact_skip_labs(lv, got$unhelpful %||% character(0))
+      if (length(inert)) text <- paste(text, fpa_screen("obj_tested_inert", paste(inert, collapse = ", ")))
+      text
+    }
+    complete <- function(got) {
+      session$sendCustomMessage("fpa-obj-progress", list(on = FALSE))
+      shiny::removeNotification("fpa-obj")
+      if (identical(mode, "auto")) {
+        if (inherits(got, "error") || is.null(got)) {
+          obj_mixes(list())
+          detail <- if (inherits(got, "error")) conditionMessage(got) else ""
+          obj_base_fail(list(error = detail))
+          return()
+        }
+        if (identical(got$reason, "base_fail")) {
+          obj_mixes(list())
+          obj_base_fail(got)
+          return()
+        }
+        if (identical(got$reason, "already")) {
+          obj_mixes(list())
+          obj_note(list(ok = TRUE, text = say(fpa_screen("obj_already", eur(got$base), ye_shown), got)))
+          return()
+        }
+        mixes <- got$mixes %||% list()
+        obj_mixes(mixes)
+        if (!length(mixes)) {
+          obj_note(list(
+            ok = FALSE,
+            text = say(
+              obj_with_range(
+                if (impact_flat(got)) {
+                  fpa_screen("impact_noop")
+                } else if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
+                  fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
+                } else {
+                  fpa_screen("obj_mix_none")
+                },
+                got, pool
+              ),
+              got
+            )
+          ))
+          return()
+        }
+        best <- mixes[[1]]
+        gap <- best$gap
+        gap_s <- if (!is.finite(gap)) "\u2014" else paste0(if (gap > 0) "+" else "", eur(gap))
+        obj_note(list(
+          ok = identical(got$reason, "hit") || (is.finite(gap) && abs(gap) <= tol),
+          text = say(
+            fpa_screen(
+              if (length(mixes) == 1L) "obj_mix_ready" else "obj_mixes_ready",
+              as.character(length(mixes)), metric_lab, ye_shown, eur(best$value), gap_s
+            ),
+            got
+          )
+        ))
+        return()
+      }
+      levers <- pool
+      obj_mixes(list())
       if (inherits(got, "error") || is.null(got)) {
-        obj_mixes(list())
         detail <- if (inherits(got, "error")) conditionMessage(got) else ""
         obj_base_fail(list(error = detail))
         return()
       }
       if (identical(got$reason, "base_fail")) {
-        obj_mixes(list())
         obj_base_fail(got)
         return()
       }
       if (identical(got$reason, "already")) {
-        obj_mixes(list())
-        obj_note(list(ok = TRUE, text = fpa_impact_footer(fpa_screen("obj_already", eur(got$base), ye_shown), got$runs, impact_skip_labs(lv, got$skipped))))
+        obj_note(list(ok = TRUE, text = say(fpa_screen("obj_already", eur(got$base), ye_shown), got)))
         return()
       }
-      mixes <- got$mixes %||% list()
-      obj_mixes(mixes)
-      if (!length(mixes)) {
-        obj_note(list(
-          ok = FALSE,
-          text = fpa_impact_footer(
-            obj_with_range(
-              if (impact_flat(got)) {
-                fpa_screen("impact_noop")
-              } else if (is.finite(got$reachable_lo %||% NA_real_) && is.finite(got$reachable_hi %||% NA_real_)) {
-                fpa_screen("obj_infeasible_multi", metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
-              } else {
-                fpa_screen("obj_mix_none")
-              },
-              got, pool
-            ),
-            got$runs, impact_skip_labs(lv, got$skipped)
-          )
-        ))
+      if (identical(got$reason, "range_fail") && is.finite(got$base %||% NA_real_)) {
+        got$reason <- "infeasible"
+        got$reachable_lo <- got$base
+        got$reachable_hi <- got$base
+      }
+      if (identical(got$reason, "infeasible") || identical(got$reason, "no_lever")) {
+        key <- if (length(levers) > 1L) "obj_infeasible_multi" else "obj_infeasible"
+        msg <- if (identical(got$reason, "no_lever")) {
+          fpa_screen("obj_no_lever")
+        } else if (impact_flat(got)) {
+          fpa_screen("impact_noop")
+        } else {
+          fpa_screen(key, metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
+        }
+        hints <- obj_lever_hints(lv, levers, got$inert %||% list(), metric)
+        if (length(hints)) msg <- paste(c(msg, hints), collapse = " ")
+        msg <- obj_with_range(msg, got, levers)
+        obj_note(list(ok = FALSE, text = say(msg, got)))
         return()
       }
-      best <- mixes[[1]]
-      gap <- best$gap
-      gap_s <- if (!is.finite(gap)) "—" else paste0(if (gap > 0) "+" else "", eur(gap))
-      obj_note(list(
-        ok = identical(got$reason, "hit") || (is.finite(gap) && abs(gap) <= tol),
-        text = fpa_impact_footer(
-          fpa_screen(
-            if (length(mixes) == 1L) "obj_mix_ready" else "obj_mixes_ready",
-            as.character(length(mixes)), metric_lab, ye_shown, eur(best$value), gap_s
-          ),
-          got$runs, impact_skip_labs(lv, got$skipped)
-        )
-      ))
+      if (!isTRUE(got$ok) || !length(got$deltas)) {
+        obj_note(list(ok = FALSE, text = fpa_screen("obj_fail")))
+        return()
+      }
+      note_key <- if (identical(got$reason, "hit") || (is.finite(got$gap) && abs(got$gap) <= tol)) "obj_hit" else "obj_closest"
+      obj_commit(
+        p, lv, got$deltas, metric, target, ye, got$value, got$gap, note_key,
+        reset_others = TRUE, inert = got$inert %||% list(),
+        runs = got$runs, skipped_labels = impact_skip_labs(lv, got$skipped),
+        horizon = horizon, base_fin = base_fin, info = info
+      )
+    }
+    job <- tryCatch(fpa_impact_job_start(app_root, list(
+      config_path = p$config_path, base_values = lv$base, keys = lv$keys,
+      levers = pool, target = target, metric = metric, ye_month = ye,
+      other_assum = lapply(now$assum, function(x) 0),
+      other_lines = lapply(now$lines, function(x) 0),
+      tol = tol, rank = split$included, ignored = split$ignored,
+      cap = 20L, horizon_months = horizon
+    )), error = function(e) e)
+    if (inherits(job, "error")) {
+      complete(job)
       return()
     }
-    levers <- fpa_objectif_parse_levers(split$included, lv)
-    if (!length(levers)) {
-      shiny::removeNotification("fpa-obj")
-      obj_mixes(list())
-      obj_note(list(ok = FALSE, text = fpa_screen("obj_no_lever")))
-      return()
-    }
-    # Each click is one mix, comparable with the others. Start from the
-    # projection on screen, not from dials a previous mix left behind.
-    got <- tryCatch(
-      fpa_impact_search(
-        p$config_path, lv$base, lv$keys, levers,
-        target = target, metric = metric, ye_month = ye,
-        other_assum = lapply(now$assum, function(x) 0),
-        other_lines = lapply(now$lines, function(x) 0),
-        tol = tol, rank = split$included, ignored = split$ignored, cap = 20L,
-        horizon_months = horizon, progress = obj_progress
-      ),
-      error = function(e) e
-    )
-    obj_progress_off()
-    shiny::removeNotification("fpa-obj")
-    obj_mixes(list())
-    if (inherits(got, "error") || is.null(got)) {
-      detail <- if (inherits(got, "error")) conditionMessage(got) else ""
-      obj_base_fail(list(error = detail))
-      return()
-    }
-    if (identical(got$reason, "base_fail")) {
-      obj_base_fail(got)
-      return()
-    }
-    if (identical(got$reason, "already")) {
-      obj_note(list(ok = TRUE, text = fpa_impact_footer(fpa_screen("obj_already", eur(got$base), ye_shown), got$runs, impact_skip_labs(lv, got$skipped))))
-      return()
-    }
-    if (identical(got$reason, "range_fail") && is.finite(got$base %||% NA_real_)) {
-      got$reason <- "infeasible"
-      got$reachable_lo <- got$base
-      got$reachable_hi <- got$base
-    }
-    if (identical(got$reason, "infeasible") || identical(got$reason, "no_lever")) {
-      key <- if (length(levers) > 1L) "obj_infeasible_multi" else "obj_infeasible"
-      text <- if (identical(got$reason, "no_lever")) {
-        fpa_screen("obj_no_lever")
-      } else if (impact_flat(got)) {
-        fpa_screen("impact_noop")
+    obj_job$active <- job
+    session$sendCustomMessage("fpa-obj-progress", list(
+      on = TRUE, done = 0L, total = 20L,
+      text = fpa_screen("obj_progress", "0", "20")
+    ))
+    poll <- function() {
+      if (is.null(obj_job$active) || session$isClosed()) return()
+      job$worker$read_output_lines()
+      job$worker$read_error_lines()
+      if (job$worker$is_alive()) {
+        pr <- tryCatch(readRDS(job$progress_path), error = function(e) NULL)
+        if (!is.null(pr)) {
+          elapsed <- as.numeric(difftime(Sys.time(), job$started, units = "secs"))
+          eta <- if (pr$done > 0) ceiling(elapsed / pr$done * (pr$total - pr$done)) else NA_real_
+          label <- if (is.finite(eta)) {
+            fpa_screen("obj_progress_left", as.character(pr$done), as.character(pr$total), as.character(eta))
+          } else {
+            fpa_screen("obj_progress", as.character(pr$done), as.character(pr$total))
+          }
+          session$sendCustomMessage("fpa-obj-progress", list(
+            on = TRUE, done = pr$done, total = pr$total, text = label
+          ))
+        }
+        later::later(function() shiny::withReactiveDomain(session, shiny::isolate(poll())), 0.2)
       } else {
-        fpa_screen(key, metric_lab, ye_shown, eur(got$reachable_lo), eur(got$reachable_hi), eur(target))
+        got <- tryCatch(job$worker$get_result(), error = function(e) e)
+        obj_job$active <- NULL
+        unlink(job$progress_path)
+        complete(got)
       }
-      hints <- obj_lever_hints(lv, levers, got$inert %||% list(), metric)
-      if (length(hints)) text <- paste(c(text, hints), collapse = " ")
-      text <- obj_with_range(text, got, levers)
-      text <- fpa_impact_footer(text, got$runs, impact_skip_labs(lv, got$skipped))
-      obj_note(list(ok = FALSE, text = text))
-      return()
     }
-    if (!isTRUE(got$ok) || !length(got$deltas)) {
-      obj_note(list(ok = FALSE, text = fpa_screen("obj_fail")))
-      return()
-    }
-    note_key <- if (identical(got$reason, "hit") || (is.finite(got$gap) && abs(got$gap) <= tol)) {
-      "obj_hit"
-    } else {
-      "obj_closest"
-    }
-    obj_commit(
-      p, lv, got$deltas, metric, target, ye, got$value, got$gap, note_key,
-      reset_others = TRUE, inert = got$inert %||% list(),
-      runs = got$runs, skipped_labels = impact_skip_labs(lv, got$skipped),
-      horizon = horizon, base_fin = base_fin, info = info
-    )
+    later::later(function() shiny::withReactiveDomain(session, shiny::isolate(poll())), 0.2)
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$obj_apply_mix, {

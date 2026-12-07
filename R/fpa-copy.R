@@ -4184,6 +4184,16 @@ fpa_copy <- list(
   obj_busy = c(fr = "Recherche du levier…", en = "Searching the lever…"),
   obj_busy_auto = c(fr = "Recherche de mixes…", en = "Searching mixes…"),
   obj_progress = c(fr = "Calcul %s / %s", en = "Calculation %s of %s"),
+  obj_progress_left = c(fr = "Calcul %s / %s, environ %s s", en = "Calculation %s of %s, about %s s"),
+  obj_cancel = c(fr = "Annuler", en = "Cancel"),
+  obj_cancelled = c(
+    fr = "Recherche annulée. Les chiffres de référence sont inchangés.",
+    en = "Search cancelled. The reference figures are unchanged."
+  ),
+  obj_tested_inert = c(
+    fr = "Testé, sans effet vers la cible : %s.",
+    en = "Tested, with no effect toward the target: %s."
+  ),
   obj_apply_mix = c(fr = "Ajouter aux scénarios", en = "Add to scenarios"),
   obj_mix_title = c(fr = "Mix %s", en = "Mix %s"),
   obj_mix_none = c(
