@@ -304,7 +304,23 @@ fpa_driver_map_layout <- function(links) {
     links$y_right <- numeric()
     return(links)
   }
-  ord <- order(links$target_line, links$series_name)
+  tier_key <- c(confirmed = 0L, mechanism = 1L, watch = 2L)
+  tr <- if ("tier" %in% names(links)) unname(tier_key[as.character(links$tier)]) else rep(1L, nrow(links))
+  tr[is.na(tr)] <- 3L
+  weak <- rep(FALSE, nrow(links))
+  if (all(c("r", "n", "sig") %in% names(links))) {
+    weak <- vapply(seq_len(nrow(links)), function(i) {
+      kind <- fpa_driver_map_edge_kind(
+        links$r[[i]], links$n[[i]],
+        if ("r_crit" %in% names(links)) links$r_crit[[i]] else NA_real_,
+        links$sig[[i]], links$target_line[[i]], links$series_name[[i]]
+      )
+      kind$kind %in% c("constant", "noise")
+    }, logical(1))
+  }
+  abs_r <- abs(suppressWarnings(as.numeric(if ("r" %in% names(links)) links$r else NA_real_)))
+  abs_r[!is.finite(abs_r)] <- -1
+  ord <- order(links$target_line, weak, tr, -abs_r, links$series_name)
   links <- links[ord, , drop = FALSE]
   links$y_left <- 70 + (seq_len(nrow(links)) - 1) * 72
   lines <- unique(links$target_line)

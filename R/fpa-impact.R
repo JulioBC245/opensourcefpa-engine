@@ -196,6 +196,26 @@ fpa_impact_split_resolve <- function(tokens, split) {
   list(included = inc, ignored = ign)
 }
 
+#' Strongest euro effect of a +10 % move first. A lever with no income effect sorts last.
+fpa_impact_strength_order <- function(tokens, summary) {
+  tokens <- as.character(tokens %||% character(0))
+  tokens <- tokens[nzchar(tokens)]
+  if (!length(tokens)) return(tokens)
+  score <- vapply(tokens, function(token) {
+    parts <- strsplit(token, ":", fixed = TRUE)[[1]]
+    if (length(parts) < 2L || is.null(summary) || !is.data.frame(summary) || !nrow(summary)) return(0)
+    v <- if (identical(parts[[1]], "line")) {
+      summary$up10[as.character(summary$line) == parts[[2]]]
+    } else {
+      summary$up10[as.character(summary$id) == parts[[2]]]
+    }
+    v <- suppressWarnings(as.numeric(v))
+    v <- v[is.finite(v)]
+    if (!length(v)) 0 else max(abs(v))
+  }, numeric(1))
+  tokens[order(-score, tokens)]
+}
+
 fpa_impact_split_write <- function(config, included, ignored) {
   fp <- fpa_local_overlay_path(config)
   overlay <- fpa_impact_overlay_read(config)

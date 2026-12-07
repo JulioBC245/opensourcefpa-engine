@@ -4216,6 +4216,11 @@ fpa_copy <- list(
     en = "Drag the levers to rank them. The ones above are included, in priority order. The ones below are ignored. The calculation stops at 20 calculations."
   ),
   impact_zone_in = c(fr = "Pris en compte dans le calcul", en = "Included in the calculation"),
+  impact_rank_rule = c(
+    fr = "Le plus fort effet d'un mouvement de 10 % sur le résultat d'exploitation est en haut. Un ordre que vous avez enregistré reste en place. Vous pouvez encore glisser une ligne.",
+    en = "The largest effect of a 10% move on operating income is at the top. An order you saved stays in place. You can still drag a row."
+  ),
+  impact_rank_cash = c(fr = "hors résultat", en = "not on income"),
   impact_zone_out = c(fr = "Ignor\u00e9s dans le calcul", en = "Ignored in the calculation"),
   impact_ignore_empty = c(fr = "Glissez ici un levier \u00e0 ignorer.", en = "Drag a lever here to ignore it."),
   impact_ignore = c(fr = "Ignorer", en = "Ignore"),
@@ -4965,6 +4970,10 @@ fpa_copy <- list(
     en = "This tab shows the series together. The diagram links each series to the income-statement line it feeds, then to operating income. The two closed panels below rank the series and ask each one three questions. Click a series to open its card."
   ),
   drv_map_howto = c(fr = "Comment lire ce schéma", en = "How to read this diagram"),
+  drv_map_order = c(
+    fr = "Dans chaque ligne, Confirmé est en haut, puis Mécanisme, puis Veille. Le lien le plus fort, en valeur absolue de r, est le premier de son groupe.",
+    en = "On each line, Confirmed is at the top, then Mechanism, then Watch. The strongest link, by absolute r, is first in its group."
+  ),
   drv_map_fold_links = c(fr = "Liens vers le compte de résultat", en = "Links to the income statement"),
   drv_map_fold_read = c(fr = "Trois questions par série · %s séries", en = "Three questions per series · %s series"),
   drv_map_fold_tiers = c(fr = "Les trois familles de séries", en = "The three families of series"),
