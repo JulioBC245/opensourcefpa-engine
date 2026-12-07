@@ -4387,12 +4387,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
   if (length(absorb_y)) svg_h <- max(svg_h, max(absorb_y - 28 + vapply(names(absorb_y), box_h, numeric(1))) + 12)
   weight_edge <- function(series_name) {
     if (is.null(weight) || !isTRUE(weight$ok)) return("")
-    s <- weight$summary
-    hit <- s[as.character(s$id) == as.character(series_name), , drop = FALSE]
-    if (!nrow(hit)) return("")
-    v <- suppressWarnings(as.numeric(hit$up10[[1]]))
-    if (!is.finite(v)) return("")
-    fpa_shiny_eur_compact(v)
+    fpa_driver_map_weight_euro(series_name, weight$summary)
   }
   svg_edges <- lapply(seq_len(nrow(links)), function(i) {
     g <- links[i, , drop = FALSE]
