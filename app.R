@@ -2856,6 +2856,50 @@ fpa_drv_bilan <- function(g, pil) {
   list(kind = kind, label = label, tip = tip, score = score, np = np, run = run)
 }
 
+#' Whether the forecast reads this series right now.
+#' A saved verdict wins over the engine proposal. A verified formula stays in
+#' the forecast even when the saved verdict is Reject. Possible, a short
+#' history, and an open call are not forced into Oui or Non.
+fpa_shiny_calc_pill <- function(g) {
+  saved_v <- if ("saved_verdict" %in% names(g)) as.character(g$saved_verdict[[1]] %||% "") else ""
+  if (length(saved_v) != 1L || is.na(saved_v)) saved_v <- ""
+  proposal <- as.character(g$verdict[[1]] %||% "")
+  if (length(proposal) != 1L || is.na(proposal)) proposal <- ""
+  if (fpa_shiny_state_flag(g, "state_proved") && identical(proposal, "Reject")) proposal <- "Optional"
+  effective <- if (nzchar(saved_v)) saved_v else proposal
+  reads <- fpa_shiny_state_flag(g, "state_used") || fpa_shiny_state_flag(g, "state_proved")
+  proved <- fpa_shiny_state_flag(g, "state_proved")
+  if (proved) {
+    tip <- if (identical(effective, "Reject")) fpa_screen("drv_calc_yes_reject") else fpa_screen("drv_calc_yes_tip")
+    return(list(kind = "yes", label = fpa_screen("drv_calc_yes"), tip = tip))
+  }
+  if (!nzchar(saved_v) && (fpa_shiny_state_flag(g, "state_failed") || identical(effective, "Optional") || identical(effective, "Needs more history"))) {
+    lab <- if (fpa_shiny_state_flag(g, "state_failed")) fpa_screen("drv_calc_open") else fpa_shiny_verdict_fr(effective)
+    tip <- if (reads) fpa_screen("drv_calc_open_used") else fpa_screen("drv_calc_open_tip")
+    return(list(kind = "mid", label = lab, tip = tip))
+  }
+  if (identical(effective, "Optional") || identical(effective, "Needs more history")) {
+    return(list(
+      kind = "mid",
+      label = fpa_shiny_verdict_fr(effective),
+      tip = fpa_screen("drv_calc_mid_tip", fpa_shiny_verdict_fr(effective))
+    ))
+  }
+  if (identical(effective, "Reject")) {
+    if (reads) {
+      tip <- if (nzchar(saved_v)) fpa_screen("drv_calc_still_tip") else fpa_screen("drv_calc_still_engine")
+      return(list(kind = "still", label = fpa_screen("drv_calc_still"), tip = tip))
+    }
+    return(list(kind = "no", label = fpa_screen("drv_calc_no"), tip = fpa_screen("drv_calc_no_tip")))
+  }
+  if (reads) return(list(kind = "yes", label = fpa_screen("drv_calc_yes"), tip = fpa_screen("drv_calc_yes_tip")))
+  list(
+    kind = "no",
+    label = fpa_screen("drv_calc_no"),
+    tip = if (nzchar(saved_v)) fpa_screen("drv_calc_no_kept") else fpa_screen("drv_calc_no_tip")
+  )
+}
+
 fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
   if (is.null(grades) || !nrow(grades)) {
     return(shiny::tags$p(fpa_screen("loc_no_series_run")))
@@ -2869,6 +2913,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
       shiny::tags$th(class = "fpa-band", fpa_screen("drv_band_proof")),
       shiny::tags$th(colspan = "3", class = "fpa-band fpa-w-first", fpa_screen("drv_band_tests")),
       shiny::tags$th(rowspan = "2", class = "fpa-w-bil fpa-w-first", fpa_drv_term("bilan", fpa_screen("drv_col_bilan"))),
+      shiny::tags$th(rowspan = "2", class = "fpa-w-calc fpa-w-first", fpa_screen("drv_col_calc")),
       shiny::tags$th(rowspan = "2", class = "fpa-w-act")
     ),
     shiny::tags$tr(
@@ -2961,6 +3006,19 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
         shiny::tags$div(class = "fpa-w-sub", avis),
         if (nzchar(formula_note)) shiny::tags$div(class = "fpa-w-sub", formula_note)
       ),
+      {
+        use <- fpa_shiny_calc_pill(g)
+        shiny::tags$td(
+          class = "fpa-w-calc fpa-w-first",
+          `data-label` = fpa_screen("drv_col_calc"),
+          shiny::tags$span(
+            class = paste0("fpa-calc is-", use$kind), tabindex = "0",
+            `data-tip` = use$tip, `aria-label` = use$label,
+            if (identical(use$kind, "yes")) fpa_shiny_check_svg(14),
+            use$label
+          )
+        )
+      },
       shiny::tags$td(
         class = "fpa-w-act",
         shiny::tags$button(
@@ -3002,7 +3060,8 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
       lapply(c("pass", "fail", "expected", "na"), function(s) {
         shiny::tags$span(class = "fpa-w-leg", fpa_drv_pil_icon(s, 15L), fpa_screen(paste0("drv_leg_", s)))
       }),
-      shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_leg_hover"))
+      shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_leg_hover")),
+      shiny::tags$span(class = "fpa-calc-leg", fpa_screen("drv_calc_leg"))
     ),
     shiny::tags$p(style = "color:#3d4c54;font-size:0.9rem;line-height:1.4;margin:0 0 0.6rem;", fpa_screen("drv_formula_note")),
     if (!is.null(formulas) && nrow(formulas)) shiny::tags$details(
@@ -12318,9 +12377,10 @@ ui <- bslib::page_navbar(
       .fpa-work .fpa-w-first { border-left:1px solid #d5dde0; }
       .fpa-work thead .fpa-w-first { border-left:1px solid rgba(255,255,255,0.22); }
       .fpa-work .fpa-w-check { width:2.6rem; text-align:center; color:#1f4e5f; }
-      .fpa-work .fpa-w-name { width:22%; text-align:left; }
-      .fpa-work .fpa-w-pil { width:10.5%; text-align:center; }
-      .fpa-work .fpa-w-bil { width:17%; text-align:left; padding-left:0.9rem; }
+      .fpa-work .fpa-w-name { width:18%; text-align:left; }
+      .fpa-work .fpa-w-pil { width:9.5%; text-align:center; }
+      .fpa-work .fpa-w-bil { width:13%; text-align:left; padding-left:0.7rem; }
+      .fpa-work .fpa-w-calc { width:8.2rem; text-align:left; white-space:nowrap; }
       .fpa-work .fpa-w-act { width:8.5rem; text-align:right; white-space:nowrap; }
       @media (max-width: 520px) {
         .fpa-drv-work .fpa-cap { max-width:100%; }
@@ -12383,6 +12443,16 @@ ui <- bslib::page_navbar(
       .fpa-bil.is-parked { background:#fff; color:#8c3a3a; border-color:#d3a9a9; }
       .fpa-bil.is-weak { background:#fff; color:#8a5a00; border-color:#d9b56a; border-style:dashed; }
       .fpa-bil.is-none { background:#fff; color:#8c3a3a; border-color:#d3a9a9; }
+      .fpa-calc {
+        display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:999px;
+        font-weight:700; font-size:12px; line-height:1.5; cursor:help; border:1px solid transparent;
+      }
+      .fpa-calc svg { flex:0 0 auto; }
+      .fpa-calc.is-yes { background:#1e7a46; color:#fff; }
+      .fpa-calc.is-no { background:#e6eaec; color:#3d4c54; border-color:#c5d0d4; }
+      .fpa-calc.is-mid { background:#fbf3e3; color:#8a5a00; border-color:#d9b56a; }
+      .fpa-calc.is-still { background:#e3eef1; color:#1f4e5f; border-color:#1f4e5f; }
+      .fpa-calc-leg { flex-basis:100%; color:#3d4c54; }
       .fpa-w-legend {
         display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px;
         font-size:12px; color:#3d4c54; margin:0.2rem 0 0.6rem;
@@ -13615,6 +13685,19 @@ ui <- bslib::page_navbar(
       .fpa-fiche-tile.is-na .fpa-fiche-mark { color:#5c6b73; }
       .fpa-fiche-tile p { margin:6px 0 0; font-size:13px; line-height:1.4; color:#1a2b32; }
       .fpa-fiche-status { font-size:13.5px; }
+      .fpa-verdict-pick .shiny-options-group { display:flex; flex-wrap:wrap; gap:8px; }
+      .fpa-verdict-pick .radio { margin:0; position:relative; }
+      .fpa-verdict-pick .radio label {
+        display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;
+        border:1px solid #c5d0d4; border-radius:8px; padding:6px 12px;
+        background:#fff; color:#3d4c54; font-weight:600;
+      }
+      .fpa-verdict-pick .radio input { position:absolute; opacity:0; width:1px; height:1px; }
+      .fpa-verdict-pick .radio:has(input[value=Keep]:checked) label { background:#1e7a46; color:#fff; border-color:#1e7a46; }
+      .fpa-verdict-pick .radio:has(input[value=Optional]:checked) label { background:#c47b2b; color:#fff; border-color:#c47b2b; }
+      .fpa-verdict-pick .radio:has(input[value='Needs more history']:checked) label { background:#5c6b73; color:#fff; border-color:#5c6b73; }
+      .fpa-verdict-pick .radio:has(input[value=Reject]:checked) label { background:#8c3a3a; color:#fff; border-color:#8c3a3a; }
+      .fpa-verdict-pick .radio:has(input:checked) label::before { content:'✓'; font-weight:700; }
     ")),
     shiny::tags$script(HTML("
       (function () {
@@ -31770,10 +31853,13 @@ server <- function(input, output, session) {
         shiny::tags$strong(paste0(fpa_screen("drv_rec_head"), " ")),
         fpa_shiny_recommend_sentence(g, prof, offers)
       ),
-      shiny::radioButtons(
-        "confirm_verdict", fpa_screen("drv_confirm_verdict"),
-        choices = stats::setNames(verdicts, v_lab),
-        selected = picked, width = "100%"
+      shiny::tags$div(
+        class = "fpa-verdict-pick",
+        shiny::radioButtons(
+          "confirm_verdict", fpa_screen("drv_confirm_verdict"),
+          choices = stats::setNames(verdicts, v_lab),
+          selected = picked, width = "100%"
+        )
       ),
       shiny::radioButtons(
         "confirm_lag", fpa_screen("drv_confirm_lag"),
