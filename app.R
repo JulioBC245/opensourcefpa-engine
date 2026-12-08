@@ -3942,7 +3942,11 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
   heat_partial <- fpa_driver_map_heat(grades, "partial")
   heat_euro <- fpa_driver_map_heat(grades, "euro")
   flags <- fpa_driver_map_flags(grades)
-  links <- fpa_driver_map_layout(fpa_driver_map_links(grades))
+  links <- fpa_driver_map_links(grades)
+  if ("tier" %in% names(grades)) {
+    links$tier <- as.character(grades$tier)[match(as.character(links$series_id), as.character(grades$series_id))]
+  }
+  links <- fpa_driver_map_layout(links)
   bottom_r_of <- if ("bottom_r" %in% names(grades)) {
     stats::setNames(suppressWarnings(as.numeric(grades$bottom_r)), as.character(grades$series_id))
   } else {
@@ -4764,6 +4768,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
             class = "fpa-drv-fold-lite",
             shiny::tags$summary(fpa_screen("drv_map_howto")),
             shiny::tags$p(style = "margin-top:0.4rem;", fpa_screen("drv_map_resid")),
+            shiny::tags$p(fpa_screen("drv_map_order")),
             shares_note
           ),
           shiny::tags$script(HTML("
@@ -29360,10 +29365,34 @@ server <- function(input, output, session) {
     }, logical(1))]
     other_ids <- setdiff(lv$ids, day_ids)
     impact_tokens <- c(paste0("assum:", lv$ids), paste0("line:", lv$lines))
+    saved_split <- tryCatch(fpa_impact_split_read(pack()$config), error = function(e) list())
     impact_split <- tryCatch(
-      fpa_impact_split_resolve(impact_tokens, fpa_impact_split_read(pack()$config)),
+      fpa_impact_split_resolve(impact_tokens, saved_split),
       error = function(e) list(included = impact_tokens, ignored = character(0))
     )
+    w_now <- tryCatch(drv_weight(), error = function(e) NULL)
+    if (!isTRUE(saved_split$explicit) && !is.null(w_now) && isTRUE(w_now$ok)) {
+      impact_split$included <- fpa_impact_strength_order(impact_split$included, w_now$summary)
+    }
+    rank_eur <- function(token) {
+      if (is.null(w_now) || !isTRUE(w_now$ok)) return("")
+      parts <- strsplit(as.character(token), ":", fixed = TRUE)[[1]]
+      if (length(parts) < 2L) return("")
+      if (!identical(parts[[1]], "line")) {
+        hit <- w_now$levers[as.character(w_now$levers$id) == parts[[2]], , drop = FALSE]
+        if (nrow(hit) && identical(as.character(hit$status[[1]]), "cash_only")) return(fpa_screen("impact_rank_cash"))
+      }
+      s <- w_now$summary
+      v <- if (identical(parts[[1]], "line")) {
+        s$up10[as.character(s$line) == parts[[2]]]
+      } else {
+        s$up10[as.character(s$id) == parts[[2]]]
+      }
+      v <- suppressWarnings(as.numeric(v))
+      v <- v[is.finite(v)]
+      if (!length(v)) return("")
+      fpa_shiny_eur_compact(v[[1]])
+    }
     impact_labels <- vapply(impact_tokens, function(token) {
       parts <- strsplit(token, ":", fixed = TRUE)[[1]]
       if (length(parts) < 2L) return(token)
@@ -29385,6 +29414,7 @@ server <- function(input, output, session) {
           if (in_zone) "1" else "\u2013"
         ),
         shiny::tags$span(impact_labels[[token]]),
+        shiny::tags$span(class = "fpa-rank-eur", style = "margin-left:8px;color:#5c6b73;font-variant-numeric:tabular-nums;", rank_eur(token)),
         shiny::tags$button(
           type = "button", class = "fpa-rank-arrow", `data-move` = "up",
           `aria-label` = fpa_screen("impact_rank_up"),
@@ -29749,6 +29779,7 @@ server <- function(input, output, session) {
           shiny::tags$div(
             id = "impact-included", class = "fpa-rank-zone",
             shiny::tags$p(class = "fpa-rank-zone-title", fpa_screen("impact_zone_in")),
+            shiny::tags$p(class = "hint", fpa_screen("impact_rank_rule")),
             shiny::tags$ul(
               id = "impact-rank",
               lapply(seq_along(impact_split$included), function(i) {
