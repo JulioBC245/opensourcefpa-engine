@@ -31579,24 +31579,30 @@ server <- function(input, output, session) {
       }
       txt <- function(v) sub(" EUR$", "", vapply(v, fpa_shiny_eur_compact, character(1)))
       hov <- function(v, tag) paste0(s$label, ", ", tag, " : ", vapply(v, fpa_shiny_eur_signed, character(1)), " EUR<extra></extra>")
+      span <- max(abs(c(s$down10, s$up10)), 1)
+      # A short bar hides its amount when Plotly constrains the text. Keep the long bar's
+      # amount inside, and put the shorter ones just outside the bar end.
+      place <- function(v) ifelse(abs(v) >= 0.55 * span, "inside", "outside")
       p <- plotly::plot_ly()
       p <- plotly::add_trace(p, type = "bar", orientation = "h", y = labs, x = s$down10, name = "\u221210 %",
                              marker = list(color = tint(s$down10, TRUE)),
-                             text = txt(s$down10), textposition = "auto", insidetextanchor = "middle",
-                             textfont = list(color = "#0f2f3a"), cliponaxis = FALSE,
+                             text = txt(s$down10), textposition = place(s$down10), insidetextanchor = "middle",
+                             textfont = list(color = "#0f2f3a"),
+                             insidetextfont = list(color = "#0f2f3a"),
+                             outsidetextfont = list(color = "#0f2f3a"),
+                             constraintext = FALSE, cliponaxis = FALSE,
                              hovertemplate = hov(s$down10, "\u221210 %"))
       p <- plotly::add_trace(p, type = "bar", orientation = "h", y = labs, x = s$up10, name = "+10 %",
                              marker = list(color = tint(s$up10, FALSE)),
-                             text = txt(s$up10), textposition = "auto", insidetextanchor = "middle",
+                             text = txt(s$up10), textposition = place(s$up10), insidetextanchor = "middle",
                              insidetextfont = list(color = "#ffffff"), outsidetextfont = list(color = "#0f2f3a"),
-                             cliponaxis = FALSE,
+                             constraintext = FALSE, cliponaxis = FALSE,
                              hovertemplate = hov(s$up10, "+10 %"))
-      span <- max(abs(c(s$down10, s$up10)), 1)
       ann <- lapply(seq_along(labs), function(i) {
         list(
           x = 0, xref = "paper", y = labs[[i]], yref = "y",
           text = labs_draw[[i]], showarrow = FALSE, xanchor = "right",
-          font = list(size = 11, color = "#0f2f3a"), xshift = -4
+          font = list(size = 11, color = "#0f2f3a"), xshift = -42
         )
       })
       plotly::layout(
@@ -31604,10 +31610,10 @@ server <- function(input, output, session) {
         title = list(text = gsub(" : ", "<br>", fpa_screen("wt_tornado_title"), fixed = TRUE),
                      font = list(size = 12, color = "#0f2f3a"), x = 0),
         xaxis = list(title = "", range = c(-1.75 * span, 1.75 * span), zeroline = TRUE, zerolinecolor = "#0f2f3a",
-                     gridcolor = "#e6edef", tickformat = "~s", separatethousands = TRUE),
+                     gridcolor = "#e6edef", tickformat = "~s", separatethousands = TRUE, nticks = 3),
         yaxis = list(title = "", showticklabels = FALSE),
         annotations = ann,
-        margin = list(l = 118, r = 36, t = 52, b = 28),
+        margin = list(l = 156, r = 36, t = 52, b = 28),
         font = list(size = 11),
         separators = ", "
       )
