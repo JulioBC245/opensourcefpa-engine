@@ -4156,7 +4156,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     "font-size:12.5px;padding:8px 10px;text-align:left;white-space:nowrap;"
   )
   num_style <- "padding:6px 10px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;"
-  show_euro_col <- any(links$euro_state == "value")
+  show_euro_col <- nrow(links) > 0L
   link_rows <- lapply(seq_len(nrow(links)), function(i) {
     g <- links[i, , drop = FALSE]
     lag <- suppressWarnings(as.numeric(g$lag))
@@ -4400,12 +4400,12 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     g <- links[i, , drop = FALSE]
     kind <- edge_of(g)
     words <- edge_words(kind)
+    euro_bit <- fpa_driver_map_euro_bit(g$euro, g$euro_state)
     lab <- if (nzchar(words)) {
-      if (identical(as.character(g$euro_state), "value") && is.finite(g$euro)) {
-        paste0(words, " · ", format(round(g$euro), big.mark = " ", scientific = FALSE, trim = TRUE), " EUR")
-      } else words
+      paste0(words, " · ", euro_bit)
     } else {
-      fpa_driver_map_edge_tag(g$r, g$euro, g$euro_state)
+      tag <- fpa_driver_map_edge_tag(g$r, g$euro, g$euro_state)
+      if (!nzchar(tag)) euro_bit else if (grepl("EUR", tag, fixed = TRUE)) tag else paste0(tag, " · ", euro_bit)
     }
     if (!nzchar(lab)) return(NULL)
     is_mech <- identical(kind$kind, "r") && identical(unname(tier_of[as.character(g$series_id)]), "mechanism")
@@ -4596,13 +4596,15 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     sv <- share_in(gate, ln)
     s_lab <- fpa_driver_map_share_txt(if (is_fixed(ln)) 0 else sv)
     v <- suppressWarnings(as.numeric(line_euro[[ln]]))
-    e_lab <- if (length(v) == 1L && is.finite(v)) paste0(format(round(v), big.mark = " ", scientific = FALSE, trim = TRUE), " EUR") else ""
+    priced <- length(v) == 1L && is.finite(v)
+    e_lab <- fpa_driver_map_euro_bit(v, if (priced) "value" else "missing")
     ink <- share_ink(sv, ln)
     shiny::tagList(
       if (nzchar(s_lab)) pill(at$x, at$y, s_lab, ink$bg, ink$fg, "fpa-g-final", line = ln, tip = fpa_screen("drv_tip_part")),
-      if (nzchar(e_lab)) {
-        stroke <- if (v < 0) "#8c3a3a" else "#0f2f3a"
-        pill(at$x, at$y + if (nzchar(s_lab)) 24 else 0, e_lab, stroke, "#ffffff", "fpa-g-final", line = ln)
+      {
+        stroke <- if (!priced) "#e6edef" else if (v < 0) "#8c3a3a" else "#0f2f3a"
+        fg <- if (!priced) "#3d4c54" else "#ffffff"
+        pill(at$x, at$y + if (nzchar(s_lab)) 24 else 0, e_lab, stroke, fg, "fpa-g-final", line = ln)
       }
     )
   })
@@ -31544,13 +31546,19 @@ server <- function(input, output, session) {
       tint <- function(v, soft) {
         if (soft) ifelse(v < -0.5, "#c9a3a3", "#8fb0ba") else ifelse(v < -0.5, "#8c3a3a", "#1f4e5f")
       }
+      txt <- function(v) sub(" EUR$", "", vapply(v, fpa_shiny_eur_compact, character(1)))
       hov <- function(v, tag) paste0(s$label, ", ", tag, " : ", vapply(v, fpa_shiny_eur_signed, character(1)), " EUR<extra></extra>")
       p <- plotly::plot_ly()
       p <- plotly::add_trace(p, type = "bar", orientation = "h", y = labs, x = s$down10, name = "\u221210 %",
                              marker = list(color = tint(s$down10, TRUE)),
+                             text = txt(s$down10), textposition = "auto", insidetextanchor = "middle",
+                             textfont = list(color = "#0f2f3a"), cliponaxis = FALSE,
                              hovertemplate = hov(s$down10, "\u221210 %"))
       p <- plotly::add_trace(p, type = "bar", orientation = "h", y = labs, x = s$up10, name = "+10 %",
                              marker = list(color = tint(s$up10, FALSE)),
+                             text = txt(s$up10), textposition = "auto", insidetextanchor = "middle",
+                             insidetextfont = list(color = "#ffffff"), outsidetextfont = list(color = "#0f2f3a"),
+                             cliponaxis = FALSE,
                              hovertemplate = hov(s$up10, "+10 %"))
       span <- max(abs(c(s$down10, s$up10)), 1)
       ann <- lapply(seq_along(labs), function(i) {
@@ -31564,7 +31572,7 @@ server <- function(input, output, session) {
         p, barmode = "overlay", showlegend = FALSE,
         title = list(text = gsub(" : ", "<br>", fpa_screen("wt_tornado_title"), fixed = TRUE),
                      font = list(size = 12, color = "#0f2f3a"), x = 0),
-        xaxis = list(title = "", range = c(-1.45 * span, 1.7 * span), zeroline = TRUE, zerolinecolor = "#0f2f3a",
+        xaxis = list(title = "", range = c(-1.75 * span, 1.75 * span), zeroline = TRUE, zerolinecolor = "#0f2f3a",
                      gridcolor = "#e6edef", tickformat = "~s", separatethousands = TRUE),
         yaxis = list(title = "", showticklabels = FALSE),
         annotations = ann,
