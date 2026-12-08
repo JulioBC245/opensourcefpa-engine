@@ -297,6 +297,17 @@ fpa_driver_map_round_pct <- function(share) {
   out
 }
 
+#' Compact +10 % amount when the series id is the lever id. A display name does not match.
+fpa_driver_map_weight_euro <- function(series_name, summary) {
+  if (is.null(summary) || !is.data.frame(summary) || !nrow(summary) || !("id" %in% names(summary))) return("")
+  hit <- summary[as.character(summary$id) == as.character(series_name), , drop = FALSE]
+  if (!nrow(hit) || !("up10" %in% names(hit))) return("")
+  v <- suppressWarnings(as.numeric(hit$up10[[1]]))
+  if (length(v) != 1L || !is.finite(v)) return("")
+  if (!exists("fpa_shiny_eur_compact", mode = "function")) return("")
+  fpa_shiny_eur_compact(v)
+}
+
 #' "82 %", "−3 %". NA stays empty.
 fpa_driver_map_share_txt <- function(v) {
   v <- suppressWarnings(as.numeric(v))

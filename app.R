@@ -4385,6 +4385,10 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
   svg_h <- if (nrow(links)) max(links$y_left) + card_h else 80
   if (nrow(links)) svg_h <- max(svg_h, max(links$y_right - 28 + vapply(as.character(links$target_line), box_h, numeric(1))) + 12)
   if (length(absorb_y)) svg_h <- max(svg_h, max(absorb_y - 28 + vapply(names(absorb_y), box_h, numeric(1))) + 12)
+  weight_edge <- function(series_name) {
+    if (is.null(weight) || !isTRUE(weight$ok)) return("")
+    fpa_driver_map_weight_euro(series_name, weight$summary)
+  }
   svg_edges <- lapply(seq_len(nrow(links)), function(i) {
     g <- links[i, , drop = FALSE]
     sid <- as.character(g$series_id)
@@ -4404,12 +4408,17 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     g <- links[i, , drop = FALSE]
     kind <- edge_of(g)
     words <- edge_words(kind)
-    euro_bit <- fpa_driver_map_euro_bit(g$euro, g$euro_state)
+    priced <- identical(as.character(g$euro_state), "value") && is.finite(g$euro)
+    extra <- if (priced) "" else weight_edge(g$series_name)
     lab <- if (nzchar(words)) {
-      paste0(words, " · ", euro_bit)
+      if (priced) {
+        paste0(words, " · ", format(round(g$euro), big.mark = " ", scientific = FALSE, trim = TRUE), " EUR")
+      } else if (nzchar(extra)) {
+        paste0(words, " · ", extra)
+      } else words
     } else {
       tag <- fpa_driver_map_edge_tag(g$r, g$euro, g$euro_state)
-      if (!nzchar(tag)) euro_bit else if (grepl("EUR", tag, fixed = TRUE)) tag else paste0(tag, " · ", euro_bit)
+      if (priced || !nzchar(extra)) tag else if (nzchar(tag)) paste0(tag, " · ", extra) else extra
     }
     if (!nzchar(lab)) return(NULL)
     is_mech <- identical(kind$kind, "r") && identical(unname(tier_of[as.character(g$series_id)]), "mechanism")
@@ -4769,6 +4778,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
             shiny::tags$summary(fpa_screen("drv_map_howto")),
             shiny::tags$p(style = "margin-top:0.4rem;", fpa_screen("drv_map_resid")),
             shiny::tags$p(fpa_screen("drv_map_order")),
+            shiny::tags$p(fpa_screen("drv_map_no_series_euro")),
             shares_note
           ),
           shiny::tags$script(HTML("
