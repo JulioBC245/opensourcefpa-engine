@@ -627,15 +627,31 @@ fpa_cash_floor_write <- function(config, value) {
   overlay$cash_floor
 }
 
+#' One saved radio value, or NA when the file has no 12/18/24 key.
+fpa_horizon_overlay_pick <- function(fp) {
+  if (!nzchar(fp %||% "") || !file.exists(fp)) return(NA_integer_)
+  overlay <- tryCatch(jsonlite::fromJSON(fp, simplifyVector = FALSE), error = function(e) list())
+  got <- suppressWarnings(as.integer(overlay$horizon_months %||% NA_integer_))
+  if (length(got) && is.finite(got[[1]]) && as.integer(got[[1]]) %in% c(12L, 18L, 24L)) {
+    return(as.integer(got[[1]]))
+  }
+  NA_integer_
+}
+
 #' Rolling months past the last close. 12, 18 or 24. Default 18.
+#' A beside file with no horizon key does not hide a horizon saved under _FPA.
 fpa_horizon_months_read <- function(config) {
   fp <- fpa_local_overlay_path(config)
-  v <- 18L
-  if (file.exists(fp)) {
-    overlay <- tryCatch(jsonlite::fromJSON(fp, simplifyVector = FALSE), error = function(e) list())
-    got <- suppressWarnings(as.integer(overlay$horizon_months %||% NA_integer_))
-    if (is.finite(got) && got %in% c(12L, 18L, 24L)) v <- got
+  v <- fpa_horizon_overlay_pick(fp)
+  if (is.na(v) && is.list(config) && !is.null(config$`.config_path`) && nzchar(config$`.config_path`)) {
+    legacy <- file.path(dirname(config$`.config_path`), "_FPA", "fpa-config.local.json")
+    same <- identical(
+      normalizePath(legacy, winslash = "/", mustWork = FALSE),
+      normalizePath(fp, winslash = "/", mustWork = FALSE)
+    )
+    if (!same) v <- fpa_horizon_overlay_pick(legacy)
   }
+  if (!is.finite(v)) v <- 18L
   as.integer(v)
 }
 
