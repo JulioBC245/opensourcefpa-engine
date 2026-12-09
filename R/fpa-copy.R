@@ -4217,8 +4217,12 @@ fpa_copy <- list(
   ),
   impact_zone_in = c(fr = "Pris en compte dans le calcul", en = "Included in the calculation"),
   impact_rank_rule = c(
-    fr = "Le plus fort effet d'un mouvement de 10 % sur le résultat d'exploitation est en haut. Un ordre que vous avez enregistré reste en place. Vous pouvez encore glisser une ligne.",
-    en = "The largest effect of a 10% move on operating income is at the top. An order you saved stays in place. You can still drag a row."
+    fr = "Le plus fort effet d'un mouvement de 10 % sur le résultat d'exploitation est en haut. Seul un glisser fait de votre main est conservé.",
+    en = "The largest effect of a 10% move on operating income is at the top. Only an order you dragged yourself is kept."
+  ),
+  impact_rank_sort = c(
+    fr = "Trier par force",
+    en = "Sort by strength"
   ),
   impact_rank_cash = c(fr = "hors résultat", en = "not on income"),
   impact_zone_out = c(fr = "Ignor\u00e9s dans le calcul", en = "Ignored in the calculation"),

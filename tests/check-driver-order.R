@@ -1,4 +1,4 @@
-# Order: strongest link first on a line, strongest lever first when no saved rank.
+# Order: strongest link first on a line. A saved rank is not a user drag unless impact_user_order is true.
 source("tests/helpers.R", encoding = "UTF-8")
 fpa_test_bootstrap()
 
@@ -34,6 +34,32 @@ s <- data.frame(
 ord <- fpa_impact_strength_order(c("assum:dso", "line:COGS", "line:REV"), s)
 check("revenue lever before a cash lever", identical(ord[[1]], "line:REV"))
 check("cash lever is not first", !identical(ord[[1]], "assum:dso"))
+
+dir <- tempfile("impact-order")
+dir.create(dir)
+cfg_path <- file.path(dir, "fpa-config.json")
+writeLines("{}", cfg_path)
+jsonlite::write_json(
+  list(
+    impact_rank = list("assum:dso", "line:REV"),
+    impact_ignored = list("line:COGS")
+  ),
+  file.path(dir, "fpa-config.local.json"),
+  auto_unbox = TRUE
+)
+split <- fpa_impact_split_read(list(.config_path = cfg_path))
+check("overlay with rank and ignored is explicit", isTRUE(split$explicit))
+check("that overlay is not a user drag", !isTRUE(split$user_order))
+shown <- fpa_impact_display_included(
+  c("assum:dso", "line:REV", "line:COGS"), split, s
+)
+check("strongest lever first despite the saved rank", identical(shown[[1]], "line:REV"))
+split$user_order <- TRUE
+kept <- fpa_impact_display_included(
+  c("assum:dso", "line:REV", "line:COGS"), split, s
+)
+check("a user drag keeps the saved order", identical(kept[[1]], "assum:dso"))
+unlink(dir, recursive = TRUE)
 
 cat("PASS", pass, "FAIL", fail, "\n")
 if (fail) quit(status = 1)

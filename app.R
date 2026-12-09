@@ -29381,8 +29381,8 @@ server <- function(input, output, session) {
       error = function(e) list(included = impact_tokens, ignored = character(0))
     )
     w_now <- tryCatch(drv_weight(), error = function(e) NULL)
-    if (!isTRUE(saved_split$explicit) && !is.null(w_now) && isTRUE(w_now$ok)) {
-      impact_split$included <- fpa_impact_strength_order(impact_split$included, w_now$summary)
+    if (!is.null(w_now) && isTRUE(w_now$ok)) {
+      impact_split$included <- fpa_impact_display_included(impact_tokens, saved_split, w_now$summary)
     }
     rank_eur <- function(token) {
       if (is.null(w_now) || !isTRUE(w_now$ok)) return("")
@@ -29403,6 +29403,20 @@ server <- function(input, output, session) {
       if (!length(v)) return("")
       fpa_shiny_eur_compact(v[[1]])
     }
+    rank_score <- function(token) {
+      if (is.null(w_now) || !isTRUE(w_now$ok)) return(0)
+      parts <- strsplit(as.character(token), ":", fixed = TRUE)[[1]]
+      if (length(parts) < 2L) return(0)
+      s <- w_now$summary
+      v <- if (identical(parts[[1]], "line")) {
+        s$up10[as.character(s$line) == parts[[2]]]
+      } else {
+        s$up10[as.character(s$id) == parts[[2]]]
+      }
+      v <- suppressWarnings(as.numeric(v))
+      v <- v[is.finite(v)]
+      if (!length(v)) 0 else max(abs(v))
+    }
     impact_labels <- vapply(impact_tokens, function(token) {
       parts <- strsplit(token, ":", fixed = TRUE)[[1]]
       if (length(parts) < 2L) return(token)
@@ -29419,6 +29433,7 @@ server <- function(input, output, session) {
         class = if (in_zone) NULL else "is-out",
         draggable = "true",
         `data-id` = token,
+        `data-strength` = rank_score(token),
         shiny::tags$span(
           class = if (in_zone) "fpa-rank-badge" else "fpa-rank-badge is-off",
           if (in_zone) "1" else "\u2013"
@@ -29790,6 +29805,11 @@ server <- function(input, output, session) {
             id = "impact-included", class = "fpa-rank-zone",
             shiny::tags$p(class = "fpa-rank-zone-title", fpa_screen("impact_zone_in")),
             shiny::tags$p(class = "hint", fpa_screen("impact_rank_rule")),
+            shiny::tags$button(
+              type = "button", id = "impact-sort-strength",
+              style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;border-radius:8px;padding:4px 10px;margin:0 0 8px;",
+              fpa_screen("impact_rank_sort")
+            ),
             shiny::tags$ul(
               id = "impact-rank",
               lapply(seq_along(impact_split$included), function(i) {
@@ -29875,15 +29895,30 @@ server <- function(input, output, session) {
                 for (var i = 0; i < items.length; i++) ids.push(items[i].getAttribute('data-id'));
                 return ids;
               }
-              function order() {
+              function send(user) {
                 paint();
-                if (window.Shiny) Shiny.setInputValue('impact_split', {included: idsOf(inn), ignored: idsOf(out)}, {priority: 'event'});
+                if (window.Shiny) Shiny.setInputValue('impact_split', {included: idsOf(inn), ignored: idsOf(out), user: user}, {priority: 'event'});
+              }
+              function order() { send(true); }
+              function sortByForce() {
+                var items = Array.prototype.slice.call(inn.querySelectorAll('li'));
+                items.sort(function (a, b) {
+                  var sa = parseFloat(a.getAttribute('data-strength') || '0');
+                  var sb = parseFloat(b.getAttribute('data-strength') || '0');
+                  if (sb !== sa) return sb - sa;
+                  var ia = a.getAttribute('data-id') || '';
+                  var ib = b.getAttribute('data-id') || '';
+                  return ia < ib ? -1 : (ia > ib ? 1 : 0);
+                });
+                for (var i = 0; i < items.length; i++) inn.appendChild(items[i]);
+                send(false);
               }
               function refuse() { if (note) note.hidden = false; }
               paint();
               board.addEventListener('click', function (ev) {
                 var btn = ev.target.closest ? ev.target.closest('button') : null;
                 if (!btn) return;
+                if (btn.id === 'impact-sort-strength') { sortByForce(); return; }
                 var li = btn.closest('li');
                 if (!li) return;
                 var move = btn.getAttribute('data-move');
@@ -30032,7 +30067,12 @@ server <- function(input, output, session) {
       return(fpa_impact_split_resolve(tokens, list(included = inc, ignored = ign)))
     }
     saved <- tryCatch(fpa_impact_split_read(p$config), error = function(e) list())
-    fpa_impact_split_resolve(tokens, saved)
+    w <- tryCatch(drv_weight(), error = function(e) NULL)
+    resolved <- fpa_impact_split_resolve(tokens, saved)
+    if (!is.null(w) && isTRUE(w$ok)) {
+      resolved$included <- fpa_impact_display_included(tokens, saved, w$summary)
+    }
+    resolved
   }
 
   impact_skip_labs <- function(lv, tokens) {
@@ -30060,7 +30100,7 @@ server <- function(input, output, session) {
     inc <- inc[nzchar(inc)]
     ign <- ign[nzchar(ign) & !ign %in% inc]
     if (!length(inc)) return()
-    fpa_impact_split_write(p$config, inc, ign)
+    fpa_impact_split_write(p$config, inc, ign, user_order = isTRUE(sp$user))
   }, ignoreInit = TRUE)
 
   #' Books past the last close, and the next fiscal close that is still open.
