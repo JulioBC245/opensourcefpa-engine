@@ -9971,10 +9971,16 @@ fpa_shiny_preview_table <- function(df, cap = 200L) {
       class = "fpa-file-edit",
       shiny::tags$thead(shiny::tags$tr(lapply(names(shown), shiny::tags$th))),
       shiny::tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
+        row_lab <- fpa_file_row_label(shown[i, , drop = FALSE])
         shiny::tags$tr(lapply(names(shown), function(nm) {
           v <- shown[[nm]][[i]]
-          label <- if (length(v) != 1L || is.na(v)) "" else as.character(v)
-          shiny::tags$td(class = if (is.numeric(shown[[nm]])) "num" else NULL, label)
+          text <- fpa_file_cell_text(row_lab, v)
+          num_v <- suppressWarnings(as.numeric(v))
+          cls <- c(
+            if (is.numeric(shown[[nm]]) || is.finite(num_v)) "num",
+            if (is.finite(num_v) && num_v < 0) "neg"
+          )
+          shiny::tags$td(class = if (length(cls)) paste(cls, collapse = " ") else NULL, text)
         }))
       }))
     )
@@ -10036,10 +10042,16 @@ fpa_shiny_file_edit_modal <- function(sheet, periode = "", saved = "", kind = "p
             class = "fpa-file-edit",
             shiny::tags$thead(shiny::tags$tr(lapply(names(shown), shiny::tags$th))),
             shiny::tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
+              row_lab <- fpa_file_row_label(shown[i, , drop = FALSE])
               shiny::tags$tr(lapply(names(shown), function(nm) {
                 v <- shown[[nm]][[i]]
-                label <- if (length(v) != 1L || is.na(v)) "" else as.character(v)
-                shiny::tags$td(class = if (is.numeric(shown[[nm]])) "num" else NULL, label)
+                text <- fpa_file_cell_text(row_lab, v)
+                num_v <- suppressWarnings(as.numeric(v))
+                cls <- c(
+                  if (is.numeric(shown[[nm]]) || is.finite(num_v)) "num",
+                  if (is.finite(num_v) && num_v < 0) "neg"
+                )
+                shiny::tags$td(class = if (length(cls)) paste(cls, collapse = " ") else NULL, text)
               }))
             }))
           )
@@ -10068,7 +10080,8 @@ fpa_shiny_file_edit_modal <- function(sheet, periode = "", saved = "", kind = "p
       lapply(seq_along(df), function(j) {
         e <- find_edit(i, j)
         val <- df[[j]][[i]]
-        label <- if (length(val) != 1L || is.na(val)) "" else as.character(val)
+        row_lab <- fpa_file_row_label(df[i, , drop = FALSE])
+        label <- fpa_file_cell_text(row_lab, val)
         if (!is.null(e)) {
           return(shiny::tags$td(
             class = "num",
@@ -12177,12 +12190,16 @@ ui <- bslib::page_navbar(
       }
       .fpa-file-lead { margin:0 0 10px; line-height:1.45; color:#1a2b32; }
       .fpa-file-edit { width:100%; border-collapse:collapse; font-size:13px; }
-      .fpa-file-edit th { text-align:left; background:#1f4e5f; color:#fff; padding:6px 8px; font-weight:600; white-space:nowrap; }
+      .fpa-file-edit th { text-align:left; background:#1f4e5f; color:#fff; padding:6px 8px; font-weight:600; white-space:normal; }
       .fpa-file-edit td {
-        padding:3px 8px; border-bottom:1px solid #e6edef; white-space:nowrap;
-        vertical-align:middle; line-height:20px;
+        padding:3px 8px; border-bottom:1px solid #e6edef; white-space:normal;
+        vertical-align:top; line-height:1.35; max-width:220px;
       }
-      .fpa-file-edit td.num { text-align:right; font-variant-numeric:tabular-nums; }
+      .fpa-file-edit td.num {
+        text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; max-width:none;
+        font-family:Consolas,'Courier New',monospace;
+      }
+      .fpa-file-edit td.num.neg { color:#8c3a3a; }
       .fpa-file-edit tr.is-open td { background:#fdf6ea; padding:2px 7px; }
       .fpa-file-edit .form-group, .fpa-file-edit .shiny-input-container {
         margin:0; width:0 !important; min-width:100%;
