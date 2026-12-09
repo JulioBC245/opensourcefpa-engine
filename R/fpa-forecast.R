@@ -1,19 +1,35 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-forecast.R — Extend the engine past the last actual.
-# LAST CHANGE: 2026-12-03
-# Absent horizon_months means 0: a historical run stays historical.
-# "fy" fills the rest of the fiscal year. A positive integer is a month count.
+# LAST CHANGE: 2026-12-08
+# fpa_horizon_months: a null spec is 0. "fy" fills the rest of the fiscal year.
+# fpa_horizon_resolve: a recalculation uses the 12/18/24 radio (default 18)
+# and still reaches fiscal year-end when that is further. "fy" on the config
+# does not cancel the radio. An explicit override, including 0, wins.
 # A forecast line with neither a mechanism nor an assumption is refused.
 # A zero carried forward is not a forecast.
+
+#' Fiscal year-end month. The company block wins. Top-level keys remain.
+fpa_horizon_fy_end <- function(config) {
+  co <- if (is.list(config) && is.list(config$company)) config$company else NULL
+  raw <- if (!is.null(co)) co$fiscal_year_end_month else NULL
+  fy <- suppressWarnings(as.integer(if (length(raw)) raw[[1]] else NA_integer_))
+  if (!is.finite(fy) && is.list(config)) {
+    fy <- suppressWarnings(as.integer(config$fiscal_year_end_month %||% NA_integer_))
+  }
+  if (!is.finite(fy) && is.list(config)) {
+    fy <- suppressWarnings(as.integer(config$fy_end_month %||% NA_integer_))
+  }
+  if (!is.finite(fy) || fy < 1L || fy > 12L) fy <- 12L
+  as.integer(fy)
+}
 
 fpa_horizon_months <- function(config, periods, override = NULL) {
   spec <- if (!is.null(override)) override else config$horizon_months
   if (is.null(spec) || (length(spec) == 1L && is.na(spec))) return(0L)
   if (is.numeric(spec)) return(max(0L, as.integer(spec)))
   if (!identical(as.character(spec), "fy") || !length(periods)) return(0L)
-  fy_end <- as.integer(config$fiscal_year_end_month %||% config$fy_end_month %||% 12L)
-  if (is.na(fy_end) || fy_end < 1L || fy_end > 12L) fy_end <- 12L
+  fy_end <- fpa_horizon_fy_end(config)
   last <- as.Date(paste0(max(periods), "-01"))
   month <- as.integer(format(last, "%m"))
   year <- as.integer(format(last, "%Y"))
@@ -21,6 +37,19 @@ fpa_horizon_months <- function(config, periods, override = NULL) {
   end <- as.Date(paste0(end_year, sprintf("-%02d-01", fy_end)))
   n <- length(seq(last, end, by = "month")) - 1L
   max(0L, as.integer(n))
+}
+
+#' Months past the last close for a recalculation.
+#' The radio is 12, 18 or 24. Fiscal year-end is a floor. A passed override wins.
+fpa_horizon_resolve <- function(config, periods, override = NULL) {
+  if (!is.null(override)) return(fpa_horizon_months(config, periods, override))
+  if (is.null(periods) || !length(periods)) return(0L)
+  radio <- fpa_horizon_months_read(config)
+  fy_n <- fpa_horizon_months(config, periods, "fy")
+  cfg_n <- 0L
+  spec <- if (is.list(config)) config$horizon_months else NULL
+  if (is.numeric(spec)) cfg_n <- max(0L, as.integer(spec[[1]]))
+  max(as.integer(radio), as.integer(fy_n), cfg_n)
 }
 
 #' Trailing months whose imported amounts are all ~0 are empty columns, not actuals.

@@ -106,21 +106,14 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   }
 
   periods <- NULL
-  empty_tail <- character()
   if (!is.null(mapped) && nrow(mapped)) {
     trimmed <- fpa_drop_empty_tail(mapped)
     mapped <- trimmed$mapped
-    empty_tail <- trimmed$dropped
     periods <- sort(unique(format(as.Date(mapped$period_end), "%Y-%m")))
   }
   actual_periods <- periods
-  horizon_override <- horizon_months
-  if (is.null(horizon_override) && is.null(config$horizon_months) && length(empty_tail)) {
-    # Empty import columns used to stop at fiscal year-end. A seasonal book
-    # needs a longer path: 12, 18 or 24 months past the last close (default 18).
-    horizon_override <- fpa_horizon_months_read(config)
-  }
-  horizon_n <- if (is.null(periods)) 0L else fpa_horizon_months(config, periods, horizon_override)
+  # A file that ends on the last close has no empty tail. The radio still applies.
+  horizon_n <- if (is.null(periods)) 0L else fpa_horizon_resolve(config, periods, horizon_months)
   if (horizon_n > 0L) periods <- fpa_extend_periods(periods, horizon_n)
   forecast_periods <- setdiff(periods %||% character(0), actual_periods %||% character(0))
   closed_through <- if (length(actual_periods)) max(as.character(actual_periods)) else ""
