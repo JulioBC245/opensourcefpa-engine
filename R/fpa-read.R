@@ -166,7 +166,7 @@ fpa_try_excel <- function(path, expect = NULL) {
     found <- fpa_excel_locate(path, expect)
     if (!is.null(found)) return(found)
   }
-  as.data.frame(readxl::read_excel(path), stringsAsFactors = FALSE)
+  as.data.frame(readxl::read_excel(path, .name_repair = "minimal"), stringsAsFactors = FALSE)
 }
 
 #' One header cell, as the wizard stored it.
@@ -260,7 +260,7 @@ fpa_excel_sheet_choice <- function(path, wanted) {
   for (sh in sheets) {
     raw <- tryCatch(
       as.data.frame(
-        readxl::read_excel(path, sheet = sh, col_names = FALSE, n_max = 40),
+        readxl::read_excel(path, sheet = sh, col_names = FALSE, n_max = 40, .name_repair = "minimal"),
         stringsAsFactors = FALSE
       ),
       error = function(e) NULL
@@ -276,7 +276,7 @@ fpa_excel_sheet_choice <- function(path, wanted) {
   }
   raw <- tryCatch(
     as.data.frame(
-      readxl::read_excel(path, sheet = best$sheet, col_names = FALSE),
+      readxl::read_excel(path, sheet = best$sheet, col_names = FALSE, .name_repair = "minimal"),
       stringsAsFactors = FALSE
     ),
     error = function(e) NULL

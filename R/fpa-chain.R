@@ -379,7 +379,7 @@ fpa_chain_wide_month_dates <- function(path, years = integer()) {
     df <- fpa_csv_read_sniff(path, nrows = 5000L)
   } else if (ext %in% c("xlsx", "xlsm", "xls") && requireNamespace("readxl", quietly = TRUE)) {
     df <- tryCatch(
-      as.data.frame(readxl::read_excel(path, n_max = 5000), stringsAsFactors = FALSE),
+      as.data.frame(readxl::read_excel(path, n_max = 5000, .name_repair = "minimal"), stringsAsFactors = FALSE),
       error = function(e) NULL
     )
   }
@@ -403,7 +403,7 @@ fpa_chain_file_dates <- function(path) {
     df <- fpa_csv_read_sniff(path, nrows = 5000L)
   } else if (ext %in% c("xlsx", "xlsm", "xls") && requireNamespace("readxl", quietly = TRUE)) {
     df <- tryCatch(
-      as.data.frame(readxl::read_excel(path, n_max = 5000), stringsAsFactors = FALSE),
+      as.data.frame(readxl::read_excel(path, n_max = 5000, .name_repair = "minimal"), stringsAsFactors = FALSE),
       error = function(e) NULL
     )
   }

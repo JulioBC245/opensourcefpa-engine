@@ -17433,6 +17433,7 @@ ui <- bslib::page_navbar(
 )
 
 server <- function(input, output, session) {
+  screen_busy <- shiny::reactiveVal(FALSE)
   init_cfg <- fpa_shiny_find_config()
   cfg_path <- shiny::reactiveVal(init_cfg)
   boot_lang <- fpa_lang_read_config(init_cfg)
@@ -21604,6 +21605,7 @@ server <- function(input, output, session) {
           shiny::isolate(eval(expr, envir = env)),
           error = function(e) fpa_sync_show(fpa_screen("sync_bad"), conditionMessage(e), waiting = FALSE)
         )
+        screen_busy(FALSE)
       })
     }, 0.2)
   }
@@ -21612,6 +21614,8 @@ server <- function(input, output, session) {
     fpa_sync_later(pull_published())
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$sync_site, {
+    if (isTRUE(screen_busy())) return()
+    screen_busy(TRUE)
     fpa_sync_show(fpa_screen("pm_btn_sync"), fpa_screen("sync_wait_site"), waiting = TRUE)
     fpa_sync_later(pull_published())
   }, ignoreInit = TRUE)
@@ -22411,11 +22415,11 @@ server <- function(input, output, session) {
     raw_node("manual:ledger")
     shiny::showModal(fpa_shiny_raw_modal(cfg, "manual:ledger", edit = TRUE, cash = manual_cash_now()))
   }
-  shiny::observeEvent(plotly::event_data("plotly_click", source = "plot_bridge"), {
-    open_manual_file(plotly::event_data("plotly_click", source = "plot_bridge"))
+  shiny::observeEvent(suppressWarnings(plotly::event_data("plotly_click", source = "plot_bridge")), {
+    open_manual_file(suppressWarnings(plotly::event_data("plotly_click", source = "plot_bridge")))
   }, ignoreNULL = TRUE, ignoreInit = TRUE)
-  shiny::observeEvent(plotly::event_data("plotly_click", source = "pnl_cone"), {
-    open_manual_file(plotly::event_data("plotly_click", source = "pnl_cone"))
+  shiny::observeEvent(suppressWarnings(plotly::event_data("plotly_click", source = "pnl_cone")), {
+    open_manual_file(suppressWarnings(plotly::event_data("plotly_click", source = "pnl_cone")))
   }, ignoreNULL = TRUE, ignoreInit = TRUE)
 
   catchup_sheet <- shiny::reactiveVal(NULL)
@@ -23031,10 +23035,12 @@ server <- function(input, output, session) {
   })
 
   shiny::observeEvent(input$provenance_rerun, {
+    if (isTRUE(screen_busy())) return()
     path <- cfg_path()
     if (!nzchar(path)) path <- fpa_shiny_find_config()
     if (!nzchar(path)) return()
     cfg_path(path)
+    screen_busy(TRUE)
     fpa_sync_show(fpa_screen("nav_sync_busy"), fpa_screen("sync_wait_files"), waiting = TRUE)
     fpa_sync_later({
       got <- tryCatch(
@@ -24821,7 +24827,7 @@ server <- function(input, output, session) {
     output$plot_bridge <- plotly::renderPlotly({
       fig <- fig_cash_bridge()
       if (is.null(fig)) return(plotly::plotly_empty())
-      fig
+      plotly::event_register(fig, "plotly_click")
     })
   } else {
     output$plot_trend <- shiny::renderPlot({
@@ -26620,7 +26626,7 @@ server <- function(input, output, session) {
     output$pnl_cone <- plotly::renderPlotly({
       fig <- fig_pnl_cone()
       if (is.null(fig)) return(plotly::plotly_empty())
-      fig
+      plotly::event_register(fig, "plotly_click")
     })
   }
 
@@ -29258,6 +29264,10 @@ server <- function(input, output, session) {
                      yaxis = list(title = "EUR"), xaxis = list(title = ""))
     })
     output$plot_sensitivity <- plotly::renderPlotly({
+      if (isTRUE(screen_busy())) {
+        p <- plotly::plotly_empty()
+        return(plotly::layout(p, title = fpa_screen("click_busy")))
+      }
       s <- pack()$finance$sensitivity
       if (is.null(s) || !nrow(s) || !"oi_span" %in% names(s)) return(plotly::plotly_empty())
       ord <- order(abs(s$oi_span), decreasing = TRUE)
@@ -30010,7 +30020,7 @@ server <- function(input, output, session) {
                 )
               ),
               shiny::tags$script(shiny::HTML(
-                "(function(){function inst(){if(window.fpaObjProgReady)return true;if(!window.Shiny||!Shiny.addCustomMessageHandler)return false;window.fpaObjProgReady=true;Shiny.addCustomMessageHandler('fpa-obj-progress',function(m){var box=document.getElementById('obj_progress');var btn=document.getElementById('obj_run');if(!box)return;if(m&&m.on){var t=Math.max(1,m.total||1);box.style.display='flex';box.querySelector('.fill').style.width=Math.round(100*Math.min(m.done,t)/t)+'%';box.querySelector('.txt').textContent=m.text||'';box.setAttribute('aria-valuenow',String(m.done));box.setAttribute('aria-valuemax',String(t));if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='0.6';btn.style.cursor='wait';}}else{box.style.display='none';if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.style.cursor='';}}});return true;}if(!inst())document.addEventListener('shiny:connected',inst);})();"
+                "(function(){function inst(){if(window.fpaObjProgReady)return true;if(!window.Shiny||!Shiny.addCustomMessageHandler)return false;window.fpaObjProgReady=true;Shiny.addCustomMessageHandler('fpa-obj-progress',function(m){var box=document.getElementById('obj_progress');var btn=document.getElementById((m&&m.btn)||'obj_run');if(!box)return;if(m&&m.on){var t=Math.max(1,m.total||1);box.style.display='flex';box.querySelector('.fill').style.width=Math.round(100*Math.min(m.done,t)/t)+'%';box.querySelector('.txt').textContent=m.text||'';box.setAttribute('aria-valuenow',String(m.done));box.setAttribute('aria-valuemax',String(t));if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');btn.style.opacity='0.6';btn.style.cursor='wait';}}else{box.style.display='none';if(btn){btn.disabled=false;btn.removeAttribute('aria-busy');btn.style.opacity='';btn.style.cursor='';}}});return true;}if(!inst())document.addEventListener('shiny:connected',inst);})();"
               ))
             ),
             shiny::uiOutput("obj_anchor"),
@@ -30222,11 +30232,13 @@ server <- function(input, output, session) {
   output$obj_run_btn <- shiny::renderUI({
     mode <- as.character(input$obj_mode %||% "manual")
     lab <- if (identical(mode, "auto")) fpa_screen("obj_run_auto") else fpa_screen("obj_run")
+    held <- isTRUE(screen_busy())
     shiny::div(
       class = "fpa-obj-run",
       shiny::actionButton(
-        "obj_run", lab,
-        style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
+        "obj_run", if (held) fpa_screen("click_busy") else lab,
+        style = "background:#1f4e5f;color:#fff;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;",
+        disabled = if (held) NA else NULL
       )
     )
   })
@@ -30441,6 +30453,7 @@ server <- function(input, output, session) {
   }
 
   shiny::observeEvent(input$obj_run, {
+    if (!is.null(obj_job$active) || isTRUE(screen_busy())) return()
     p <- pack()
     lv <- scenario_levers()
     if (!isTRUE(p$ok) || is.null(lv)) return()
@@ -30477,7 +30490,6 @@ server <- function(input, output, session) {
       id = "fpa-obj", duration = NULL, type = "message"
     )
     split <- impact_split_now(p, lv)
-    if (!is.null(obj_job$active)) return()
     pool <- fpa_objectif_parse_levers(split$included, lv)
     if (!length(pool)) {
       shiny::removeNotification("fpa-obj")
@@ -30493,7 +30505,8 @@ server <- function(input, output, session) {
       text
     }
     complete <- function(got) {
-      session$sendCustomMessage("fpa-obj-progress", list(on = FALSE))
+      screen_busy(FALSE)
+      session$sendCustomMessage("fpa-obj-progress", list(on = FALSE, btn = "obj_run"))
       shiny::removeNotification("fpa-obj")
       if (identical(mode, "auto")) {
         if (inherits(got, "error") || is.null(got)) {
@@ -30621,6 +30634,13 @@ server <- function(input, output, session) {
         extra = paste(extra_bits, collapse = " ")
       )
     }
+    screen_busy(TRUE)
+    obj_job$active <- list(starting = TRUE)
+    session$sendCustomMessage("fpa-obj-progress", list(
+      on = TRUE, done = 0L, total = 20L,
+      text = fpa_screen("obj_progress", "0", "20"),
+      btn = "obj_run"
+    ))
     job <- tryCatch(fpa_impact_job_start(app_root, list(
       config_path = p$config_path, base_values = lv$base, keys = lv$keys,
       levers = pool, target = target, metric = metric, ye_month = ye,
@@ -30630,20 +30650,17 @@ server <- function(input, output, session) {
       cap = 20L, horizon_months = horizon
     )), error = function(e) e)
     if (inherits(job, "error")) {
+      obj_job$active <- NULL
       complete(job)
       return()
     }
     obj_job$active <- job
-    session$sendCustomMessage("fpa-obj-progress", list(
-      on = TRUE, done = 0L, total = 20L,
-      text = fpa_screen("obj_progress", "0", "20")
-    ))
     poll <- function() {
       if (is.null(obj_job$active) || session$isClosed()) return()
       job$worker$read_output_lines()
       job$worker$read_error_lines()
       if (job$worker$is_alive()) {
-        pr <- tryCatch(readRDS(job$progress_path), error = function(e) NULL)
+        pr <- fpa_impact_progress_read(job$progress_path)
         if (!is.null(pr)) {
           elapsed <- as.numeric(difftime(Sys.time(), job$started, units = "secs"))
           eta <- if (pr$done > 0) ceiling(elapsed / pr$done * (pr$total - pr$done)) else NA_real_
@@ -30668,6 +30685,7 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$obj_apply_mix, {
+    if (isTRUE(screen_busy())) return()
     p <- pack()
     lv <- scenario_levers()
     mixes <- obj_mixes()
@@ -30680,13 +30698,20 @@ server <- function(input, output, session) {
     held <- impact_books()
     info <- if (!is.null(held)) held$info else fpa_shiny_obj_info(p)
     ye <- m$ye_month %||% info$close
-    # Mixes are solved from a zero board, so applying one clears the other dials.
-    obj_commit(
-      p, lv, m$deltas, metric, target, ye, m$value, m$gap, "obj_applied", reset_others = TRUE,
-      horizon = if (!is.null(held)) held$horizon else NULL,
-      base_fin = if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else NULL,
-      info = info
-    )
+    horizon <- if (!is.null(held)) held$horizon else NULL
+    base_fin <- if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else NULL
+    screen_busy(TRUE)
+    shiny::showNotification(fpa_screen("click_busy"), id = "fpa-apply", duration = NULL, type = "message")
+    later::later(function() shiny::withReactiveDomain(session, {
+      tryCatch(shiny::isolate(
+        obj_commit(
+          p, lv, m$deltas, metric, target, ye, m$value, m$gap, "obj_applied", reset_others = TRUE,
+          horizon = horizon, base_fin = base_fin, info = info
+        )
+      ), error = function(e) obj_note(list(ok = FALSE, text = conditionMessage(e))))
+      screen_busy(FALSE)
+      shiny::removeNotification("fpa-apply")
+    }), 0.05)
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$cash_floor, {
@@ -30941,6 +30966,9 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
 
   output$scn_log_ui <- shiny::renderUI({
+    if (isTRUE(screen_busy())) {
+      return(shiny::tags$p(class = "fpa-scn-busy", fpa_screen("scn_busy_hold")))
+    }
     lv <- scenario_levers()
     fpa_shiny_scn_log_ui(scn_log(), lv, fpa_shiny_scn_read(lv, input))
   })
@@ -31085,31 +31113,44 @@ server <- function(input, output, session) {
   scenario_note <- shiny::reactiveVal("")
 
   shiny::observeEvent(input$run_sensitivity, {
+    if (isTRUE(screen_busy())) return()
     p <- pack()
     if (!isTRUE(p$ok)) return()
     sens_split <- impact_split_now(p, scenario_levers())
-    sens <- tryCatch(
-      fpa_impact_sensitivity(
-        p$config_path, rank = sens_split$included, ignored = sens_split$ignored, cap = 20L, write = TRUE
-      ),
-      error = function(e) e
-    )
-    if (inherits(sens, "error")) {
-      scenario_note(conditionMessage(sens))
-      return()
-    }
-    cur <- pack()
-    cur$finance$sensitivity <- sens$rows
-    pack(cur)
-    scenario_note(fpa_impact_footer(
-      paste0(
-        fpa_screen("loc_sens_written"),
-        "Residu d'interaction ", fpa_shiny_eur(sens$interaction_residual),
-        fpa_screen("loc_eur_together")
-      ),
-      sens$runs,
-      impact_skip_labs(scenario_levers(), sens$skipped)
+    screen_busy(TRUE)
+    shiny::showNotification(fpa_screen("click_busy"), id = "fpa-sens", duration = NULL, type = "message")
+    session$sendCustomMessage("fpa-obj-progress", list(
+      on = TRUE, done = 0L, total = 1L, text = fpa_screen("click_busy"), btn = "run_sensitivity"
     ))
+    later::later(function() shiny::withReactiveDomain(session, {
+      tryCatch(shiny::isolate({
+        sens <- tryCatch(
+          fpa_impact_sensitivity(
+            p$config_path, rank = sens_split$included, ignored = sens_split$ignored, cap = 20L, write = TRUE
+          ),
+          error = function(e) e
+        )
+        if (inherits(sens, "error")) {
+          scenario_note(conditionMessage(sens))
+        } else {
+          cur <- pack()
+          cur$finance$sensitivity <- sens$rows
+          pack(cur)
+          scenario_note(fpa_impact_footer(
+            paste0(
+              fpa_screen("loc_sens_written"),
+              "Residu d'interaction ", fpa_shiny_eur(sens$interaction_residual),
+              fpa_screen("loc_eur_together")
+            ),
+            sens$runs,
+            impact_skip_labs(scenario_levers(), sens$skipped)
+          ))
+        }
+      }), error = function(e) scenario_note(conditionMessage(e)))
+      screen_busy(FALSE)
+      shiny::removeNotification("fpa-sens")
+      session$sendCustomMessage("fpa-obj-progress", list(on = FALSE, btn = "run_sensitivity"))
+    }), 0.05)
   })
 
   output$scenario_result <- shiny::renderText(scenario_note())

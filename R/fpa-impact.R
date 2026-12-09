@@ -597,6 +597,29 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
   )
 }
 
+#' Write the search progress as a finished file. A reader never opens a half-written file.
+fpa_impact_progress_write <- function(path, done, total) {
+  path <- as.character(path %||% "")
+  if (!nzchar(path)) return(invisible(FALSE))
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  tmp <- paste0(path, ".tmp")
+  saveRDS(list(done = as.integer(done), total = as.integer(total)), tmp)
+  if (file.exists(path)) unlink(path)
+  ok <- file.rename(tmp, path)
+  if (!isTRUE(ok)) {
+    file.copy(tmp, path, overwrite = TRUE)
+    unlink(tmp)
+  }
+  invisible(file.exists(path) && !file.exists(tmp))
+}
+
+#' Read progress only when the file is already there. A missing file is not an error.
+fpa_impact_progress_read <- function(path) {
+  path <- as.character(path %||% "")
+  if (!nzchar(path) || !file.exists(path)) return(NULL)
+  tryCatch(suppressWarnings(readRDS(path)), error = function(e) NULL)
+}
+
 # Run the search outside Shiny's event loop. Only the small progress file is
 # polled by the session; the worker never writes the company's calculation outputs.
 fpa_impact_job_start <- function(root, args) {
@@ -616,7 +639,7 @@ fpa_impact_job_start <- function(root, args) {
       source("fpa-engine.R", encoding = "UTF-8")
     }
     args$progress <- function(done, total) {
-      saveRDS(list(done = done, total = total), progress_path)
+      fpa_impact_progress_write(progress_path, done, total)
     }
     do.call(fpa_impact_search, args)
   }, args = list(root = root, args = args, progress_path = progress_path),
