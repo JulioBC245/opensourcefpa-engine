@@ -391,6 +391,43 @@ fpa_read_raw_file <- function(path, expect = NULL) {
   structure(list(error = NULL, path = path, data = df), class = "fpa_read_result")
 }
 
+#' The row label is the first text cell. Numbers in that row are formatted from it.
+fpa_file_row_label <- function(row) {
+  if (!is.data.frame(row) || !ncol(row)) return("")
+  for (j in seq_along(row)) {
+    v <- row[[j]][[1]]
+    if (is.character(v) && length(v) == 1L && !is.na(v) && nzchar(trimws(v))) return(as.character(v))
+  }
+  ""
+}
+
+#' One popup cell. Euro amounts are whole. Margins and growth are percents.
+#' EPS, the share price and the exchange rate keep two decimals. Text stays as written.
+fpa_file_cell_text <- function(label, v) {
+  if (length(v) != 1L || is.na(v)) return("")
+  if (is.character(v)) {
+    raw <- trimws(v)
+    if (!nzchar(raw) || identical(raw, "-")) return(as.character(v))
+    num <- suppressWarnings(as.numeric(raw))
+    if (!is.finite(num)) return(as.character(v))
+    v <- num
+  } else if (!is.numeric(v)) {
+    return(as.character(v))
+  }
+  lab <- tolower(trimws(as.character(label %||% "")))
+  num <- function(x, digits) {
+    format(round(x, digits), nsmall = digits, decimal.mark = ",", big.mark = " ", scientific = FALSE, trim = TRUE)
+  }
+  if (grepl("growth|margin|marge|croissance", lab) || grepl("%$", lab)) {
+    return(paste0(num(100 * v, 1), " %"))
+  }
+  if (grepl("eps|per share|bnpa|exchange rate|share price|taux de change", lab) || grepl("\\bfx\\b", lab)) {
+    return(num(v, 2))
+  }
+  if (grepl("tev/|^p/|price/|shares out", lab)) return(num(v, 2))
+  num(v, 0)
+}
+
 #' Frame shown in the raw-file popup. A CSV keeps its own separator.
 #' fpa_try_csv stays comma-only; this preview does not use it for CSV.
 fpa_raw_preview_frame <- function(path) {
