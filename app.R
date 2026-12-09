@@ -1845,11 +1845,11 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
             shiny::tags$th(style = paste0(head_style, "text-align:left;"), fpa_screen("scn_h_time")),
             shiny::tags$th(style = paste0(head_style, "text-align:left;"), fpa_screen("scn_h_moves")),
             shiny::tags$th(style = head_style, fpa_screen("scn_h_cash")),
-            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap")),
+            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap_proj")),
             shiny::tags$th(style = head_style, fpa_screen("scn_h_oi_fy")),
-            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap")),
+            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap_proj")),
             shiny::tags$th(style = head_style, oi_last_head),
-            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap")),
+            shiny::tags$th(style = head_style, fpa_screen("scn_h_gap_proj")),
             shiny::tags$th(style = head_style, "")
           )),
           shiny::tags$tbody(rows)
@@ -30251,12 +30251,20 @@ server <- function(input, output, session) {
     rows <- lapply(seq_along(mixes), function(i) {
       m <- mixes[[i]]
       gap <- m$gap
-      gap_s <- if (!is.finite(gap)) "—" else paste0(if (gap > 0) "+" else "", eur(gap))
+      gap_s <- if (!is.finite(gap)) "—" else paste0(if (gap > 0) "+" else "", eur(gap), " ", fpa_screen("obj_gap_target"))
+      why <- if (identical(m$why, "cash")) {
+        fpa_screen("obj_mix_why_cash")
+      } else if (identical(m$why, "rev")) {
+        fpa_screen("obj_mix_why_rev")
+      } else {
+        ""
+      }
       shiny::div(
         class = "fpa-obj-mix",
         shiny::span(class = "mix-lab", fpa_screen("obj_mix_title", as.character(i))),
         shiny::span(class = "mix-moves", fpa_shiny_obj_move_lab(m$deltas, lv$keys)),
         shiny::span(class = "mix-val", paste0(eur(m$value), " · ", gap_s)),
+        if (nzchar(why)) shiny::tags$span(class = "mix-why", style = "display:block;color:#3d4c54;font-size:12.5px;margin-top:2px;", why),
         shiny::tags$button(
           type = "button",
           class = "btn btn-sm",
@@ -30298,7 +30306,7 @@ server <- function(input, output, session) {
     }
     bits
   }
-  obj_commit <- function(p, lv, deltas, metric, target, ye, value, gap, note_key, reset_others, inert = list(), runs = NA_real_, skipped_labels = character(0), horizon = NULL, base_fin = NULL, info = NULL) {
+  obj_commit <- function(p, lv, deltas, metric, target, ye, value, gap, note_key, reset_others, inert = list(), runs = NA_real_, skipped_labels = character(0), horizon = NULL, base_fin = NULL, info = NULL, extra = "") {
     now <- fpa_shiny_scn_read(lv, input)
     if (isTRUE(reset_others)) {
       now$assum <- lapply(now$assum, function(x) 0)
@@ -30317,6 +30325,7 @@ server <- function(input, output, session) {
       if (!is.finite(d)) next
       now$lines[[nm]] <- d
       spec <- lv$line_spec[[nm]] %||% list(min = -20, max = 20, step = 5)
+      if (abs(d - round(d)) > 0.05) spec$step <- 0.5
       step <- fpa_objectif_line_step(spec$step %||% 1)
       mn <- suppressWarnings(as.numeric(spec$min %||% -20))
       mx <- suppressWarnings(as.numeric(spec$max %||% 20))
@@ -30349,6 +30358,8 @@ server <- function(input, output, session) {
       hit <- which(is.finite(closes) & closes < floor)
       under_months <- as.character(scen$cash$periode[hit])
     }
+    parts_base <- if (!is.null(base_fin) && !is.null(base_fin$wc)) base_fin else p$finance
+    cash_parts <- fpa_impact_cash_parts(parts_base, scen, info$close)
     entry <- c(
       list(
         at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
@@ -30367,7 +30378,8 @@ server <- function(input, output, session) {
       floor = floor,
       deltas = now,
       dials = fpa_shiny_scn_dial_rows(lv, now, p$finance$pnl, scen$pnl),
-      objectif = list(metric = metric, target = target, ye_month = ye, value = value)
+      objectif = list(metric = metric, target = target, ye_month = ye, value = value),
+      cash_parts = cash_parts
       )
     )
     log <- c(scn_log(), list(entry))
@@ -30383,6 +30395,14 @@ server <- function(input, output, session) {
     inert_labs <- obj_lever_labs(lv, inert %||% list())
     if (length(inert_labs)) text <- paste(text, fpa_screen("obj_inert", paste(inert_labs, collapse = ", ")))
     if (is.finite(runs)) text <- fpa_impact_footer(text, runs, skipped_labels)
+    if (nzchar(extra %||% "")) text <- paste(text, extra)
+    part_bits <- vapply(cash_parts, function(x) is.finite(suppressWarnings(as.numeric(x))), logical(1))
+    if (all(part_bits)) {
+      signed <- function(x) fpa_shiny_eur_signed(x)
+      text <- paste(text, fpa_screen(
+        "obj_parts", signed(cash_parts$ar), signed(cash_parts$ap), signed(cash_parts$inv), signed(cash_parts$tax)
+      ))
+    }
     obj_note(list(
       ok = isTRUE(hit),
       text = text,
@@ -30568,11 +30588,37 @@ server <- function(input, output, session) {
         return()
       }
       note_key <- if (identical(got$reason, "hit") || (is.finite(got$gap) && abs(got$gap) <= tol)) "obj_hit" else "obj_closest"
+      extra_bits <- character(0)
+      used_rows <- Filter(function(L) paste0(L$kind, ":", L$id) %in% as.character(got$used %||% character(0)), pool)
+      used_labs <- obj_lever_labs(lv, used_rows)
+      if (length(used_labs)) extra_bits <- c(extra_bits, fpa_screen("obj_cascade_used", paste(used_labs, collapse = ", ")))
+      stop_key <- switch(
+        as.character(got$stop %||% ""),
+        hit = "obj_stop_hit", range = "obj_stop_range", cap = "obj_stop_cap", ""
+      )
+      if (nzchar(stop_key)) extra_bits <- c(extra_bits, fpa_screen(stop_key))
+      if (identical(metric, "cash_ye") && length(got$signs %||% list())) {
+        lab_of <- function(token) {
+          bits <- strsplit(as.character(token), ":", fixed = TRUE)[[1]]
+          if (length(bits) < 2L) return(as.character(token))
+          if (identical(bits[[1]], "line")) return(fpa_shiny_line_name(bits[[2]]))
+          fpa_scenario_label(bits[[2]], fpa_scenario_find(lv$keys, bits[[2]]))
+        }
+        for (sg in got$signs) {
+          if (!is.finite(sg$plus) || !is.finite(sg$minus)) next
+          extra_bits <- c(extra_bits, fpa_screen(
+            "obj_sign_line", lab_of(sg$token), fpa_shiny_eur_signed(sg$plus), fpa_shiny_eur_signed(sg$minus)
+          ))
+        }
+        rev <- got$signs[["line:REV"]]
+        if (!is.null(rev) && is.finite(rev$minus) && rev$minus > 0.5) extra_bits <- c(extra_bits, fpa_screen("obj_rev_cash"))
+      }
       obj_commit(
         p, lv, got$deltas, metric, target, ye, got$value, got$gap, note_key,
         reset_others = TRUE, inert = got$inert %||% list(),
         runs = got$runs, skipped_labels = impact_skip_labs(lv, got$skipped),
-        horizon = horizon, base_fin = base_fin, info = info
+        horizon = horizon, base_fin = base_fin, info = info,
+        extra = paste(extra_bits, collapse = " ")
       )
     }
     job <- tryCatch(fpa_impact_job_start(app_root, list(
@@ -30694,7 +30740,7 @@ server <- function(input, output, session) {
         ),
         card(
           "gap", fpa_screen("scn_kpi_gap"), paste0(fpa_shiny_eur_signed(delta), " EUR"),
-          fpa_screen("scn_kpi_gap_s"),
+          fpa_screen("scn_gap_proj_s"),
           warn = is.finite(delta) && delta < -0.5
         ),
         card("low", fpa_screen("scn_kpi_low"), paste(fpa_shiny_eur(low_v), "EUR"), low_m),
@@ -31010,12 +31056,24 @@ server <- function(input, output, session) {
         fpa_shiny_scn_dial_trace_ui(dials),
         if (fpa_shiny_scn_has_line_move(e$deltas)) shiny::tags$p(class = "fpa-obj-sens-note", fpa_screen("obj_line_sens")),
         fpa_shiny_scn_align_ui(list(
-          fpa_shiny_scn_pair(fpa_shiny_eur_signed(e$cash_delta), fpa_screen("scn_lab_gap")),
+          fpa_shiny_scn_pair(fpa_shiny_eur_signed(e$cash_delta), fpa_screen("scn_gap_proj_s")),
           "=",
           fpa_shiny_scn_pair(paste(fpa_shiny_eur(e$cash_close), "EUR"), fpa_screen("scn_lab_pass_cash")),
           "−",
           fpa_shiny_scn_pair(paste(fpa_shiny_eur(base_cash), "EUR"), fpa_screen("scn_lab_ref_cash"))
         )),
+        if (!is.null(e$cash_parts) && all(vapply(e$cash_parts, function(x) is.finite(suppressWarnings(as.numeric(x))), logical(1)))) {
+          shiny::tags$p(
+            style = "margin:0 0 12px;color:#3d4c54;font-size:13px;line-height:1.4;",
+            fpa_screen(
+              "obj_parts",
+              fpa_shiny_eur_signed(e$cash_parts$ar),
+              fpa_shiny_eur_signed(e$cash_parts$ap),
+              fpa_shiny_eur_signed(e$cash_parts$inv),
+              fpa_shiny_eur_signed(e$cash_parts$tax)
+            )
+          )
+        },
         fpa_shiny_scn_oi_identities(e, base_oi),
         if (!is.null(b)) fpa_shiny_scn_align_ui(fpa_shiny_scn_bridge_bits(b, fpa_screen("scn_lab_close"))),
         if (!is.null(br)) fpa_shiny_scn_align_ui(fpa_shiny_scn_bridge_bits(br, fpa_screen("scn_lab_ref_close"))),

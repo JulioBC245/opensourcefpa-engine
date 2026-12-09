@@ -4249,15 +4249,15 @@ fpa_copy <- list(
     en = "Note: « %s » starts in %s, after the simulated period (up to %s): no effect on this period."
   ),
   obj_mix_ready = c(
-    fr = "%s mix pour %s en %s. Le plus proche atteint %s EUR (écart %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
+    fr = "%s mix pour %s en %s. Le plus proche atteint %s EUR (écart à la cible %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
     en = "%s mix for %s in %s. The closest reaches %s EUR (gap %s). Add a mix to the scenarios to set it on the dials."
   ),
   obj_mixes_ready = c(
-    fr = "%s mixes pour %s en %s. Le plus proche atteint %s EUR (écart %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
+    fr = "%s mixes pour %s en %s. Le plus proche atteint %s EUR (écart à la cible %s). Ajoutez un mix aux scénarios pour le poser sur les curseurs.",
     en = "%s mixes for %s in %s. The closest reaches %s EUR (gap %s). Add a mix to the scenarios to set it on the dials."
   ),
   obj_applied = c(
-    fr = "Mix ajouté aux scénarios pour %s en %s : %s. Résultat %s EUR (écart %s). Les autres curseurs sont remis à zéro.",
+    fr = "Mix ajouté aux scénarios pour %s en %s : %s. Résultat %s EUR (écart à la cible %s). Les autres curseurs sont remis à zéro.",
     en = "Mix added to the scenarios for %s in %s: %s. Result %s EUR (gap %s). The other dials are reset to zero."
   ),
   obj_no_lever = c(
@@ -4265,7 +4265,7 @@ fpa_copy <- list(
     en = "Tick at least one lever."
   ),
   obj_hit = c(
-    fr = "Pour %s en %s : %s. Atteint %s EUR (écart %s). Les autres curseurs sont remis à zéro.",
+    fr = "Pour %s en %s : %s. Atteint %s EUR (écart à la cible %s). Les autres curseurs sont remis à zéro.",
     en = "For %s in %s: %s. Reaches %s EUR (gap %s). The other dials are reset to zero."
   ),
   obj_inert = c(
@@ -4277,9 +4277,48 @@ fpa_copy <- list(
     en = "The unticked lines that move this figure: %s."
   ),
   obj_closest = c(
-    fr = "Dans la plage du curseur, le plus proche pour %s en %s est %s → %s EUR (écart %s). La cible %s EUR n'est pas atteinte.",
+    fr = "Dans la plage du curseur, le plus proche pour %s en %s est %s → %s EUR (écart à la cible %s). La cible %s EUR n'est pas atteinte.",
     en = "Within the dial range, the closest for %s in %s is %s → %s EUR (gap %s). Target %s EUR is not reached."
   ),
+  obj_gap_target = c(fr = "écart à la cible", en = "gap to the target"),
+  obj_cascade_used = c(
+    fr = "Leviers utilisés, dans l'ordre : %s.",
+    en = "Levers used, in order: %s."
+  ),
+  obj_stop_hit = c(
+    fr = "La recherche s'arrête : la cible est atteinte.",
+    en = "The search stops: the target is reached."
+  ),
+  obj_stop_range = c(
+    fr = "La recherche s'arrête : la plage des leviers classés est épuisée.",
+    en = "The search stops: the ranked levers are at the end of their range."
+  ),
+  obj_stop_cap = c(
+    fr = "La recherche s'arrête : le plafond de 20 calculs est atteint.",
+    en = "The search stops: the cap of 20 calculations is reached."
+  ),
+  obj_rev_cash = c(
+    fr = "Une baisse du chiffre d'affaires augmente la trésorerie de fin d'année : les ventes des mois ouverts restent en créances, et la baisse de ces créances libère plus de trésorerie que le résultat cédé.",
+    en = "A cut in revenue raises year-end cash: open-month sales stay in receivables, and the fall in those receivables releases more cash than the result given up."
+  ),
+  obj_sign_line = c(
+    fr = "%s : +1 %% donne %s EUR de trésorerie, -1 %% donne %s EUR.",
+    en = "%s: +1 %% moves cash by %s EUR, -1 %% moves cash by %s EUR."
+  ),
+  obj_mix_why_cash = c(
+    fr = "Ce mix passe par les leviers de trésorerie avant une baisse du chiffre d'affaires.",
+    en = "This mix uses the cash levers before a revenue cut."
+  ),
+  obj_mix_why_rev = c(
+    fr = "Le chiffre d'affaires bouge parce que les leviers de trésorerie classés devant lui ne suffisent pas.",
+    en = "Revenue moves because the cash levers ranked ahead of it are not enough."
+  ),
+  obj_parts = c(
+    fr = "Écart de trésorerie à la projection : clients %s, fournisseurs %s, stocks %s, impôt %s.",
+    en = "Cash gap to the projection: receivables %s, payables %s, stock %s, tax %s."
+  ),
+  scn_h_gap_proj = c(fr = "Écart à la projection", en = "Gap to the projection"),
+  scn_gap_proj_s = c(fr = "Écart à la projection", en = "Gap to the projection"),
   obj_already = c(
     fr = "La base atteint déjà la cible (%s EUR en %s).",
     en = "The base already meets the target (%s EUR in %s)."
