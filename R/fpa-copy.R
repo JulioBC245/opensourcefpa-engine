@@ -4185,6 +4185,11 @@ fpa_copy <- list(
   obj_busy_auto = c(fr = "Recherche de mixes…", en = "Searching mixes…"),
   obj_progress = c(fr = "Calcul %s / %s", en = "Calculation %s of %s"),
   obj_progress_left = c(fr = "Calcul %s / %s, environ %s s", en = "Calculation %s of %s, about %s s"),
+  click_busy = c(fr = "En cours…", en = "Working…"),
+  scn_busy_hold = c(
+    fr = "Calcul en cours. La barre et la toile reviennent quand il se termine.",
+    en = "Calculation in progress. The bar and the canvas come back when it finishes."
+  ),
   obj_cancel = c(fr = "Annuler", en = "Cancel"),
   obj_cancelled = c(
     fr = "Recherche annulée. Les chiffres de référence sont inchangés.",
