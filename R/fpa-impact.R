@@ -64,6 +64,8 @@ fpa_impact_order <- function(levers, rank = NULL) {
 }
 
 #' k points on the lever grid, always including an end. One point is the far end.
+#' Two or more points always include the first step up and the first step down,
+#' so a +1 % and a -1 % effect is a measured point, not a guess.
 fpa_impact_probe_points <- function(lev, k) {
   k <- as.integer(k %||% 0L)
   if (k < 1L) return(numeric(0))
@@ -78,8 +80,77 @@ fpa_impact_probe_points <- function(lev, k) {
   if (!length(grid)) return(numeric(0))
   if (k == 1L) return(grid[[which.max(abs(grid))]])
   if (k >= length(grid)) return(as.numeric(grid))
+  step <- min(abs(grid))
+  near <- unique(as.numeric(grid[abs(abs(grid) - step) < 1e-8]))
+  if (k >= 2L && length(near)) {
+    if (length(near) > k) near <- near[seq_len(k)]
+    left <- k - length(near)
+    rest <- grid[!grid %in% near]
+    if (left <= 0L || !length(rest)) return(as.numeric(near))
+    if (left >= length(rest)) return(sort(as.numeric(c(near, rest))))
+    idx <- unique(as.integer(round(seq(1, length(rest), length.out = left))))
+    return(sort(as.numeric(c(near, rest[idx]))))
+  }
   idx <- unique(as.integer(round(seq(1, length(grid), length.out = k))))
   as.numeric(grid[idx])
+}
+
+#' Closest scored point on each side of the target. NULL when a side is missing.
+#' under is at or below the target. over is at or above it. The deltas are not ordered.
+fpa_impact_bracket <- function(scored, target) {
+  ok <- Filter(function(s) is.finite(s$value) && is.finite(s$d), scored %||% list())
+  if (!length(ok)) return(NULL)
+  below <- Filter(function(s) s$value <= target + 1e-6, ok)
+  above <- Filter(function(s) s$value >= target - 1e-6, ok)
+  if (!length(below) || !length(above)) return(NULL)
+  under <- below[[which.max(vapply(below, function(s) s$value, numeric(1)))]]
+  over <- above[[which.min(vapply(above, function(s) s$value, numeric(1)))]]
+  if (!is.finite(under$d) || !is.finite(over$d) || abs(over$d - under$d) < 1e-9) return(NULL)
+  list(under = under, over = over)
+}
+
+#' Next try between two deltas. A whole tick when one fits, otherwise half a tick.
+fpa_impact_mid <- function(d_lo, d_hi, lev) {
+  raw <- (as.numeric(d_lo) + as.numeric(d_hi)) / 2
+  mid <- fpa_objectif_snap(raw, lev$min, lev$max, lev$step)
+  if (is.finite(mid) && abs(mid - d_lo) > 1e-9 && abs(mid - d_hi) > 1e-9) return(as.numeric(mid))
+  half <- round(raw * 2) / 2
+  if (!is.finite(half) || abs(half - d_lo) < 1e-9 || abs(half - d_hi) < 1e-9) return(NA_real_)
+  lo <- suppressWarnings(as.numeric(lev$min))
+  hi <- suppressWarnings(as.numeric(lev$max))
+  if (is.finite(lo) && half < lo - 1e-9) return(NA_real_)
+  if (is.finite(hi) && half > hi + 1e-9) return(NA_real_)
+  as.numeric(half)
+}
+
+#' Cash effect of the working-capital stocks and of tax, case minus base, through ye_month.
+#' Receivables and stock bind cash. Payables release it. Tax is the change in tax, which is zero when the tax line is held.
+fpa_impact_cash_parts <- function(base, case, ye_month) {
+  empty <- list(ar = NA_real_, ap = NA_real_, inv = NA_real_, tax = NA_real_)
+  if (is.null(base) || is.null(case)) return(empty)
+  ye <- as.character(ye_month %||% "")
+  bal <- function(res, id) {
+    wc <- res$wc
+    if (is.null(wc)) return(NA_real_)
+    v <- wc[[id]]
+    if (is.null(v)) return(NA_real_)
+    if (nzchar(ye) && ye %in% names(v)) return(suppressWarnings(as.numeric(v[[ye]])))
+    suppressWarnings(as.numeric(v[[length(v)]]))
+  }
+  tax_sum <- function(res) {
+    pnl <- res$pnl
+    if (is.null(pnl) || !"TAX" %in% names(pnl)) return(NA_real_)
+    per <- as.character(pnl$periode %||% character(0))
+    tax <- suppressWarnings(as.numeric(pnl$TAX))
+    if (nzchar(ye) && length(per) == length(tax)) tax <- tax[per <= ye]
+    sum(tax, na.rm = TRUE)
+  }
+  list(
+    ar = -(bal(case, "AR") - bal(base, "AR")),
+    ap = bal(case, "AP") - bal(base, "AP"),
+    inv = -(bal(case, "INV") - bal(base, "INV")),
+    tax = -(tax_sum(case) - tax_sum(base))
+  )
 }
 
 fpa_impact_one_delta <- function(lev, d) {
@@ -311,6 +382,21 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
   tested <- character(0)
   unhelpful <- character(0)
   seen <- c(base_v)
+  signs <- list()
+  sign_step <- function(lev) {
+    st <- suppressWarnings(as.numeric(lev$step))
+    if (!is.finite(st) || st <= 0) st <- 1
+    if (identical(lev$kind, "line")) st <- min(st, 1)
+    st
+  }
+  note_sign <- function(lev, d, v) {
+    st <- sign_step(lev)
+    if (abs(abs(d) - st) > 1e-6 || !is.finite(v)) return()
+    key <- token(lev)
+    cur <- signs[[key]] %||% list(token = key, plus = NA_real_, minus = NA_real_)
+    if (d > 0) cur$plus <- v - base_v else cur$minus <- v - base_v
+    signs[[key]] <<- cur
+  }
   for (i in seq_along(ordered)) {
     k <- plan$probes[[i]]
     if (k < 1L) next
@@ -322,10 +408,13 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     tested <- c(tested, token(lev))
     pts <- fpa_impact_probe_points(lev, k)
     chosen <- NULL
+    scored <- list()
     for (d in pts) {
       v <- score(fpa_impact_one_delta(lev, d))
       if (!is.finite(v)) next
       seen <- c(seen, v)
+      note_sign(lev, d, v)
+      scored[[length(scored) + 1L]] <- list(d = d, value = v)
       help <- if (target > base_v) v - base_v else base_v - v
       if (!is.finite(help) || help <= 0.5) next
       gap <- abs(v - target)
@@ -333,31 +422,29 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
         chosen <- list(lever = lev, d = d, value = v, help = help, gap = gap)
       }
     }
-    # A nearby target sits between zero and the best probe. Walk that interval.
-    if (!is.null(chosen) && chosen$gap > tol) {
-      d_lo <- 0
-      d_hi <- chosen$d
-      v_hi <- chosen$value
+    # The target can sit between two probes that are both away from zero.
+    # Walk that bracket, and use half a tick when the two ticks are adjacent.
+    bracket <- fpa_impact_bracket(scored, target)
+    if (!is.null(bracket) && (is.null(chosen) || chosen$gap > tol)) {
+      under <- bracket$under
+      over <- bracket$over
       guard <- 0L
-      reserve <- sum(plan$probes[seq_along(ordered) > i]) + plan$mix_evals
-      while (guard < 4L && chosen$gap > tol && fpa_run_budget_n() < cap - reserve) {
+      # Later levers keep their probe runs. The mix budget pays for this bracket.
+      reserve <- sum(plan$probes[seq_along(ordered) > i])
+      while (guard < 4L && (is.null(chosen) || chosen$gap > tol) && fpa_run_budget_n() < cap - reserve) {
         guard <- guard + 1L
-        mid <- fpa_objectif_snap((d_lo + d_hi) / 2, lev$min, lev$max, lev$step)
-        if (!is.finite(mid) || mid == d_lo || mid == d_hi) break
+        mid <- fpa_impact_mid(under$d, over$d, lev)
+        if (!is.finite(mid)) break
         v <- score(fpa_impact_one_delta(lev, mid))
         if (!is.finite(v)) break
         seen <- c(seen, v)
+        note_sign(lev, mid, v)
         gap <- abs(v - target)
         help <- if (target > base_v) v - base_v else base_v - v
-        if (is.finite(help) && help > 0.5 && gap < chosen$gap) {
+        if (is.finite(help) && help > 0.5 && (is.null(chosen) || gap < chosen$gap)) {
           chosen <- list(lever = lev, d = mid, value = v, help = help, gap = gap)
         }
-        if ((v - target) * (v_hi - target) <= 0) {
-          d_lo <- mid
-        } else {
-          d_hi <- mid
-          v_hi <- v
-        }
+        if (v <= target) under <- list(d = mid, value = v) else over <- list(d = mid, value = v)
       }
     }
     if (is.null(chosen)) {
@@ -369,15 +456,39 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
   n_mix <- min(as.integer(plan$n_mixes), length(best))
   # A checked improving probe is already a valid candidate. Do not lose it
   # merely because subsequent refinement exhausted the engine-run budget.
-  mixes <- lapply(best, function(row) list(
-    levers = list(row$lever), deltas = fpa_impact_one_delta(row$lever, row$d),
-    value = row$value, base = base_v, gap = row$value - target,
-    reason = if (row$gap <= tol) "hit" else "closest", ye_month = ye_month
-  ))
+  mix_why <- function(deltas) {
+    ids <- c(names(deltas$assum), names(deltas$lines))
+    rev_d <- suppressWarnings(as.numeric(deltas$lines$REV %||% NA_real_))
+    if (is.finite(rev_d) && rev_d < -0.05) return("rev")
+    if (any(ids %in% c("dso", "dpo", "dio", "COGS"))) return("cash")
+    ""
+  }
+  lead_set <- FALSE
+  mixes <- lapply(best, function(row) {
+    deltas <- fpa_impact_one_delta(row$lever, row$d)
+    lead <- FALSE
+    # Manual mode keeps the first ranked lever that reaches the target.
+    if (!lead_set && is.finite(row$gap) && row$gap <= tol) {
+      lead <- TRUE
+      lead_set <<- TRUE
+    }
+    list(
+      levers = list(row$lever), deltas = deltas,
+      value = row$value, base = base_v, gap = row$value - target,
+      reason = if (row$gap <= tol) "hit" else "closest",
+      why = mix_why(deltas), lead = lead, ye_month = ye_month
+    )
+  })
   add_mix <- function(idx, t) {
     parts <- lapply(idx, function(j) {
       lev <- best[[j]]$lever
-      d <- fpa_objectif_snap(t * best[[j]]$d, lev$min, lev$max, lev$step)
+      raw <- t * best[[j]]$d
+      snapped <- fpa_objectif_snap(raw, lev$min, lev$max, lev$step)
+      d <- if (is.finite(raw) && abs(snapped - raw) > 0.2 && abs(raw - round(raw * 2) / 2) < 1e-6) {
+        round(raw * 2) / 2
+      } else {
+        snapped
+      }
       fpa_impact_one_delta(lev, d)
     })
     deltas <- fpa_impact_merge_deltas(parts)
@@ -391,6 +502,8 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       base = base_v,
       gap = v - target,
       reason = if (abs(v - target) <= tol) "hit" else "closest",
+      why = mix_why(deltas),
+      lead = FALSE,
       ye_month = ye_month
     )
   }
@@ -412,9 +525,16 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     }
   }
   if (length(mixes)) {
+    # A cash lever ranks ahead of a revenue cut when the gaps are the same.
     ord <- order(
+      vapply(mixes, function(m) if (isTRUE(m$lead)) 0L else 1L, integer(1)),
       vapply(mixes, function(m) if (identical(m$reason, "hit")) 0L else 1L, integer(1)),
-      vapply(mixes, function(m) abs(m$gap %||% Inf), numeric(1))
+      vapply(mixes, function(m) abs(m$gap %||% Inf), numeric(1)),
+      vapply(mixes, function(m) if (identical(m$why, "rev")) 1L else 0L, integer(1)),
+      vapply(mixes, function(m) {
+        ids <- c(names(m$deltas$assum), names(m$deltas$lines))
+        -sum(ids %in% c("dso", "dpo", "dio", "COGS"))
+      }, numeric(1))
     )
     mixes <- mixes[ord]
     if (length(mixes) > n_mix) mixes <- mixes[seq_len(n_mix)]
@@ -429,10 +549,14 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
       reachable_lo = if (length(band)) band[[1]] else base_v,
       reachable_hi = if (length(band)) band[[2]] else base_v,
       mixes = list(), skipped = unique(skipped), tested = tested,
-      unhelpful = unhelpful, error = run_error, plan = plan, inert = list()
+      unhelpful = unhelpful, error = run_error, plan = plan, inert = list(),
+      signs = signs, stop = if (runs >= cap) "cap" else "range", used = character(0)
     ))
   }
   top <- mixes[[1]]
+  used <- character(0)
+  if (length(names(top$deltas$lines))) used <- c(used, paste0("line:", names(top$deltas$lines)))
+  if (length(names(top$deltas$assum))) used <- c(used, paste0("assum:", names(top$deltas$assum)))
   list(
     ok = TRUE,
     reason = if (any(vapply(mixes, function(m) identical(m$reason, "hit"), logical(1)))) "hit" else "closest",
@@ -452,7 +576,10 @@ fpa_impact_search <- function(config_path, base_values, keys, levers,
     unhelpful = unhelpful,
     error = run_error,
     plan = plan,
-    inert = list()
+    inert = list(),
+    signs = signs,
+    stop = if (is.finite(top$gap) && abs(top$gap) <= tol) "hit" else if (runs >= cap) "cap" else "range",
+    used = used
   )
 }
 
