@@ -164,6 +164,21 @@ fpa_pnl_cone_year <- function(base, open = character()) {
   years[[length(years)]]
 }
 
+#' How one month is drawn on the income-statement cone.
+#' A closed month is "bank". The open month that contains today is "split".
+#' Every other open month is "fan", including one whose last day is already past.
+fpa_cone_month_role <- function(periode, open = character(), today = Sys.Date()) {
+  periode <- substr(as.character(periode %||% ""), 1, 7)
+  if (!grepl("^[0-9]{4}-[0-9]{2}$", periode)) return("bank")
+  today <- as.Date(today)
+  if (length(today) != 1L || is.na(today)) return("bank")
+  if (!periode %in% substr(as.character(open), 1, 7)) return("bank")
+  start <- as.Date(paste0(periode, "-01"))
+  end <- seq(start, by = "month", length.out = 2L)[[2]] - 1
+  if (today >= start && today <= end) return("split")
+  "fan"
+}
+
 #' First day of the cone year. An empty or non-year string is a missing date,
 #' never a parse error.
 fpa_cone_year_start <- function(year) {

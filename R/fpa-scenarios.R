@@ -52,6 +52,20 @@ fpa_scenario_unfav_dir <- function(id) {
   "down"
 }
 
+#' Revenue widths that have no driver box. Occupancy carries taux_utilisation and the rate box carries tarif.
+fpa_scenario_rev_extra <- function(ranges, case_id) {
+  if (!case_id %in% c("low", "high") || is.null(ranges) || !nrow(ranges)) return(1)
+  extra <- 1
+  for (k in seq_len(nrow(ranges))) {
+    id <- as.character(ranges$id[[k]])
+    if (id %in% c("taux_utilisation", "tarif")) next
+    if (!identical(fpa_scenario_line_of(id), "REV")) next
+    pct <- if (identical(case_id, "low")) ranges$low_pct[[k]] else ranges$high_pct[[k]]
+    extra <- extra * fpa_scenario_input_factor(id, pct, case_id)
+  }
+  extra
+}
+
 #' Multiplier on the input. low = unfavourable, high = favourable, base = 1.
 fpa_scenario_input_factor <- function(id, pct, case_id) {
   if (!identical(case_id, "low") && !identical(case_id, "high")) return(1)
