@@ -4,6 +4,136 @@
 # LAST CHANGE: 2026-09-30 — raw popup reads a CSV with its own separator
 # Grain honesty: never interpolate annual into monthly.
 
+# Parsed workbook grids, reused until the file size or modification time changes.
+# The directory is outside the project, so a cache file is never written beside the books.
+.fpa_excel_mem <- new.env(parent = emptyenv())
+
+fpa_excel_cache_on <- function() !isFALSE(getOption("fpa.excel.cache", TRUE))
+
+fpa_excel_cache_dir <- function() {
+  override <- getOption("fpa.excel.cache_dir", "")
+  if (is.character(override) && length(override) == 1L && nzchar(override)) {
+    dir.create(override, recursive = TRUE, showWarnings = FALSE)
+    return(override)
+  }
+  root <- Sys.getenv("LOCALAPPDATA", unset = "")
+  if (!nzchar(root)) root <- tempdir()
+  d <- file.path(root, "opensourcefpa", "read-cache")
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  d
+}
+
+fpa_excel_cache_stats <- function() {
+  e <- getOption("fpa.excel.cache_stats")
+  if (!is.environment(e)) {
+    e <- new.env(parent = emptyenv())
+    e$hit <- 0L
+    e$miss <- 0L
+    options(fpa.excel.cache_stats = e)
+  }
+  e
+}
+
+fpa_excel_cache_key <- function(path, kind, extra = "") {
+  info <- suppressWarnings(file.info(path, extra_cols = FALSE))
+  if (!nrow(info) || is.na(info$size[[1]])) return("")
+  paste(
+    kind,
+    normalizePath(path, winslash = "/", mustWork = FALSE),
+    sprintf("%.0f", info$size[[1]]),
+    sprintf("%.0f", as.numeric(info$mtime[[1]]) * 1000),
+    extra,
+    sep = "|"
+  )
+}
+
+fpa_excel_cache_file <- function(key) {
+  tmp <- tempfile("fpa-key-")
+  writeLines(key, tmp, useBytes = TRUE)
+  on.exit(unlink(tmp), add = TRUE)
+  id <- unname(tools::md5sum(tmp))
+  file.path(fpa_excel_cache_dir(), paste0(id, ".rds"))
+}
+
+fpa_excel_cache_get <- function(key) {
+  if (!nzchar(key) || !fpa_excel_cache_on()) return(NULL)
+  stats <- fpa_excel_cache_stats()
+  if (exists(key, envir = .fpa_excel_mem, inherits = FALSE)) {
+    stats$hit <- stats$hit + 1L
+    return(.fpa_excel_mem[[key]])
+  }
+  rds <- fpa_excel_cache_file(key)
+  if (!file.exists(rds)) {
+    stats$miss <- stats$miss + 1L
+    return(NULL)
+  }
+  got <- tryCatch(readRDS(rds), error = function(e) NULL)
+  if (is.null(got) || !is.list(got) || !identical(got$key, key)) {
+    stats$miss <- stats$miss + 1L
+    return(NULL)
+  }
+  .fpa_excel_mem[[key]] <- got$value
+  stats$hit <- stats$hit + 1L
+  got$value
+}
+
+fpa_excel_cache_put <- function(key, value) {
+  if (!nzchar(key) || !fpa_excel_cache_on()) return(invisible(value))
+  .fpa_excel_mem[[key]] <- value
+  tryCatch(
+    saveRDS(list(key = key, value = value), fpa_excel_cache_file(key), compress = FALSE),
+    error = function(e) NULL
+  )
+  invisible(value)
+}
+
+#' Sheet names, cached with the file size and modification time.
+fpa_excel_sheets <- function(path) {
+  key <- if (fpa_excel_cache_on()) fpa_excel_cache_key(path, "sheets") else ""
+  if (nzchar(key)) {
+    hit <- fpa_excel_cache_get(key)
+    if (!is.null(hit)) return(hit)
+  }
+  sheets <- readxl::excel_sheets(path)
+  if (nzchar(key)) fpa_excel_cache_put(key, sheets)
+  sheets
+}
+
+#' Quiet only the readxl column-name repair note. Every other warning and message still surfaces.
+fpa_excel_muffle_new_names <- function(w) {
+  repair <- inherits(w, "rlib_message_name_repair") || grepl("New names", conditionMessage(w), fixed = TRUE)
+  if (!repair) return(invisible(NULL))
+  if (inherits(w, "message")) invokeRestart("muffleMessage")
+  invokeRestart("muffleWarning")
+}
+
+#' One grid from readxl. Blank column names stay quiet. Any other warning, and every error, still surfaces.
+#' The grid is reused until the file size or modification time changes.
+fpa_read_excel <- function(path, ...) {
+  args <- list(...)
+  args$.name_repair <- "minimal"
+  extra <- paste(
+    paste(as.character(args$sheet %||% ""), collapse = ","),
+    paste(as.character(args$n_max %||% ""), collapse = ","),
+    paste(as.character(args$col_names %||% TRUE), collapse = ","),
+    paste(as.character(args$col_types %||% ""), collapse = ","),
+    sep = "#"
+  )
+  key <- if (fpa_excel_cache_on()) fpa_excel_cache_key(path, "grid", extra) else ""
+  if (nzchar(key)) {
+    hit <- fpa_excel_cache_get(key)
+    if (!is.null(hit)) return(hit)
+  }
+  args$path <- path
+  val <- withCallingHandlers(
+    do.call(readxl::read_excel, args),
+    warning = fpa_excel_muffle_new_names,
+    message = fpa_excel_muffle_new_names
+  )
+  if (nzchar(key)) fpa_excel_cache_put(key, val)
+  val
+}
+
 #' CSV vs Excel from the filename, then from the first bytes.
 #' The wizard no longer asks for a format: .xlsx/.xls/.xlsm -> Excel, else CSV.
 #' If the extension is wrong, PKZIP or OLE magic still picks Excel.
@@ -63,15 +193,13 @@ fpa_excel_row_hits <- function(cells, expect) {
 
 #' The sheet and the row that carry the headers named in the JSON.
 fpa_excel_locate <- function(path, expect) {
-  sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character())
+  sheets <- tryCatch(fpa_excel_sheets(path), error = function(e) character())
   if (!length(sheets)) return(NULL)
   best <- NULL
   for (sh in sheets) {
     preview <- tryCatch(
       as.data.frame(
-        suppressWarnings(suppressMessages(readxl::read_excel(
-          path, sheet = sh, col_names = FALSE, n_max = 40, col_types = "text", .name_repair = "minimal"
-        ))),
+        fpa_read_excel(path, sheet = sh, col_names = FALSE, n_max = 40, col_types = "text"),
         stringsAsFactors = FALSE
       ),
       error = function(e) NULL
@@ -85,9 +213,7 @@ fpa_excel_locate <- function(path, expect) {
   if (is.null(best) || best$n < 2L) return(NULL)
   full <- tryCatch(
     as.data.frame(
-      suppressWarnings(suppressMessages(
-        readxl::read_excel(path, sheet = best$sheet, col_names = FALSE, col_types = "text", .name_repair = "minimal")
-      )),
+        fpa_read_excel(path, sheet = best$sheet, col_names = FALSE, col_types = "text"),
       stringsAsFactors = FALSE
     ),
     error = function(e) NULL
@@ -137,14 +263,11 @@ fpa_source_amount_scale <- function(source, path) {
   if (!nzchar(path %||% "") || !file.exists(path)) return(1)
   if (!grepl("\\.(xls|xlsx|xlsm)$", path, ignore.case = TRUE)) return(1)
   if (!requireNamespace("readxl", quietly = TRUE)) return(1)
-  sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character())
+  sheets <- tryCatch(fpa_excel_sheets(path), error = function(e) character())
   for (sh in sheets) {
     preview <- tryCatch(
       as.data.frame(
-        suppressWarnings(suppressMessages(readxl::read_excel(
-          path, sheet = sh, n_max = 8, col_names = FALSE, col_types = "text",
-          .name_repair = "minimal"
-        ))),
+        fpa_read_excel(path, sheet = sh, n_max = 8, col_names = FALSE, col_types = "text"),
         stringsAsFactors = FALSE
       ),
       error = function(e) NULL
@@ -166,7 +289,7 @@ fpa_try_excel <- function(path, expect = NULL) {
     found <- fpa_excel_locate(path, expect)
     if (!is.null(found)) return(found)
   }
-  as.data.frame(readxl::read_excel(path, .name_repair = "minimal"), stringsAsFactors = FALSE)
+  as.data.frame(fpa_read_excel(path), stringsAsFactors = FALSE)
 }
 
 #' One header cell, as the wizard stored it.
@@ -250,17 +373,27 @@ fpa_excel_sheet_choice <- function(path, wanted) {
   }
   if (!requireNamespace("readxl", quietly = TRUE)) return(fail("readxl manquant"))
   if (!nzchar(path %||% "") || !file.exists(path)) return(fail(fpa_txt("sheet_stop", basename(path %||% ""), "")))
-  sheets <- tryCatch(readxl::excel_sheets(path), error = function(e) character(0))
+  key <- ""
+  if (fpa_excel_cache_on()) {
+    key <- fpa_excel_cache_key(path, "choice", paste(unique(as.character(wanted %||% "")), collapse = "\t"))
+    hit <- fpa_excel_cache_get(key)
+    if (!is.null(hit)) return(hit)
+  }
+  store <- function(out) {
+    if (nzchar(key)) fpa_excel_cache_put(key, out)
+    out
+  }
+  sheets <- tryCatch(fpa_excel_sheets(path), error = function(e) character(0))
   need <- unique(vapply(wanted, fpa_header_one, character(1)))
   need <- need[nzchar(need)]
   if (!length(sheets) || !length(need)) {
-    return(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", "))))
+    return(store(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", ")))))
   }
   best <- NULL
   for (sh in sheets) {
     raw <- tryCatch(
       as.data.frame(
-        readxl::read_excel(path, sheet = sh, col_names = FALSE, n_max = 40, .name_repair = "minimal"),
+        fpa_read_excel(path, sheet = sh, col_names = FALSE, n_max = 40),
         stringsAsFactors = FALSE
       ),
       error = function(e) NULL
@@ -272,25 +405,25 @@ fpa_excel_sheet_choice <- function(path, wanted) {
     }
   }
   if (is.null(best) || best$n < 2L) {
-    return(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", "))))
+    return(store(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", ")))))
   }
   raw <- tryCatch(
     as.data.frame(
-      readxl::read_excel(path, sheet = best$sheet, col_names = FALSE, .name_repair = "minimal"),
+      fpa_read_excel(path, sheet = best$sheet, col_names = FALSE),
       stringsAsFactors = FALSE
     ),
     error = function(e) NULL
   )
   frame <- if (is.null(raw)) NULL else fpa_frame_declared_header(raw, wanted, max_scan = nrow(raw))
   if (is.null(frame)) {
-    return(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", "))))
+    return(store(fail(fpa_txt("sheet_stop", basename(path), paste(need, collapse = ", ")))))
   }
   cols <- names(frame)
   cols <- cols[!grepl("^\\.{3}", cols)]
-  list(
+  store(list(
     ok = TRUE, sheet = best$sheet, columns = cols, rows = nrow(frame),
     message = "", data = frame
-  )
+  ))
 }
 
 fpa_excel_declared_frame <- function(path, wanted) {

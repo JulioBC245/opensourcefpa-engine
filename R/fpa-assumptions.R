@@ -67,8 +67,26 @@ fpa_assumptions_number <- function(raw) {
 fpa_assumptions_rows_keep <- function(rows) {
   if (is.null(rows) || !length(rows)) return(list())
   if (is.data.frame(rows)) {
-    rows <- lapply(seq_len(nrow(rows)), function(i) as.list(rows[i, , drop = FALSE]))
-  } else if (!is.null(rows$periode) || !is.null(rows$parametre)) {
+    take <- function(name) {
+      v <- rows[[name]]
+      if (is.null(v)) return(rep("", nrow(rows)))
+      trimws(as.character(v))
+    }
+    per <- take("periode")
+    par <- take("parametre")
+    raw <- take("valeur")
+    raw[!nzchar(raw)] <- NA_character_
+    num <- suppressWarnings(as.numeric(gsub(",", ".", raw, fixed = TRUE)))
+    ok <- nzchar(per) & nzchar(par) & is.finite(num)
+    if (!any(ok)) return(list())
+    per <- per[ok]
+    par <- par[ok]
+    num <- num[ok]
+    out <- vector("list", length(per))
+    for (i in seq_along(per)) out[[i]] <- list(periode = per[[i]], parametre = par[[i]], valeur = num[[i]])
+    return(out)
+  }
+  if (!is.null(rows$periode) || !is.null(rows$parametre)) {
     rows <- list(rows)
   }
   out <- list()
