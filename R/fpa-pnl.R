@@ -7,13 +7,19 @@
 #' A period that is not a date stays blank. One bad cell must not stop the book.
 fpa_pnl_period_key <- function(x) {
   x <- as.character(x)
-  vapply(x, function(one) {
-    if (!nzchar(one) || is.na(one)) return(NA_character_)
-    if (grepl("^[0-9]{4}-[0-9]{2}$", one)) return(one)
-    d <- suppressWarnings(tryCatch(as.Date(one), error = function(e) NA))
-    if (length(d) != 1L || is.na(d)) return(NA_character_)
-    format(d, "%Y-%m")
-  }, character(1), USE.NAMES = FALSE)
+  out <- rep(NA_character_, length(x))
+  if (!length(x)) return(out)
+  ok <- !is.na(x) & nzchar(x)
+  ym <- ok & grepl("^[0-9]{4}-[0-9]{2}$", x)
+  out[ym] <- x[ym]
+  rest <- ok & !ym
+  if (any(rest)) {
+    d <- suppressWarnings(as.Date(x[rest]))
+    good <- !is.na(d)
+    idx <- which(rest)
+    out[idx[good]] <- format(d[good], "%Y-%m")
+  }
+  out
 }
 
 #' TRUE when one amount sits within one currency unit of a control total.
