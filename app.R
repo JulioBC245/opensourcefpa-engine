@@ -5780,7 +5780,20 @@ fpa_shiny_case_pnl <- function(pnl, volumes, open, edits, var_pct, ranges, case_
       moving <- fpa_shiny_driven_part(lines, "OPEX_OTHER", fpa_shiny_month_nights(row, occ), out$REV[[i]], var_factor)
       out$OPEX_OTHER[[i]] <- (out$OPEX_OTHER[[i]] - moving) * factor + moving
     }
+    driver_moved_rev <- FALSE
+    if ("REV" %in% names(out)) {
+      moved_a <- suppressWarnings(as.numeric(out$REV[[i]]))
+      moved_b <- suppressWarnings(as.numeric(pnl$REV[[i]]))
+      driver_moved_rev <- is.finite(moved_a) && is.finite(moved_b) && abs(moved_a - moved_b) >= 0.5
+    }
     out <- fpa_shiny_scale_untouched(out, pnl, i, r, case_id)
+    extra <- if (driver_moved_rev) fpa_scenario_rev_extra(r, case_id) else 1
+    if (is.finite(extra) && abs(extra - 1) > 1e-8 && "REV" %in% names(out)) {
+      out$REV[[i]] <- suppressWarnings(as.numeric(out$REV[[i]])) * extra
+      if ("COGS" %in% names(out) && is.finite(suppressWarnings(as.numeric(out$COGS[[i]])))) {
+        out$COGS[[i]] <- suppressWarnings(as.numeric(out$COGS[[i]])) * extra
+      }
+    }
   }
   for (per in setdiff(active, drive)) {
     i <- match(per, out$periode)
@@ -26246,7 +26259,6 @@ server <- function(input, output, session) {
       grid_mids <- grid_starts + as.numeric(grid_next - grid_starts) / 2
       grid_bounds <- c(grid_starts, year_end)
       rev_of <- function(df) suppressWarnings(as.numeric(df$REV[match(months, df$periode)]))
-      base_m <- rev_of(v$base)
       path_m <- rev_of(v$pnl)
       low_m <- rev_of(v$low)
       high_m <- rev_of(v$high)
@@ -26255,17 +26267,8 @@ server <- function(input, output, session) {
         sl <- v$budget[as.character(v$budget$functional_label) == "REV", , drop = FALSE]
         bud_m <- suppressWarnings(as.numeric(sl$montant[match(months, as.character(sl$periode))]))
       }
-      # Last month fully before today is banked. The current month splits at today.
-      closed <- ends < today
-      cur_i <- which(ends >= today)[1]
-      ratio_lo <- 1
-      ratio_hi <- 1
-      open_i <- match(v$open, months)
-      open_i <- open_i[!is.na(open_i)]
-      if (length(open_i) && is.finite(base_m[open_i[1]]) && abs(base_m[open_i[1]]) > 1) {
-        ratio_lo <- low_m[open_i[1]] / base_m[open_i[1]]
-        ratio_hi <- high_m[open_i[1]] / base_m[open_i[1]]
-      }
+      # A closed month is banked. An open month stays in the ribbon,
+      # even when its last calendar day is already past.
       cum_b <- 0
       cum_lo <- 0
       cum_hi <- 0
@@ -26283,13 +26286,14 @@ server <- function(input, output, session) {
         b <- if (is.finite(path_m[[i]])) path_m[[i]] else 0
         lo <- if (is.finite(low_m[[i]])) low_m[[i]] else b
         hi <- if (is.finite(high_m[[i]])) high_m[[i]] else b
-        if (end_i < today) {
+        role <- fpa_cone_month_role(months[[i]], v$open, today)
+        if (identical(role, "bank")) {
           cum_b <- cum_b + b
           cum_lo <- cum_b
           cum_hi <- cum_b
           bank_x <- c(bank_x, end_i)
           bank_y <- c(bank_y, cum_b)
-        } else if (!is.na(cur_i) && i == cur_i && today < end_i) {
+        } else if (identical(role, "split")) {
           start_i <- as.Date(paste0(months[[i]], "-01"))
           span <- as.numeric(end_i - start_i) + 1
           done <- max(0, as.numeric(today - start_i))
@@ -26304,10 +26308,9 @@ server <- function(input, output, session) {
           fan_c <- c(fan_c, cum_b)
           fan_lo <- c(fan_lo, cum_b)
           fan_hi <- c(fan_hi, cum_b)
-          open_bit <- b * u
-          cum_b <- cum_b + open_bit
-          cum_lo <- cum_lo + open_bit * ratio_lo
-          cum_hi <- cum_hi + open_bit * ratio_hi
+          cum_b <- cum_b + b * u
+          cum_lo <- cum_lo + lo * u
+          cum_hi <- cum_hi + hi * u
           fan_x <- c(fan_x, end_i)
           fan_c <- c(fan_c, cum_b)
           fan_lo <- c(fan_lo, cum_lo)
