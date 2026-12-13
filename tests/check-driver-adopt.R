@@ -115,9 +115,32 @@ held <- fpa_pnl_apply_kept_series(
 options(fpa.adopt_series = NULL)
 check("the switch leaves the books alone", abs(held$OPEX_OTHER[held$periode == "2026-11"] - 999) < 1e-6)
 
-check("a book that already has the fit matches", isTRUE(fpa_driver_book_matches_plan(got, got)))
+check("a book that already has the fit matches", isTRUE(fpa_driver_book_matches_plan(got, got, lines = "OPEX_OTHER", months = forecast)))
 stale <- pnl
-check("a book from before the fit does not match", !isTRUE(fpa_driver_book_matches_plan(stale, got)))
+check("a book from before the fit does not match", !isTRUE(fpa_driver_book_matches_plan(stale, got, lines = "OPEX_OTHER", months = forecast)))
+flipped <- got[rev(seq_len(nrow(got))), , drop = FALSE]
+check("row order does not decide the match", isTRUE(fpa_driver_book_matches_plan(flipped, got, lines = "OPEX_OTHER", months = forecast)))
+
+source(file.path(root, "R", "fpa-copy.R"), encoding = "UTF-8")
+source(file.path(root, "R", "fpa-chain.R"), encoding = "UTF-8")
+nodes <- data.frame(
+  id = c("src:src-sort-13", "src:src-sort-9"),
+  col = c("source", "source"),
+  title = c("Kilowatts", "Prix"),
+  status = c("sans suite", "sans suite"),
+  detail = c("old", "old"),
+  path = c("C:/tmp/kilowatts.csv", "C:/tmp/prix.csv"),
+  stringsAsFactors = FALSE
+)
+marked <- fpa_chain_mark_kept(nodes, "src-sort-13")
+check("a kept source is not an unused file", identical(as.character(marked$status[[1]]), "lu"))
+check("another file stays unused", identical(as.character(marked$status[[2]]), "sans suite"))
+check("the kept file does not get the unused sentence", !grepl("Aucun calcul", marked$detail[[1]], fixed = TRUE))
+twin <- nodes
+twin$title <- c("Kilowatts", "Kilowatts")
+twin <- fpa_chain_mark_kept(twin, "src-sort-13")
+check("a same-name file does not stay unused", identical(as.character(twin$status[[2]]), "doublon"))
+check("the same-name file does not get the unused sentence", !grepl("Aucun calcul", twin$detail[[2]], fixed = TRUE))
 
 cat("ADOPT pass=", pass, " fail=", fail, "\n", sep = "")
 quit(status = if (fail == 0L) 0L else 1L)

@@ -2443,24 +2443,32 @@ fpa_shiny_grades_for_screen <- function(pack, saved) {
   fin <- if (is.list(pack$finance)) pack$finance$pnl else NULL
   if (is.data.frame(fin) && nrow(fin) && "periode" %in% names(fin) && "state_used" %in% names(g2)) {
     forecast <- setdiff(as.character(fin$periode), actual)
-    applied <- tryCatch(
-      fpa_pnl_apply_kept_series(
-        fin, pack$config, pack$config_path %||% "", actual, forecast,
-        aligned = pack$aligned, grades = g, saved = saved
+    plan <- tryCatch(
+      fpa_driver_adopt_plan(
+        pack$config, g, saved, pack$aligned, actual, forecast = forecast
       ),
       error = function(e) NULL
     )
-    if (!is.null(applied) && !fpa_driver_book_matches_plan(fin, applied)) {
-      plan <- tryCatch(
-        fpa_driver_adopt_plan(
-          pack$config, g, saved, pack$aligned, actual, forecast = forecast
-        ),
-        error = function(e) NULL
+    volumes <- NULL
+    if (exists("fpa_shiny_volumes", mode = "function")) {
+      vol <- tryCatch(fpa_shiny_volumes(pack$config, pack$paths), error = function(e) NULL)
+      if (is.list(vol) && is.data.frame(vol$data)) volumes <- vol$data
+    }
+    applied <- if (is.null(plan) || !length(plan$lines)) NULL else tryCatch(
+      fpa_pnl_apply_kept_series(
+        fin, pack$config, pack$config_path %||% "", actual, forecast,
+        aligned = pack$aligned, grades = g, saved = saved, volumes = volumes
+      ),
+      error = function(e) NULL
+    )
+    failed <- !is.null(plan) && length(plan$lines) && (
+      is.null(applied) || !fpa_driver_book_matches_plan(
+        fin, applied, lines = names(plan$lines), months = forecast
       )
-      if (!is.null(plan) && length(plan$ids)) {
-        hit <- as.character(g2$series_id) %in% plan$ids
-        g2$state_used[hit] <- FALSE
-      }
+    )
+    if (isTRUE(failed) && length(plan$ids)) {
+      hit <- as.character(g2$series_id) %in% plan$ids
+      g2$state_used[hit] <- FALSE
     }
   }
   g2

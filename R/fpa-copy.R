@@ -4912,6 +4912,14 @@ fpa_copy <- list(
     fr = "Le fichier %s est bien sur le disque. Aucun calcul activé ne s'en sert : le compte de résultat, le bilan et la trésorerie ne changent pas si vous le modifiez. Ce n'est pas un fichier manquant. Cochez la ligne si vous le gardez seulement en réserve.",
     en = "The file %s is on disk. No switched-on calculation reads it: the income statement, the balance sheet and cash do not change if you edit it. It is not a missing file. Check the row if you are only keeping it in reserve."
   ),
+  todo_file_kept = c(
+    fr = "Le fichier %s est lu par la prévision. Une série gardée de ce fichier entre dans le calcul de sa ligne, donc le compte de résultat change si vous la modifiez.",
+    en = "The file %s is read by the forecast. A kept series from this file is in the calculation of its line, so the income statement changes if you edit it."
+  ),
+  todo_file_kept_other = c(
+    fr = "Le fichier %s porte le même nom qu'une série déjà gardée. C'est l'autre fichier qui entre dans le calcul.",
+    en = "The file %s has the same name as a series already kept. The other file is the one in the calculation."
+  ),
   todo_cleared_scan = c(
     fr = "Retiré le %s, après actualisation : la ligne n'était plus valable.",
     en = "Removed on %s, after refresh: the row was no longer valid."
