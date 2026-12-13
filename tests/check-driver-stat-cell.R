@@ -68,17 +68,19 @@ row <- function(r, status = "measured", eur_status = "engine") {
 }
 
 page <- html(fpa_shiny_driver_work(row(0.57), list(), "", NULL))
-check("three test cells are buttons, the proof cell stays a tip",
-      count("fpa-pil-open", page) == 3L && count("data-metric=\"", page) == 3L)
+check("the formula cell and the three test cells are buttons",
+      count("fpa-pil-open", page) == 4L && count("data-metric=\"", page) == 4L)
 check("the buttons name the series and the metric",
       grepl("data-series=\"src-ops_other__kilowatts\"", page, fixed = TRUE) &&
+        grepl("data-metric=\"formula\"", page, fixed = TRUE) &&
         grepl("data-metric=\"line\"", page, fixed = TRUE) &&
         grepl("data-metric=\"indep\"", page, fixed = TRUE) &&
         grepl("data-metric=\"result\"", page, fixed = TRUE))
 check("hover tips stay on the clickable cells",
-      count("data-tip=", page) >= 3L && grepl("button", page, fixed = TRUE))
+      count("data-tip=", page) >= 4L && grepl("button", page, fixed = TRUE))
 check("one series still draws four pillar marks", count("class=\"fpa-pil is-", page) == 4L)
-check("the legend says the cells open", grepl("Cliquez un chiffre des trois tests", page, fixed = TRUE))
+check("the legend says the formula cell and the tests open",
+      grepl("Cliquez un chiffre de la formule ou des trois tests", page, fixed = TRUE))
 
 pop <- html(fpa_drv_stat_modal(row(0.57), "line"))
 check("line note has the three sections",
@@ -127,6 +129,30 @@ check("a missing r still explains the metric and says it was not measured",
 none <- html(fpa_drv_stat_modal(row(NA_real_, status = "not_available", eur_status = "not_available"), "indep"))
 check("an unmeasured partial r says the control is missing",
       grepl("n'est pas mesur", none, fixed = TRUE))
+
+empty_form <- html(fpa_drv_stat_modal(row(0.57), "formula", NULL))
+check("a formula cell with no declared formula still explains the check",
+      grepl("Ce que ce chiffre mesure", empty_form, fixed = TRUE) &&
+        grepl("Quand le chiffre est solide", empty_form, fixed = TRUE) &&
+        grepl("Aucune formule d", empty_form, fixed = TRUE) &&
+        grepl("2 %", empty_form, fixed = TRUE) &&
+        grepl("Fermer", empty_form, fixed = TRUE))
+
+proved <- row(0.57)
+proved$state_proved <- TRUE
+forms <- data.frame(
+  id = "f-kwh", label = "kWh", target = "LINE:OPEX_OTHER",
+  factors = "kilowatts x prix", n = 48L, median_gap = 0.012,
+  verified = TRUE, note = "", stringsAsFactors = FALSE
+)
+form <- html(fpa_drv_stat_modal(proved, "formula", forms))
+check("the formula note names the tested product, the months and the median gap",
+      grepl("Formule test", form, fixed = TRUE) &&
+        grepl("kilowatts", form, fixed = TRUE) &&
+        grepl("Autres charges", form, fixed = TRUE) &&
+        grepl("48", form, fixed = TRUE) &&
+        grepl("1,2", form, fixed = TRUE) &&
+        grepl("écart 1,2", form, fixed = TRUE))
 
 cat(sprintf("\n%d passed, %d failed\n", pass, fail))
 if (fail > 0L) quit(status = 1L)

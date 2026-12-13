@@ -3110,12 +3110,81 @@ fpa_drv_stat_result_body <- function(g) {
   )
 }
 
+fpa_drv_stat_formula_rows <- function(g, formulas) {
+  nm <- fpa_drv_stat_chr(g, "series_name")
+  if (is.null(formulas) || !nrow(formulas) || !nzchar(nm)) return(NULL)
+  has <- vapply(seq_len(nrow(formulas)), function(k) {
+    bits <- strsplit(as.character(formulas$factors[[k]]), " x ", fixed = TRUE)[[1]]
+    nm %in% c(bits, as.character(formulas$target[[k]]))
+  }, logical(1))
+  hit <- formulas[has, , drop = FALSE]
+  if (!nrow(hit)) return(NULL)
+  if (fpa_shiny_state_flag(g, "state_proved")) {
+    ok <- hit[as.logical(hit$verified) %in% TRUE, , drop = FALSE]
+    if (nrow(ok)) return(ok)
+  }
+  if (fpa_shiny_state_flag(g, "state_failed")) {
+    bad <- hit[!(as.logical(hit$verified) %in% TRUE), , drop = FALSE]
+    if (nrow(bad)) return(bad)
+  }
+  hit
+}
+
+fpa_drv_stat_formula_body <- function(g, formulas = NULL) {
+  rows <- fpa_drv_stat_formula_rows(g, formulas)
+  if (is.null(rows) || !nrow(rows)) {
+    return(fpa_drv_stat_block(
+      fpa_screen("drv_stat_formula_what"),
+      fpa_screen("drv_stat_formula_bar"),
+      shiny::tags$p(fpa_screen("drv_stat_formula_none"))
+    ))
+  }
+  gaps <- suppressWarnings(as.numeric(rows$median_gap))
+  ns <- suppressWarnings(as.numeric(rows$n))
+  proved <- fpa_shiny_state_flag(g, "state_proved")
+  gap <- if (proved) max(gaps, na.rm = TRUE) else min(gaps, na.rm = TRUE)
+  if (!is.finite(gap)) gap <- NA_real_
+  n_mo <- suppressWarnings(min(ns, na.rm = TRUE))
+  if (!is.finite(n_mo)) n_mo <- NA_real_
+  eq <- paste(vapply(seq_len(nrow(rows)), function(k) {
+    fpa_shiny_formula_eq(rows[k, , drop = FALSE], cap = TRUE)
+  }, character(1)), collapse = " ; ")
+  gap_txt <- if (is.finite(gap)) fpa_shiny_fr_num(gap * 100, 1) else ""
+  math <- shiny::tags$div(
+    shiny::tags$p(class = "fpa-stat-formula", fpa_drv_stat_fill("drv_stat_formula_tested", eq)),
+    shiny::tags$p(if (is.finite(n_mo)) {
+      fpa_drv_stat_fill("drv_stat_formula_months", format(as.integer(n_mo), scientific = FALSE, trim = TRUE))
+    } else {
+      fpa_screen("drv_stat_formula_none")
+    }),
+    shiny::tags$p(if (nzchar(gap_txt)) {
+      fpa_drv_stat_fill("drv_stat_formula_gap", gap_txt)
+    } else {
+      fpa_screen("drv_stat_formula_none")
+    })
+  )
+  if (is.finite(n_mo) && n_mo < 8) {
+    math <- shiny::tagList(math, shiny::tags$p(
+      fpa_drv_stat_fill("drv_stat_formula_short", format(as.integer(n_mo), scientific = FALSE, trim = TRUE))
+    ))
+  }
+  math <- shiny::tagList(math, shiny::tags$p(
+    if (nzchar(gap_txt)) fpa_drv_stat_fill("drv_stat_formula_shown", gap_txt) else fpa_screen("drv_stat_formula_none")
+  ))
+  fpa_drv_stat_block(
+    fpa_screen("drv_stat_formula_what"),
+    fpa_screen("drv_stat_formula_bar"),
+    math
+  )
+}
+
 #' Pop-up for one statistical cell: what the figure is, where the bar sits, and this series' sum.
-fpa_drv_stat_modal <- function(g, metric) {
+fpa_drv_stat_modal <- function(g, metric, formulas = NULL) {
   metric <- as.character(metric %||% "")
   name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
   title_metric <- switch(
     metric,
+    formula = fpa_screen("drv_col_formula"),
     line = fpa_screen("drv_col_line"),
     indep = fpa_screen("drv_col_indep"),
     result = fpa_screen("drv_col_result"),
@@ -3123,6 +3192,7 @@ fpa_drv_stat_modal <- function(g, metric) {
   )
   body <- switch(
     metric,
+    formula = fpa_drv_stat_formula_body(g, formulas),
     line = fpa_drv_stat_line_body(g),
     indep = fpa_drv_stat_indep_body(g),
     result = fpa_drv_stat_result_body(g),
@@ -3253,7 +3323,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
         shiny::tags$div(class = "fpa-w-series", paste0(i, ". ", fpa_shiny_bottom_label(g$series_name))),
         shiny::tags$div(class = "fpa-w-sub", tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line)))
       ),
-      pil_cell(pil$formula, col_lab$formula),
+      pil_cell(pil$formula, col_lab$formula, metric = "formula"),
       pil_cell(pil$line, col_lab$line, first = TRUE, metric = "line"),
       pil_cell(pil$indep, col_lab$indep, metric = "indep"),
       pil_cell(pil$result, col_lab$result, metric = "result"),
@@ -32281,13 +32351,13 @@ server <- function(input, output, session) {
     if (length(bits) < 2L) return()
     series <- bits[[1]]
     metric <- bits[[2]]
-    if (!nzchar(series) || !metric %in% c("line", "indep", "result")) return()
+    if (!nzchar(series) || !metric %in% c("formula", "line", "indep", "result")) return()
     p <- pack()
     if (!isTRUE(p$drivers_ok) || is.null(p$grades) || !nrow(p$grades)) return()
     ids <- gsub("[^A-Za-z0-9_-]", "", as.character(p$grades$series_id))
     hit <- which(ids == series)
     if (!length(hit)) return()
-    shiny::showModal(fpa_drv_stat_modal(p$grades[hit[[1]], , drop = FALSE], metric))
+    shiny::showModal(fpa_drv_stat_modal(p$grades[hit[[1]], , drop = FALSE], metric, p$formulas))
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$drv_pick, {
