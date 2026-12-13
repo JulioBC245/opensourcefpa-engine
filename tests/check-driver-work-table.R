@@ -80,7 +80,7 @@ check("Possible stays its own word",
         !identical(possible$label, "Oui") && !identical(possible$label, "Non"))
 kept_unread <- fpa_shiny_calc_pill(pill_row(FALSE, FALSE, FALSE, "Optional", "Keep"))
 check("a saved Garder the forecast does not read stays Non",
-      identical(kept_unread$kind, "no") && grepl("Garder", kept_unread$tip, fixed = TRUE))
+      identical(kept_unread$kind, "no") && grepl("Gardé", kept_unread$tip, fixed = TRUE))
 
 one_series <- data.frame(
   series_id = "s1", series_name = "prix", target_line = "REV",
