@@ -2944,6 +2944,205 @@ fpa_shiny_calc_pill <- function(g) {
   )
 }
 
+fpa_drv_stat_fill <- function(key, ...) {
+  args <- lapply(list(...), function(x) {
+    x <- as.character(x %||% "")
+    if (!length(x) || is.na(x[[1]])) x <- ""
+    gsub("%", "%%", x[[1]], fixed = TRUE)
+  })
+  do.call(fpa_screen, c(list(key), args))
+}
+
+fpa_drv_stat_one <- function(g, col) {
+  if (is.null(g) || !col %in% names(g)) return(NA_real_)
+  fpa_shiny_num(g[[col]][[1]])
+}
+
+fpa_drv_stat_chr <- function(g, col) {
+  if (is.null(g) || !col %in% names(g)) return("")
+  x <- as.character(g[[col]][[1]] %||% "")
+  if (!length(x) || is.na(x[[1]])) "" else x[[1]]
+}
+
+#' Months after the kept lag. Same count the independence icon uses for its bar.
+fpa_drv_stat_n_obs <- function(g) {
+  n <- fpa_drv_stat_one(g, "line_n")
+  if (!is.finite(n)) n <- fpa_drv_stat_one(g, "n")
+  if (!is.finite(n)) return(NA_integer_)
+  n_obs <- as.integer(n)
+  lag <- fpa_drv_stat_one(g, "causal_lag")
+  if (is.finite(lag)) n_obs <- n_obs - abs(as.integer(lag))
+  n_obs
+}
+
+fpa_drv_stat_lag_txt <- function(lag) {
+  if (!is.finite(lag)) return(fpa_screen("drv_stat_lag_none"))
+  lag <- as.integer(lag)
+  if (lag == 0L) return(fpa_screen("drv_stat_lag_same"))
+  if (lag > 0L) return(fpa_drv_stat_fill("drv_stat_lag_lead", lag))
+  fpa_drv_stat_fill("drv_stat_lag_follow", abs(lag))
+}
+
+fpa_drv_stat_months <- function(n, from, to) {
+  if (!is.finite(n)) return(fpa_screen("drv_stat_months_na"))
+  n_txt <- format(as.integer(n), scientific = FALSE, trim = TRUE)
+  from <- as.character(from %||% "")
+  to <- as.character(to %||% "")
+  if (!length(from) || is.na(from[[1]])) from <- ""
+  if (!length(to) || is.na(to[[1]])) to <- ""
+  if (nzchar(from) && nzchar(to)) return(fpa_drv_stat_fill("drv_stat_months_range", n_txt, from, to))
+  fpa_drv_stat_fill("drv_stat_months_n", n_txt)
+}
+
+fpa_drv_stat_rank_txt <- function(rank, draws) {
+  if (!is.finite(rank)) return(fpa_screen("drv_stat_rank_na"))
+  n_txt <- if (is.finite(draws) && draws > 0) {
+    format(as.integer(draws), big.mark = " ", scientific = FALSE, trim = TRUE)
+  } else {
+    ""
+  }
+  if (!nzchar(n_txt)) return(fpa_screen("drv_stat_rank_na"))
+  fpa_drv_stat_fill("drv_stat_rank", fpa_shiny_fr_num(rank * 100, 1), n_txt)
+}
+
+fpa_drv_stat_block <- function(what, bar, math) {
+  shiny::tags$div(
+    class = "fpa-stat-pop",
+    shiny::tags$h4(fpa_screen("drv_stat_sec_what")),
+    shiny::tags$p(what),
+    shiny::tags$h4(fpa_screen("drv_stat_sec_bar")),
+    shiny::tags$p(bar),
+    shiny::tags$h4(fpa_screen("drv_stat_sec_math")),
+    math
+  )
+}
+
+fpa_drv_stat_line_body <- function(g) {
+  name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
+  line <- fpa_shiny_line_name(fpa_drv_stat_chr(g, "target_line"))
+  r <- fpa_drv_stat_one(g, "evidence_r")
+  n <- fpa_drv_stat_one(g, "line_n")
+  if (!is.finite(n)) n <- fpa_drv_stat_one(g, "n")
+  lag <- fpa_drv_stat_one(g, "causal_lag")
+  crit <- fpa_drv_stat_one(g, "evidence_r_crit")
+  math <- shiny::tags$div(
+    shiny::tags$p(class = "fpa-stat-formula", fpa_screen("drv_stat_formula_pearson")),
+    shiny::tags$p(fpa_screen("drv_stat_formula_bar")),
+    shiny::tags$p(fpa_drv_stat_fill("drv_stat_who", name, line)),
+    shiny::tags$p(fpa_drv_stat_months(n, fpa_drv_stat_chr(g, "line_from"), fpa_drv_stat_chr(g, "line_to"))),
+    shiny::tags$p(fpa_drv_stat_lag_txt(lag))
+  )
+  if (!is.finite(r)) {
+    math <- shiny::tagList(math, shiny::tags$p(fpa_screen("drv_stat_missing_r")))
+  } else {
+    shown <- paste("r", fpa_shiny_fr_num(r, 2))
+    math <- shiny::tagList(
+      math,
+      shiny::tags$p(fpa_drv_stat_fill("drv_stat_got_r", fpa_shiny_fr_num(r, 2))),
+      shiny::tags$p(if (is.finite(crit)) fpa_drv_stat_fill("drv_stat_bar_kept", fpa_shiny_fr_num(crit, 2)) else fpa_screen("drv_stat_bar_na")),
+      shiny::tags$p(fpa_drv_stat_rank_txt(fpa_drv_stat_one(g, "permutation_rank"), fpa_drv_stat_one(g, "permutation_iterations"))),
+      shiny::tags$p(fpa_drv_stat_fill("drv_stat_shown_r", shown))
+    )
+  }
+  fpa_drv_stat_block(fpa_screen("drv_stat_line_what"), fpa_screen("drv_stat_line_bar"), math)
+}
+
+fpa_drv_stat_indep_body <- function(g) {
+  name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
+  line <- fpa_shiny_line_name(fpa_drv_stat_chr(g, "target_line"))
+  r <- fpa_drv_stat_one(g, "independence_r")
+  n <- fpa_drv_stat_one(g, "line_n")
+  if (!is.finite(n)) n <- fpa_drv_stat_one(g, "n")
+  measured <- identical(fpa_drv_stat_chr(g, "independence_status"), "measured") && is.finite(r)
+  n_obs <- fpa_drv_stat_n_obs(g)
+  df <- if (is.finite(n_obs)) n_obs - 3L else NA_integer_
+  crit <- if (is.finite(df)) fpa_shiny_r_crit(df) else NA_real_
+  math <- shiny::tags$div(
+    shiny::tags$p(class = "fpa-stat-formula", fpa_screen("drv_stat_formula_partial")),
+    shiny::tags$p(fpa_screen("drv_stat_formula_bar")),
+    shiny::tags$p(fpa_drv_stat_fill("drv_stat_who", name, line)),
+    shiny::tags$p(fpa_drv_stat_months(n, fpa_drv_stat_chr(g, "line_from"), fpa_drv_stat_chr(g, "line_to"))),
+    shiny::tags$p(fpa_drv_stat_lag_txt(fpa_drv_stat_one(g, "causal_lag")))
+  )
+  if (!measured || !is.finite(crit)) {
+    math <- shiny::tagList(math, shiny::tags$p(fpa_screen("drv_stat_missing_partial")))
+  } else {
+    shown <- paste("r", fpa_shiny_fr_num(r, 2))
+    math <- shiny::tagList(
+      math,
+      shiny::tags$p(fpa_drv_stat_fill("drv_stat_got_r", fpa_shiny_fr_num(r, 2))),
+      shiny::tags$p(fpa_drv_stat_fill("drv_stat_bar_icon", fpa_shiny_fr_num(crit, 2), format(as.integer(df), scientific = FALSE, trim = TRUE))),
+      shiny::tags$p(fpa_drv_stat_fill("drv_stat_shown_r", shown))
+    )
+  }
+  fpa_drv_stat_block(fpa_screen("drv_stat_indep_what"), fpa_screen("drv_stat_indep_bar"), math)
+}
+
+fpa_drv_stat_result_body <- function(g) {
+  name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
+  r <- fpa_drv_stat_one(g, "bottom_r")
+  n <- fpa_drv_stat_one(g, "bottom_n")
+  euro <- fpa_shiny_euro_move(g)
+  reason <- trimws(fpa_drv_stat_chr(g, "impact_reason"))
+  reason <- sub("[.!?]+$", "", reason)
+  math <- shiny::tags$div(
+    shiny::tags$p(class = "fpa-stat-formula", fpa_screen("drv_stat_formula_euro")),
+    shiny::tags$p(fpa_screen("drv_stat_formula_pearson")),
+    shiny::tags$p(fpa_drv_stat_fill("drv_stat_who_oi", name)),
+    shiny::tags$p(fpa_drv_stat_months(n, fpa_drv_stat_chr(g, "bottom_from"), fpa_drv_stat_chr(g, "bottom_to"))),
+    shiny::tags$p(fpa_drv_stat_lag_txt(fpa_drv_stat_one(g, "bottom_lag"))),
+    shiny::tags$p(fpa_drv_stat_fill("drv_stat_shown_cell", euro$num))
+  )
+  extra <- list()
+  if (nzchar(reason)) extra[[length(extra) + 1L]] <- shiny::tags$p(fpa_drv_stat_fill("drv_stat_reason", reason))
+  if (!is.finite(r)) {
+    extra[[length(extra) + 1L]] <- shiny::tags$p(fpa_screen("drv_stat_missing_r"))
+  } else {
+    extra[[length(extra) + 1L]] <- shiny::tags$p(fpa_drv_stat_fill("drv_stat_got_r", fpa_shiny_fr_num(r, 2)))
+    extra[[length(extra) + 1L]] <- shiny::tags$p(fpa_drv_stat_rank_txt(fpa_drv_stat_one(g, "bottom_rank"), 2000))
+    sig <- if ("bottom_sig" %in% names(g)) fpa_shiny_flag(g$bottom_sig) else FALSE
+    extra[[length(extra) + 1L]] <- shiny::tags$p(fpa_screen(if (isTRUE(sig)) "drv_stat_sig_yes" else "drv_stat_sig_no"))
+  }
+  fpa_drv_stat_block(
+    fpa_screen("drv_stat_result_what"),
+    fpa_screen("drv_stat_result_bar"),
+    shiny::tagList(math, extra)
+  )
+}
+
+#' Pop-up for one statistical cell: what the figure is, where the bar sits, and this series' sum.
+fpa_drv_stat_modal <- function(g, metric) {
+  metric <- as.character(metric %||% "")
+  name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
+  title_metric <- switch(
+    metric,
+    line = fpa_screen("drv_col_line"),
+    indep = fpa_screen("drv_col_indep"),
+    result = fpa_screen("drv_col_result"),
+    ""
+  )
+  body <- switch(
+    metric,
+    line = fpa_drv_stat_line_body(g),
+    indep = fpa_drv_stat_indep_body(g),
+    result = fpa_drv_stat_result_body(g),
+    shiny::tags$p("")
+  )
+  shiny::modalDialog(
+    title = paste(name, title_metric, sep = " \u00b7 "),
+    easyClose = TRUE,
+    size = "m",
+    footer = shiny::tags$button(
+      type = "button",
+      class = "btn fpa-pm-btn",
+      `data-dismiss` = "modal",
+      `data-bs-dismiss` = "modal",
+      fpa_screen("drv_stat_close")
+    ),
+    body
+  )
+}
+
 fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
   if (is.null(grades) || !nrow(grades)) {
     return(shiny::tags$p(fpa_screen("loc_no_series_run")))
@@ -3015,16 +3214,32 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     tier_tag <- if (length(tk) && !is.na(tk)) {
       shiny::tags$span(class = paste0("fpa-w-tier is-", as.character(g$tier)), fpa_drv_term(tk))
     }
-    pil_cell <- function(p, label, first = FALSE) {
-      shiny::tags$td(
-        class = paste("fpa-w-pil", if (first) "fpa-w-first"),
-        `data-label` = label,
+    pil_cell <- function(p, label, first = FALSE, metric = NULL) {
+      open <- !is.null(metric)
+      face <- if (open) {
+        shiny::tags$button(
+          type = "button",
+          class = paste0("fpa-pil is-", p$state, " fpa-pil-open"),
+          `data-tip` = p$tip,
+          `data-series` = safe,
+          `data-metric` = metric,
+          `aria-haspopup` = "dialog",
+          `aria-label` = paste(p$word, fpa_screen("drv_stat_open")),
+          fpa_drv_pil_icon(p$state),
+          shiny::tags$span(class = "fpa-pil-num", p$num)
+        )
+      } else {
         shiny::tags$span(
           class = paste0("fpa-pil is-", p$state), tabindex = "0",
           `data-tip` = p$tip, `aria-label` = p$word,
           fpa_drv_pil_icon(p$state),
           shiny::tags$span(class = "fpa-pil-num", p$num)
         )
+      }
+      shiny::tags$td(
+        class = paste("fpa-w-pil", if (first) "fpa-w-first"),
+        `data-label` = label,
+        face
       )
     }
     shiny::tags$tr(
@@ -3039,9 +3254,9 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
         shiny::tags$div(class = "fpa-w-sub", tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line)))
       ),
       pil_cell(pil$formula, col_lab$formula),
-      pil_cell(pil$line, col_lab$line, first = TRUE),
-      pil_cell(pil$indep, col_lab$indep),
-      pil_cell(pil$result, col_lab$result),
+      pil_cell(pil$line, col_lab$line, first = TRUE, metric = "line"),
+      pil_cell(pil$indep, col_lab$indep, metric = "indep"),
+      pil_cell(pil$result, col_lab$result, metric = "result"),
       shiny::tags$td(
         class = "fpa-w-bil fpa-w-first",
         `data-label` = col_lab$bilan,
@@ -3105,6 +3320,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
         shiny::tags$span(class = "fpa-w-leg", fpa_drv_pil_icon(s, 15L), fpa_screen(paste0("drv_leg_", s)))
       }),
       shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_leg_hover")),
+      shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_stat_cue")),
       shiny::tags$span(class = "fpa-calc-leg", fpa_screen("drv_calc_leg"))
     ),
     shiny::tags$p(style = "color:#3d4c54;font-size:0.9rem;line-height:1.4;margin:0 0 0.6rem;", fpa_screen("drv_formula_note")),
@@ -12522,6 +12738,32 @@ ui <- bslib::page_navbar(
       .fpa-pil:focus-visible .fpa-pil-ico { filter:drop-shadow(0 0 0 2px #1f4e5f); }
       .fpa-pil-num { font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; white-space:nowrap; min-height:1em; }
       .fpa-pil.is-na .fpa-pil-num { color:#3d4c54; }
+      button.fpa-pil-open {
+        border:0; background:transparent; font:inherit; color:inherit;
+        padding:2px 6px; border-radius:8px; cursor:pointer;
+      }
+      button.fpa-pil.fpa-pil-open { cursor:pointer; }
+      button.fpa-pil-open .fpa-pil-num { color:#1f4e5f; border-bottom:1px dotted #1f4e5f; }
+      button.fpa-pil-open:hover, button.fpa-pil-open:focus-visible { background:#e7f0f3; }
+      .fpa-stat-pop h4 { margin:14px 0 6px; font-size:14px; color:#0f2f3a; }
+      .fpa-stat-pop h4:first-child { margin-top:0; }
+      .fpa-stat-pop p { margin:0 0 8px; font-size:14.5px; line-height:1.45; color:#1a2b32; }
+      .fpa-stat-pop .fpa-stat-formula { background:#f4f1ea; border-radius:8px; padding:8px 12px; }
+      body.modal-open #fpa-tip { display:none !important; }
+      .modal.show:has(.fpa-stat-pop) .modal-dialog {
+        position:fixed; top:16px; right:16px; left:auto; bottom:auto;
+        width:min(520px, calc(100vw - 24px)); max-width:520px; margin:0;
+      }
+      .modal.show:has(.fpa-stat-pop) .modal-content {
+        max-height:calc(100vh - 32px); display:flex; flex-direction:column;
+      }
+      .modal.show:has(.fpa-stat-pop) .modal-header,
+      .modal.show:has(.fpa-stat-pop) .modal-footer { flex:0 0 auto; }
+      .modal.show:has(.fpa-stat-pop) .modal-body { overflow:auto; }
+      @media (max-width: 720px) {
+        .modal.show:has(.fpa-stat-pop) .modal-dialog { top:auto; bottom:8px; right:8px; left:8px; width:auto; max-width:none; }
+        .modal.show:has(.fpa-stat-pop) .modal-content { max-height:68vh; }
+      }
       .fpa-bil {
         display:inline-block; padding:2px 10px; border-radius:999px; font-weight:700; font-size:12px;
         line-height:1.5; cursor:help; border:1px solid transparent;
@@ -13849,6 +14091,21 @@ ui <- bslib::page_navbar(
         });
         document.addEventListener('focusout', hide);
         document.addEventListener('scroll', hide, true);
+      })();
+      (function () {
+        if (window.fpaStatReady) return;
+        window.fpaStatReady = true;
+        document.addEventListener('click', function (e) {
+          var el = e.target.closest ? e.target.closest('button.fpa-pil-open') : null;
+          if (!el || !window.Shiny) return;
+          var tip = document.getElementById('fpa-tip');
+          if (tip) tip.style.display = 'none';
+          var id = el.getAttribute('data-series') || '';
+          var metric = el.getAttribute('data-metric') || '';
+          if (!id || !metric) return;
+          el.blur();
+          Shiny.setInputValue('drv_stat', id + '|' + metric, {priority: 'event'});
+        });
       })();
     ")),
     shiny::tags$div(
@@ -32016,6 +32273,21 @@ server <- function(input, output, session) {
     existing[[length(existing) + 1]] <- row
     jsonlite::write_json(existing, dest, auto_unbox = TRUE, pretty = TRUE)
     confirm_rev(confirm_rev() + 1L)
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$drv_stat, {
+    raw <- as.character(input$drv_stat %||% "")
+    bits <- strsplit(raw, "|", fixed = TRUE)[[1]]
+    if (length(bits) < 2L) return()
+    series <- bits[[1]]
+    metric <- bits[[2]]
+    if (!nzchar(series) || !metric %in% c("line", "indep", "result")) return()
+    p <- pack()
+    if (!isTRUE(p$drivers_ok) || is.null(p$grades) || !nrow(p$grades)) return()
+    ids <- gsub("[^A-Za-z0-9_-]", "", as.character(p$grades$series_id))
+    hit <- which(ids == series)
+    if (!length(hit)) return()
+    shiny::showModal(fpa_drv_stat_modal(p$grades[hit[[1]], , drop = FALSE], metric))
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$drv_pick, {
