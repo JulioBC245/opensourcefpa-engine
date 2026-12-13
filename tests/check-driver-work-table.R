@@ -171,8 +171,8 @@ settled <- html(fpa_shiny_driver_work(fpa_shiny_apply_confirmations(grades, call
 check("a saved call on a failed formula keeps the engine badge",
       count("fpa-bil is-decide", settled) == 2L &&
         !grepl("fpa-bil is-called", settled, fixed = TRUE) &&
-        grepl("Votre avis : Garder", settled, fixed = TRUE) &&
-        grepl("Votre avis : Écarter", settled, fixed = TRUE) &&
+        grepl("Votre avis : Gardé", settled, fixed = TRUE) &&
+        grepl("Votre avis : Écarté", settled, fixed = TRUE) &&
         grepl(">À trancher<", settled, fixed = TRUE))
 check("the engine tip stays while the saved call is only the avis line",
       grepl("s&#39;écarte des comptes", settled) &&

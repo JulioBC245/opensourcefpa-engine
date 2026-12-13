@@ -90,7 +90,7 @@ check(identical(as.character(by("rooms_sold")$bottom_control), "adr_eur"), "volu
 check(identical(as.character(by("occ_rate")$tier), "mechanism"), "capacity x utilisation still proven on the numbers")
 hotel <- utils::read.csv(file.path(base, "work/drivers/driver-grades.csv"), stringsAsFactors = FALSE)
 check(abs(by("adr_eur")$evidence_r - hotel$evidence_r[hotel$series_name == "tarif"]) < 1e-9, "same r as the hotel names")
-check(is.na(by("adr_eur")$impact_eur) || identical(as.character(by("adr_eur")$impact_status), "not_available"), "a wizard row does not invent euros")
+check(as.character(by("adr_eur")$impact_status) %in% c("not_available", "fit", "formula"), "a wizard row is not an engine shock")
 
 cat("RESULT", ok, "pass", fail, "fail\n")
 quit(status = if (fail == 0L) 0L else 1L)

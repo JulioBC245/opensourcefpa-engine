@@ -36,8 +36,8 @@ fpa_copy <- list(
     en = "No volume series was recognised in your files, so this test could not be run. That is not a zero result."
   ),
   readings_euro = c(
-    fr = "L'écart de résultat d'exploitation quand cette seule série passe de 0,9 à 1,1 fois son niveau, tout le reste égal par ailleurs. Le montant vient du calcul du moteur, pas d'une corrélation. « Pas chiffré » veut dire qu'aucun calcul ne relie encore la série au compte de résultat.",
-    en = "The change in operating income when this series alone moves from 0.9 to 1.1 times its level, everything else held. The amount comes from the engine calculation, not from a correlation. \"Not priced\" means no calculation links the series to the income statement yet."
+    fr = "Pour une série dans une formule, le montant est l'écart de résultat d'exploitation quand cette entrée bouge de plus ou moins dix pour cent, le reste tenu. Pour une série statistique, la même lecture vient d'une droite estimée sur les mois clos, entre la série et sa ligne. Si le chiffre manque, la phrase dit pourquoi.",
+    en = "For a series inside a formula, the amount is the change in operating income when that input moves by plus or minus ten percent, everything else held. For a statistical series, the same reading comes from a straight line fitted on the closed months, between the series and its line. If the figure is missing, the sentence says why."
   ),
   readings_euro_hist = c(
     fr = "Aucun montant pour l'instant : aucun calcul ne relie encore ces séries au compte de résultat. Une corrélation ne suffit pas à chiffrer un effet, car en saison le tarif, le taux d'utilisation et les nuitées montent tous ensemble.",
@@ -3143,12 +3143,12 @@ fpa_copy <- list(
     en = "Saved window shown. Return to the current fiscal year."
   ),
   drv_reject_still_formula = c(
-    fr = "Vous avez choisi Écarter. La prévision l'utilise encore comme entrée de formule.",
-    en = "You chose Set aside. The forecast still uses it as a formula input."
+    fr = "Écarté. La prévision l'utilise encore comme entrée de formule.",
+    en = "Set aside. The forecast still uses it as a formula input."
   ),
   drv_reject_not_formula = c(
-    fr = "Vous avez choisi Écarter. La prévision ne s'en sert plus comme entrée de formule.",
-    en = "You chose Set aside. The forecast no longer uses it as a formula input."
+    fr = "Écarté. La prévision ne s'en sert plus comme entrée de formule.",
+    en = "Set aside. The forecast no longer uses it as a formula input."
   ),
   health_fold_limited = c(
     fr = "Lecture limitée : trésorerie reconstruite.",
@@ -3546,6 +3546,34 @@ fpa_copy <- list(
   drv_eur_have = c(
     fr = "Mouvement chiffré par le moteur : %s € de résultat d’exploitation.",
     en = "Move priced by the engine: %s EUR of operating income."
+  ),
+  drv_eur_fit = c(
+    fr = "Plus ou moins 10 %% sur les mois clos : %s € de résultat d'exploitation.",
+    en = "Plus or minus 10%% on the closed months: %s EUR of operating income."
+  ),
+  drv_eur_fit_why = c(
+    fr = "Ecart estimé sur les mois clos : la droite relie la série à sa ligne, puis un mouvement de plus ou moins dix pour cent est passé au résultat d'exploitation.",
+    en = "Gap estimated on the closed months: the straight line links the series to its line, then a move of plus or minus ten percent is passed to operating income."
+  ),
+  drv_eur_formula_why = c(
+    fr = "Ecart de la formule : plus ou moins dix pour cent sur cette entrée, le reste tenu, passé au résultat d'exploitation.",
+    en = "Formula gap: plus or minus ten percent on this input, everything else held, passed to operating income."
+  ),
+  drv_eur_short = c(
+    fr = "Moins de huit mois clos : l'effet en euros n'est pas calculé.",
+    en = "Fewer than eight closed months: the euro effect is not computed."
+  ),
+  drv_eur_unstable = c(
+    fr = "La droite sur les mois clos est trop instable pour chiffrer un mouvement de dix pour cent.",
+    en = "The straight line on the closed months is too unstable to price a ten percent move."
+  ),
+  drv_eur_flat = c(
+    fr = "La série ne varie pas sur les mois clos, donc un mouvement de dix pour cent ne se chiffre pas.",
+    en = "The series does not vary on the closed months, so a ten percent move is not priced."
+  ),
+  drv_eur_noline = c(
+    fr = "La ligne visée n'entre pas dans le résultat d'exploitation, donc aucun euro n'est calculé.",
+    en = "The target line does not enter operating income, so no euro is computed."
   ),
   drv_lag_label = c(fr = "Décalage en mois, réglage d’écran", en = "Lag in months, a screen setting"),
   drv_lag_screen = c(
