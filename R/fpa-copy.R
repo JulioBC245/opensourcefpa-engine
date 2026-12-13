@@ -1220,6 +1220,18 @@ fpa_copy <- list(
     fr = "Aucune cellule réglée : la période est verrouillée ou aucune entrée n'est cochée.",
     en = "No cell changed: the period is locked or no input is ticked."
   ),
+  rng_batch_rev = c(
+    fr = "Chiffre d'affaires : de %s %% à %s %%. Le taux d'utilisation et le volume vendu partagent une seule largeur.",
+    en = "Revenue: from %s%% to %s%%. Occupancy and volume sold share one width."
+  ),
+  rng_batch_dso_on = c(
+    fr = "Délai clients entre dans la bande de trésorerie. Il ne change pas ce pourcentage.",
+    en = "Customer days move the cash band. They do not change this percent."
+  ),
+  rng_batch_dso_off = c(
+    fr = "Délai clients n'entre pas dans la bande de trésorerie.",
+    en = "Customer days do not enter the cash band."
+  ),
   rng_closed_fact = c(
     fr = "%s à %s. Ce choix ne compte que pour un mois déverrouillé dans le tableau.",
     en = "%s to %s. This choice only counts for a month unlocked in the table."

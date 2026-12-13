@@ -5654,16 +5654,20 @@ fpa_shiny_month_is_locked <- function(per, open, input) {
 fpa_shiny_range_id <- function(id) gsub("[^A-Za-z0-9]", "_", id)
 
 #' Config percents, overwritten by the cells the user has typed for that month.
-fpa_shiny_widths_for <- function(ranges, per, input) {
+fpa_shiny_widths_for <- function(ranges, per, input, book = NULL) {
   if (is.null(ranges) || !nrow(ranges)) return(ranges)
   out <- ranges
   stem <- gsub("-", "_", per)
+  pick <- function(id, side, widget, fallback) {
+    key <- paste(id, per, side, sep = "|")
+    if (!is.null(book) && !is.null(book[[key]]) && is.finite(book[[key]])) return(book[[key]])
+    if (is.null(widget)) return(fallback)
+    suppressWarnings(as.numeric(widget))
+  }
   for (i in seq_len(nrow(out))) {
     base <- paste0("rng_", fpa_shiny_range_id(out$id[[i]]), "_", stem)
-    lo <- input[[paste0(base, "_low")]]
-    hi <- input[[paste0(base, "_high")]]
-    out$low_pct[[i]] <- if (is.null(lo)) fpa_shiny_cell_pct(ranges, i, per, "low") else suppressWarnings(as.numeric(lo))
-    out$high_pct[[i]] <- if (is.null(hi)) fpa_shiny_cell_pct(ranges, i, per, "high") else suppressWarnings(as.numeric(hi))
+    out$low_pct[[i]] <- pick(out$id[[i]], "low", input[[paste0(base, "_low")]], fpa_shiny_cell_pct(ranges, i, per, "low"))
+    out$high_pct[[i]] <- pick(out$id[[i]], "high", input[[paste0(base, "_high")]], fpa_shiny_cell_pct(ranges, i, per, "high"))
   }
   out
 }
@@ -5671,7 +5675,7 @@ fpa_shiny_widths_for <- function(ranges, per, input) {
 #' Scale one closed month that the user has unlocked. No driver boxes exist for it.
 fpa_shiny_scale_month <- function(out, base, i, ranges, case_id) {
   if (!case_id %in% c("low", "high") || is.null(ranges) || !nrow(ranges)) return(out)
-  rev_f <- 1
+  rev_f <- fpa_scenario_rev_factor(ranges, case_id)
   cogs_f <- 1
   pay_f <- 1
   opex_f <- 1
@@ -5679,7 +5683,6 @@ fpa_shiny_scale_month <- function(out, base, i, ranges, case_id) {
     pct <- if (identical(case_id, "low")) ranges$low_pct[[k]] else ranges$high_pct[[k]]
     f <- fpa_scenario_input_factor(ranges$id[[k]], pct, case_id)
     line <- fpa_scenario_line_of(ranges$id[[k]])
-    if (identical(line, "REV")) rev_f <- rev_f * f
     if (identical(line, "COGS")) cogs_f <- cogs_f * f
     if (identical(line, "PAYROLL")) pay_f <- pay_f * f
     if (identical(line, "OPEX_OTHER")) opex_f <- opex_f * f
@@ -6030,6 +6033,45 @@ fpa_shiny_scale_untouched <- function(out, base, i, ranges, case_id) {
   out
 }
 
+#' Working-capital stock versus the plan. Customer days tie cash. Supplier days free it.
+fpa_shiny_cash_wc <- function(cash, pnl_base, pnl_case, widths, case_id, actual, assum_wide) {
+  if (is.null(cash) || !nrow(cash) || (!identical(case_id, "low") && !identical(case_id, "high"))) return(cash)
+  if (is.null(assum_wide) || !nrow(assum_wide) || is.null(pnl_base) || is.null(pnl_case)) return(cash)
+  out <- cash
+  extra <- rep(0, nrow(out))
+  day_ids <- c(dso = "dso", dpo = "dpo", dio = "dio")
+  for (i in seq_len(nrow(out))) {
+    p <- as.character(out$periode[[i]])
+    if (p %in% as.character(actual)) next
+    j <- match(p, as.character(pnl_case$periode))
+    if (is.na(j)) next
+    rg <- if (!is.null(widths) && !is.null(widths[[p]])) widths[[p]] else NULL
+    if (is.null(rg) || !nrow(rg)) next
+    for (k in seq_len(nrow(rg))) {
+      key <- unname(day_ids[as.character(rg$id[[k]])])
+      if (length(key) != 1L || is.na(key) || !nzchar(key)) next
+      pct <- if (identical(case_id, "low")) rg$low_pct[[k]] else rg$high_pct[[k]]
+      f <- fpa_scenario_input_factor(rg$id[[k]], pct, case_id)
+      days <- tryCatch(fpa_assumption_num(assum_wide, p, key, default = NA_real_), error = function(e) NA_real_)
+      if (!is.finite(days)) next
+      base_amt <- suppressWarnings(as.numeric(if (identical(key, "dso")) pnl_base$REV[[j]] else pnl_base$COGS[[j]]))
+      case_amt <- suppressWarnings(as.numeric(if (identical(key, "dso")) pnl_case$REV[[j]] else pnl_case$COGS[[j]]))
+      md <- fpa_wc_month_days(p)
+      if (!is.finite(base_amt) || !is.finite(case_amt) || !is.finite(md) || md < 1) next
+      sign <- if (identical(key, "dpo")) -1 else 1
+      extra[[i]] <- extra[[i]] + sign * ((case_amt * days * f / md) - (base_amt * days / md))
+    }
+  }
+  extra[!is.finite(extra)] <- 0
+  out$cash_close <- suppressWarnings(as.numeric(out$cash_close)) - extra
+  if ("cash_open" %in% names(out) && length(extra)) {
+    prior <- c(0, extra[-length(extra)])
+    out$cash_open <- suppressWarnings(as.numeric(out$cash_open)) - prior
+  }
+  attr(out, "wc_moved") <- any(abs(extra) > 0.5)
+  out
+}
+
 #' Central boxes, then the live percents, on the months whose lock is off.
 fpa_shiny_case_pnl <- function(pnl, volumes, open, edits, var_pct, ranges, case_id, lines = NULL, active = open, widths = NULL) {
   rg <- function(per) {
@@ -6087,9 +6129,6 @@ fpa_shiny_case_pnl <- function(pnl, volumes, open, edits, var_pct, ranges, case_
     extra <- if (driver_moved_rev) fpa_scenario_rev_extra(r, case_id) else 1
     if (is.finite(extra) && abs(extra - 1) > 1e-8 && "REV" %in% names(out)) {
       out$REV[[i]] <- suppressWarnings(as.numeric(out$REV[[i]])) * extra
-      if ("COGS" %in% names(out) && is.finite(suppressWarnings(as.numeric(out$COGS[[i]])))) {
-        out$COGS[[i]] <- suppressWarnings(as.numeric(out$COGS[[i]])) * extra
-      }
     }
   }
   for (per in setdiff(active, drive)) {
@@ -25480,6 +25519,7 @@ server <- function(input, output, session) {
   # The dock writes here first. The month radios follow. A redraw of those radios
   # must not put the chart back on the central case.
   scn_choice <- shiny::reactiveVal(list())
+  rng_book <- shiny::reactiveVal(list())
 
   shiny::observeEvent(input$scn_dock, {
     msg <- input$scn_dock
@@ -25705,7 +25745,8 @@ server <- function(input, output, session) {
     names(locked) <- months
     active <- months[!locked]
     widths <- list()
-    for (per in months) widths[[per]] <- fpa_shiny_widths_for(ranges, per, input)
+    book <- rng_book()
+    for (per in months) widths[[per]] <- fpa_shiny_widths_for(ranges, per, input, book)
     edits <- list()
     ready <- length(active) > 0L
     for (per in open) {
@@ -25767,8 +25808,14 @@ server <- function(input, output, session) {
       lines = lines,
       budget = budget_view(),
       cash = fpa_shiny_cash_path(fin$cash, base, path),
-      cash_low = fpa_shiny_cash_path(fin$cash, base, low),
-      cash_high = fpa_shiny_cash_path(fin$cash, base, high),
+      cash_low = fpa_shiny_cash_wc(
+        fpa_shiny_cash_path(fin$cash, base, low), base, low, widths, "low",
+        setdiff(months, open), tryCatch(fpa_read_assumptions(p$config, p$paths)$wide, error = function(e) NULL)
+      ),
+      cash_high = fpa_shiny_cash_wc(
+        fpa_shiny_cash_path(fin$cash, base, high), base, high, widths, "high",
+        setdiff(months, open), tryCatch(fpa_read_assumptions(p$config, p$paths)$wide, error = function(e) NULL)
+      ),
       status = fin$period_status,
       long = fin$pnl_long
     )
@@ -26205,7 +26252,8 @@ server <- function(input, output, session) {
             shiny::actionButton("rng_batch_all", fpa_screen("rep_tick_all"), class = "fpa-pm-btn is-ghost"),
             shiny::actionButton("rng_batch_none", fpa_screen("rep_tick_none"), class = "fpa-pm-btn is-ghost"),
             shiny::actionButton("rng_batch_go", fpa_screen("rng_batch_go"), class = "fpa-pm-btn fpa-rng-go", icon = shiny::icon("sliders"))
-          )
+          ),
+          shiny::uiOutput("rng_batch_note")
         )
       ),
       shiny::tags$div(
@@ -26314,6 +26362,10 @@ server <- function(input, output, session) {
           }
           document.addEventListener('change', function(ev) {
             if (ev.target && ev.target.closest && ev.target.closest('.fpa-rng .rng-lock')) fpaRngPaint();
+            var el = ev.target;
+            if (!el || !el.id || el.id.indexOf('rng_') !== 0) return;
+            if (el.id.indexOf('rng_batch') === 0 || el.id.indexOf('rng_lock') === 0) return;
+            if (window.Shiny) Shiny.setInputValue('rng_cell', el.id + '|' + el.value, {priority:'event'});
           });
           setTimeout(fpaRngPaint, 0);
         "))
@@ -26366,22 +26418,81 @@ server <- function(input, output, session) {
     live <- span[!vapply(span, function(per) fpa_shiny_month_is_locked(per, open, input), logical(1))]
     skipped <- length(span) - length(live)
     n <- 0L
+    book <- rng_book()
     for (per in live) {
       stem <- gsub("-", "_", per)
       for (id in rows) {
         base <- paste0("rng_", fpa_shiny_range_id(id), "_", stem)
         for (s in sides) {
+          book[[paste(id, per, s, sep = "|")]] <- pct
           shiny::updateNumericInput(session, paste0(base, "_", s), value = pct)
           n <- n + 1L
         }
       }
     }
+    rng_book(book)
     lab <- function(per) paste(fpa_shiny_month_short(per), substr(per, 1L, 4L))
     pct_txt <- if (abs(pct - round(pct)) < 1e-9) format(round(pct), trim = TRUE) else formatC(pct, format = "f", digits = 1)
     msg <- if (n > 0L) fpa_screen("rng_batch_done", n, pct_txt, lab(a), lab(b)) else fpa_screen("rng_batch_none")
     if (skipped > 0L) msg <- paste(msg, fpa_screen("rng_batch_skip", skipped))
     shiny::showNotification(msg, type = if (n > 0L) "message" else "warning", duration = 6)
   }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$rng_cell, {
+    raw <- strsplit(as.character(input$rng_cell %||% ""), "|", fixed = TRUE)[[1]]
+    if (length(raw) != 2L) return()
+    hit <- regmatches(raw[[1]], regexec("^rng_(.*)_([0-9]{4})_([0-9]{2})_(low|high)$", raw[[1]]))[[1]]
+    if (length(hit) != 5L) return()
+    ranges <- fpa_shiny_ranges(pack()$config)
+    if (!nrow(ranges)) return()
+    safe <- vapply(ranges$id, fpa_shiny_range_id, character(1))
+    id <- as.character(ranges$id[safe == hit[[2]]])
+    if (!length(id)) return()
+    val <- suppressWarnings(as.numeric(raw[[2]]))
+    if (!is.finite(val)) return()
+    book <- rng_book()
+    book[[paste(id[[1]], paste0(hit[[3]], "-", hit[[4]]), hit[[5]], sep = "|")]] <- min(90, max(0, val))
+    rng_book(book)
+  }, ignoreInit = TRUE)
+
+  output$rng_batch_note <- shiny::renderUI({
+    p <- pack()
+    ranges <- fpa_shiny_ranges(p$config)
+    if (!nrow(ranges)) return(NULL)
+    pct <- suppressWarnings(as.numeric(input$rng_batch_pct %||% 10))
+    if (!is.finite(pct)) pct <- 10
+    pct <- min(90, max(0, pct))
+    rows <- intersect(as.character(input$rng_batch_rows %||% character(0)), as.character(ranges$id))
+    side <- as.character(input$rng_batch_side %||% "both")
+    sides <- switch(side, low = "low", high = "high", c("low", "high"))
+    tmp <- ranges
+    if (length(rows)) {
+      for (i in which(as.character(tmp$id) %in% rows)) {
+        if ("low" %in% sides) tmp$low_pct[[i]] <- pct
+        if ("high" %in% sides) tmp$high_pct[[i]] <- pct
+      }
+    }
+    fmt <- function(case_id) {
+      moved <- (fpa_scenario_rev_factor(tmp, case_id) - 1) * 100
+      paste0(
+        if (moved > 0.05) "+" else if (moved < -0.05) "\u2212" else "",
+        formatC(abs(moved), format = "f", digits = 1, decimal.mark = ",")
+      )
+    }
+    assum <- tryCatch(fpa_read_assumptions(p$config, p$paths), error = function(e) NULL)
+    wide <- if (!is.null(assum) && isTRUE(assum$ok)) assum$wide else NULL
+    dso_on <- !is.null(wide) && "dso" %in% names(wide) && any(is.finite(suppressWarnings(as.numeric(wide$dso))))
+    shiny::tags$p(
+      class = "fpa-width-lead",
+      fpa_screen("rng_batch_rev", fmt("low"), fmt("high")),
+      if ("dso" %in% as.character(ranges$id)) {
+        shiny::tags$span(
+          style = "display:block;margin-top:4px;",
+          fpa_screen(if (dso_on) "rng_batch_dso_on" else "rng_batch_dso_off")
+        )
+      }
+    )
+  })
 
   output$pnl_band <- shiny::renderUI({
     v <- pnl_view()

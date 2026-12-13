@@ -52,18 +52,45 @@ fpa_scenario_unfav_dir <- function(id) {
   "down"
 }
 
-#' Revenue widths that have no driver box. Occupancy carries taux_utilisation and the rate box carries tarif.
+#' One factor for a group of levers that move the same thing. The first id present wins.
+fpa_scenario_group_factor <- function(ranges, case_id, ids) {
+  if (!case_id %in% c("low", "high") || is.null(ranges) || !nrow(ranges)) return(1)
+  have <- as.character(ranges$id)
+  for (id in as.character(ids)) {
+    hit <- which(have == id)
+    if (!length(hit)) next
+    pct <- if (identical(case_id, "low")) ranges$low_pct[[hit[[1]]]] else ranges$high_pct[[hit[[1]]]]
+    return(fpa_scenario_input_factor(id, pct, case_id))
+  }
+  1
+}
+
+#' Revenue multiplier. Occupancy and volume sold share one width. Rate and price share one width.
+fpa_scenario_rev_factor <- function(ranges, case_id) {
+  if (!case_id %in% c("low", "high") || is.null(ranges) || !nrow(ranges)) return(1)
+  f <- fpa_scenario_group_factor(ranges, case_id, c("taux_utilisation", "quantite")) *
+    fpa_scenario_group_factor(ranges, case_id, c("tarif", "prix"))
+  skip <- c("taux_utilisation", "quantite", "tarif", "prix")
+  for (i in seq_len(nrow(ranges))) {
+    id <- as.character(ranges$id[[i]])
+    if (id %in% skip) next
+    if (!identical(fpa_scenario_line_of(id), "REV")) next
+    pct <- if (identical(case_id, "low")) ranges$low_pct[[i]] else ranges$high_pct[[i]]
+    f <- f * fpa_scenario_input_factor(id, pct, case_id)
+  }
+  f
+}
+
+#' What the driver rewrite did not already apply. Occupancy already moved volume. A rate box already moved price.
 fpa_scenario_rev_extra <- function(ranges, case_id) {
   if (!case_id %in% c("low", "high") || is.null(ranges) || !nrow(ranges)) return(1)
-  extra <- 1
-  for (k in seq_len(nrow(ranges))) {
-    id <- as.character(ranges$id[[k]])
-    if (id %in% c("taux_utilisation", "tarif")) next
-    if (!identical(fpa_scenario_line_of(id), "REV")) next
-    pct <- if (identical(case_id, "low")) ranges$low_pct[[k]] else ranges$high_pct[[k]]
-    extra <- extra * fpa_scenario_input_factor(id, pct, case_id)
-  }
-  extra
+  ids <- as.character(ranges$id)
+  drop <- character()
+  if (any(ids == "taux_utilisation")) drop <- c(drop, "taux_utilisation", "quantite")
+  if (any(ids == "tarif")) drop <- c(drop, "tarif", "prix")
+  keep <- ranges[!ids %in% drop, , drop = FALSE]
+  if (!nrow(keep)) return(1)
+  fpa_scenario_rev_factor(keep, case_id)
 }
 
 #' Multiplier on the input. low = unfavourable, high = favourable, base = 1.
@@ -93,12 +120,16 @@ fpa_scenario_line_of <- function(id) {
 #' Shock forecast months. Costs that follow revenue move with it, then the cost width.
 fpa_scenario_pnl <- function(pnl, inputs, case_id, actual_periods = character(), config = NULL) {
   if (!nrow(pnl) || !nrow(inputs) || identical(case_id, "base")) return(fpa_pnl_derive(pnl))
-  f <- list(REV = 1, COGS = 1, PAYROLL = 1, OPEX_OTHER = 1)
+  f <- list(
+    REV = fpa_scenario_rev_factor(inputs, case_id),
+    COGS = 1, PAYROLL = 1, OPEX_OTHER = 1
+  )
   for (i in seq_len(nrow(inputs))) {
     id <- inputs$id[[i]]
-    pct <- if (identical(case_id, "low")) inputs$low_pct[[i]] else inputs$high_pct[[i]]
     line <- fpa_scenario_line_of(id)
-    if (!is.na(line) && line %in% names(f)) f[[line]] <- f[[line]] * fpa_scenario_input_factor(id, pct, case_id)
+    if (is.na(line) || identical(line, "REV") || !line %in% names(f)) next
+    pct <- if (identical(case_id, "low")) inputs$low_pct[[i]] else inputs$high_pct[[i]]
+    f[[line]] <- f[[line]] * fpa_scenario_input_factor(id, pct, case_id)
   }
   fpa_scenario_pnl_factors(pnl, f, actual_periods, config)
 }
