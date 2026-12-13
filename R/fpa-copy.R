@@ -8797,7 +8797,123 @@ fpa_copy <- list(
   sheet_role_pnl = c(fr = "Compte de résultat", en = "Income statement"),
   sheet_role_bs = c(fr = "Bilan d’ouverture", en = "Opening balance sheet"),
   sheet_role_budget = c(fr = "Budget", en = "Budget"),
-  sheet_role_monthly = c(fr = "Compte de résultat mensuel", en = "Monthly income statement")
+  sheet_role_monthly = c(fr = "Compte de résultat mensuel", en = "Monthly income statement"),
+  drv_stat_close = c(fr = "Fermer", en = "Close"),
+  drv_stat_open = c(fr = "Ouvrir le détail de ce chiffre.", en = "Open the detail for this figure."),
+  drv_stat_sec_what = c(fr = "Ce que ce chiffre mesure", en = "What this figure measures"),
+  drv_stat_sec_bar = c(fr = "Quand le chiffre est solide", en = "When the figure is solid"),
+  drv_stat_sec_math = c(fr = "Le calcul pour cette série", en = "The calculation for this series"),
+  drv_stat_cue = c(
+    fr = "Cliquez un chiffre des trois tests pour ouvrir le calcul de cette série.",
+    en = "Click a figure in the three tests to open the calculation for that series."
+  ),
+  drv_stat_line_what = c(
+    fr = "Ce r dit à quel point cette série et sa ligne du compte de résultat bougent ensemble, une fois retirées la saison habituelle de chaque mois et la pente droite de la période. Le signe donne le sens. Positif, elles montent ensemble. Négatif, l'une monte quand l'autre descend.",
+    en = "This r says how far this series and its income-statement line move together, once each month's usual season and the straight slope of the period are taken off. The sign is the direction. Positive, they rise together. Negative, one rises while the other falls."
+  ),
+  drv_stat_line_bar = c(
+    fr = "On lit la valeur absolue, de 0 à 1. En dessous de 0,30, le lien est faible. De 0,30 jusqu'au seuil de cette série, le lien se voit, mais il n'est pas encore assez net pour le nombre de mois. À partir de ce seuil, et avec un rang d'au plus 5 %, le lien est fiable : moins d'un mélange au hasard sur vingt fait aussi bien. À partir de 0,70, le lien est serré. Si la série entre dans la formule de la ligne, cette force est attendue et n'ajoute pas de preuve.",
+    en = "Read the absolute value, from 0 to 1. Below 0.30 the link is weak. From 0.30 up to this series' bar, the link is visible, but it is not yet sharp enough for the number of months. From that bar, and with a rank of 5% or less, the link is reliable: fewer than one chance shuffle in twenty does as well. From 0.70 the link is tight. When the series sits inside the line's formula, that strength is expected and adds no further proof."
+  ),
+  drv_stat_indep_what = c(
+    fr = "Ce r partiel reprend le même lien, une fois retiré ce que le volume explique déjà des deux côtés. Il dit si la série apporte encore quelque chose quand le volume est mis de côté.",
+    en = "This partial r is the same link, once what volume already explains on both sides has been taken off. It says whether the series still adds something when volume is set aside."
+  ),
+  drv_stat_indep_bar = c(
+    fr = "Même lecture, de 0 à 1. Le seuil est un peu plus haut que pour le r simple, parce que retirer le volume enlève un degré de liberté. S'il reste au-dessus de son seuil, la série n'est pas qu'un reflet du volume. S'il tombe près de 0 alors que le r simple était élevé, le lien venait surtout du volume, et ce test est faible. S'il n'est pas calculé, le volume manque ou il y a moins de 5 mois en commun.",
+    en = "Same reading, from 0 to 1. The bar sits a little higher than for the plain r, because taking volume off spends one more degree of freedom. If it stays above its bar, the series is more than a reflection of volume. If it falls near 0 while the plain r was high, the link was mostly volume, and this test is weak. If it is not calculated, volume is missing or fewer than 5 months overlap."
+  ),
+  drv_stat_result_what = c(
+    fr = "Le chiffre de cette cellule est un écart en euros sur le résultat d'exploitation. L'icône vient d'un second calcul : la corrélation entre la série et le résultat, sur les mois clos.",
+    en = "The figure in this cell is a euro gap on operating income. The icon comes from a second calculation: the correlation between the series and operating income, on the closed months."
+  ),
+  drv_stat_result_bar = c(
+    fr = "Un montant chiffré est un écart que le moteur a calculé entre un cas haut et un cas bas. Il ne dit pas, à lui seul, que le lien historique est solide. Pas de montant : le moteur n'a pas de mécanisme pour déplacer cette ligne. Le r derrière l'icône se lit comme celui de la ligne. Faible sous 0,30. Fiable à partir du seuil de ces mois, avec un rang d'au plus 5 %. Serré à partir de 0,70.",
+    en = "A priced amount is a gap the engine calculated between a high case and a low case. On its own it does not say the historical link is solid. No amount: the engine has no mechanism to move this line. The r behind the icon is read like the line's r. Weak below 0.30. Reliable from the bar for these months, with a rank of 5% or less. Tight from 0.70."
+  ),
+  drv_stat_formula_pearson = c(
+    fr = "On aligne les mois clos. Sur chaque série, on retire la moyenne de son mois calendaire quand ce mois a au moins deux observations, puis la droite du temps. On décale la série du décalage retenu. r est la corrélation de Pearson des deux résidus : la somme des produits des écarts à la moyenne, divisée par le produit des deux écarts-types.",
+    en = "The closed months are lined up. On each series, the calendar-month mean is taken off when that month has at least two observations, then the straight time line. The series is shifted by the lag that was kept. r is the Pearson correlation of the two residuals: the sum of the products of the gaps from each mean, divided by the product of the two standard deviations."
+  ),
+  drv_stat_formula_bar = c(
+    fr = "Le seuil est la valeur absolue de r à partir de laquelle un lien de cette taille, avec ces mois, sort de la zone des 5 %. Il vaut la racine de t au carré divisé par t au carré plus les degrés de liberté. t est le seuil de Student à 5 % pour ces degrés de liberté. Pour le r simple, les degrés de liberté sont le nombre de paires moins 2. Pour le r partiel, moins 3.",
+    en = "The bar is the absolute r from which a link of this size, with these months, leaves the 5% zone. It is the square root of t squared, divided by t squared plus the degrees of freedom. t is the Student threshold at 5% for those degrees of freedom. For the plain r, the degrees of freedom are the number of pairs minus 2. For the partial r, minus 3."
+  ),
+  drv_stat_formula_partial = c(
+    fr = "On fait la même préparation que pour le r simple. On retire ensuite le volume des deux résidus, par une régression linéaire. r partiel est la corrélation de Pearson des deux restes.",
+    en = "The preparation is the same as for the plain r. Volume is then taken off both residuals, by a linear regression. The partial r is the Pearson correlation of the two leftovers."
+  ),
+  drv_stat_formula_euro = c(
+    fr = "Le montant en euros est la somme du résultat d'exploitation dans le cas haut, moins la somme dans le cas bas. Le moteur déplace la ligne liée à la série d'un facteur bas vers un facteur haut. Une corrélation ne devient pas un euro. Le r du résultat se calcule à part, avec la même corrélation de Pearson, entre la série et le résultat d'exploitation.",
+    en = "The euro amount is operating income in the high case, minus operating income in the low case. The engine moves the line tied to the series from a low factor to a high factor. A correlation does not become a euro amount. The result r is calculated apart, with the same Pearson correlation, between the series and operating income."
+  ),
+  drv_stat_who = c(fr = "Série : %s. Ligne : %s.", en = "Series: %s. Line: %s."),
+  drv_stat_who_oi = c(fr = "Série : %s. Ligne : résultat d'exploitation.", en = "Series: %s. Line: operating income."),
+  drv_stat_months_na = c(
+    fr = "Le nombre de mois n'est pas disponible pour cette série.",
+    en = "The number of months is not available for this series."
+  ),
+  drv_stat_months_range = c(fr = "Mois utilisés : %s, de %s à %s.", en = "Months used: %s, from %s to %s."),
+  drv_stat_months_n = c(fr = "Mois utilisés : %s.", en = "Months used: %s."),
+  drv_stat_lag_none = c(fr = "Aucun décalage n'est retenu.", en = "No lag was kept."),
+  drv_stat_lag_same = c(fr = "Les deux séries sont lues au même mois.", en = "The two series are read in the same month."),
+  drv_stat_lag_lead = c(
+    fr = "La série est avancée de %s mois : elle précède la ligne.",
+    en = "The series is moved forward by %s months: it leads the line."
+  ),
+  drv_stat_lag_follow = c(
+    fr = "La série est reculée de %s mois : la ligne bouge avant elle.",
+    en = "The series is moved back by %s months: the line moves first."
+  ),
+  drv_stat_got_r = c(fr = "r calculé : %s.", en = "Calculated r: %s."),
+  drv_stat_bar_kept = c(
+    fr = "Seuil retenu par le moteur pour ce r, au risque de 5 %% : valeur absolue d'au moins %s.",
+    en = "Bar kept by the engine for this r, at a 5%% risk: an absolute value of at least %s."
+  ),
+  drv_stat_bar_icon = c(
+    fr = "Seuil qui décide de l'icône, au risque de 5 %% : valeur absolue d'au moins %s, avec %s degrés de liberté.",
+    en = "Bar that decides the icon, at a 5%% risk: an absolute value of at least %s, with %s degrees of freedom."
+  ),
+  drv_stat_bar_na = c(
+    fr = "Le seuil n'est pas disponible pour cette série.",
+    en = "The bar is not available for this series."
+  ),
+  drv_stat_rank = c(
+    fr = "Rang : %s %% des %s mélanges au hasard atteignent au moins cette valeur absolue. En dessous de 5 %%, le lien dépasse le hasard.",
+    en = "Rank: %s%% of the %s chance shuffles reach at least this absolute value. At 5%% or below, the link beats chance."
+  ),
+  drv_stat_rank_na = c(
+    fr = "Le rang n'a pas été calculé pour cette série.",
+    en = "The rank was not calculated for this series."
+  ),
+  drv_stat_missing_r = c(
+    fr = "Cette cellule n'affiche pas de r. La série ne varie pas assez, ou il n'y a pas assez de mois clos pour le calculer.",
+    en = "This cell does not show an r. The series does not vary enough, or there are not enough closed months to calculate it."
+  ),
+  drv_stat_missing_partial = c(
+    fr = "Ce r partiel n'est pas mesuré. Le volume qui sert de témoin manque, ou il y a moins de cinq mois en commun.",
+    en = "This partial r is not measured. The volume used as the control is missing, or fewer than five months overlap."
+  ),
+  drv_stat_shown_r = c(
+    fr = "Le chiffre affiché dans la cellule est %s, ce r arrondi à deux décimales.",
+    en = "The figure shown in the cell is %s, this r rounded to two decimals."
+  ),
+  drv_stat_shown_cell = c(
+    fr = "Le chiffre affiché dans la cellule est %s.",
+    en = "The figure shown in the cell is %s."
+  ),
+  drv_stat_reason = c(
+    fr = "Ce que le moteur a enregistré pour cette série : %s.",
+    en = "What the engine recorded for this series: %s."
+  ),
+  drv_stat_sig_yes = c(
+    fr = "Le moteur a marqué ce lien comme net au seuil de 5 %.",
+    en = "The engine marked this link as clear at the 5% bar."
+  ),
+  drv_stat_sig_no = c(
+    fr = "Le moteur n'a pas marqué ce lien comme net au seuil de 5 %.",
+    en = "The engine did not mark this link as clear at the 5% bar."
+  )
 )
 
 #' Tab titles. The value stays the French word so navigation does not move.
