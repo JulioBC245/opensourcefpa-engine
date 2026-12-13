@@ -473,28 +473,73 @@ fpa_driver_profile_peak <- function(profile) {
   list(lag = as.integer(profile$lag[[i]]), r = profile$r[[i]])
 }
 
-fpa_driver_targets_from_result <- function(res) {
+#' Actual and forecast months from the run, else from period-status.csv.
+#' NULL when neither source has a status column.
+fpa_driver_status_frame <- function(config = NULL, res = NULL) {
+  st <- NULL
+  if (!is.null(res) && !is.null(res$period_status) && nrow(res$period_status) &&
+      all(c("periode", "status") %in% names(res$period_status))) {
+    st <- res$period_status
+  }
+  if ((is.null(st) || !nrow(st)) && !is.null(config)) {
+    status_path <- file.path(fpa_paths(config)$work, "period-status.csv")
+    if (file.exists(status_path)) {
+      got <- tryCatch(utils::read.csv(status_path, stringsAsFactors = FALSE), error = function(e) NULL)
+      if (!is.null(got) && all(c("periode", "status") %in% names(got)) && nrow(got)) st <- got
+    }
+  }
+  st
+}
+
+#' Keep closed months only. A month marked forecast is dropped.
+#' strict = TRUE keeps months marked actual and nothing else, which is how the
+#' result book is read: every row there is either actual or forecast.
+#' A history month with no status row stays, because that file is closed history.
+fpa_driver_targets_frame <- function(pnl, status, strict = FALSE) {
+  if (is.null(pnl) || !nrow(pnl) || !"periode" %in% names(pnl)) return(NULL)
+  per <- as.character(pnl$periode)
+  if (!is.null(status) && nrow(status)) {
+    marked <- as.character(status$periode)
+    actual <- marked[as.character(status$status) == "actual"]
+    actual <- actual[nzchar(actual)]
+    if (isTRUE(strict)) {
+      pnl <- pnl[per %in% actual, , drop = FALSE]
+    } else {
+      forecast <- marked[as.character(status$status) != "actual"]
+      pnl <- pnl[!per %in% forecast, , drop = FALSE]
+    }
+  } else {
+    pnl <- pnl[per <= format(Sys.Date(), "%Y-%m"), , drop = FALSE]
+  }
+  if (!nrow(pnl)) return(NULL)
+  rownames(pnl) <- NULL
+  list(dates = fpa_parse_period(as.character(pnl$periode)), pnl = pnl)
+}
+
+fpa_driver_targets_from_result <- function(res, config = NULL) {
   if (is.null(res) || is.null(res$pnl) || !nrow(res$pnl)) return(NULL)
-  dates <- fpa_parse_period(as.character(res$pnl$periode))
-  list(dates = dates, pnl = res$pnl)
+  fpa_driver_targets_frame(res$pnl, fpa_driver_status_frame(config, res), strict = TRUE)
 }
 
 #' Line targets on closed months: the monthly history plus the closed months of
 #' the book, the same frame as the operating-income test. A forecast month is
 #' built from the drivers themselves, so it never enters a test of those drivers.
+#' A folder with no input/pnl*.csv has no history frame. The result book is then
+#' the only source, and only its actual months are kept.
 fpa_driver_targets_closed <- function(config, res = NULL) {
+  status <- fpa_driver_status_frame(config, res)
   wide <- tryCatch(fpa_driver_bottom_outcome(config), error = function(e) NULL)
-  if (is.null(wide) || nrow(wide) < 8L) return(fpa_driver_targets_from_result(res))
-  wide <- wide[wide$periode <= format(Sys.Date(), "%Y-%m"), , drop = FALSE]
-  status_path <- file.path(fpa_paths(config)$work, "period-status.csv")
-  if (file.exists(status_path)) {
-    st <- utils::read.csv(status_path, stringsAsFactors = FALSE)
-    open <- as.character(st$periode[st$status != "actual"])
-    wide <- wide[!wide$periode %in% open, , drop = FALSE]
+  picked <- NULL
+  if (!is.null(wide) && nrow(wide)) {
+    wide <- wide[as.character(wide$periode) <= format(Sys.Date(), "%Y-%m"), , drop = FALSE]
+    picked <- fpa_driver_targets_frame(wide, status, strict = FALSE)
   }
-  if (nrow(wide) < 8L) return(fpa_driver_targets_from_result(res))
-  rownames(wide) <- NULL
-  list(dates = fpa_parse_period(as.character(wide$periode)), pnl = wide)
+  n <- if (is.null(picked)) 0L else sum(!is.na(picked$dates))
+  if (n < 8L) {
+    fb <- fpa_driver_targets_from_result(res, config)
+    if (!is.null(fb)) return(fb)
+  }
+  picked
 }
 
 fpa_driver_pick_volume <- function(candidates, config = NULL) {

@@ -2598,6 +2598,17 @@ fpa_shiny_verdict_fr <- function(verdict) {
   if (is.null(key)) as.character(verdict) else fpa_screen(key)
 }
 
+#' Past participle for a sentence. Button labels stay infinitives.
+fpa_shiny_verdict_state <- function(verdict) {
+  key <- switch(
+    as.character(verdict),
+    Keep = "drv_v_keep_state",
+    Reject = "drv_v_reject_state",
+    NULL
+  )
+  if (is.null(key)) fpa_shiny_verdict_fr(verdict) else fpa_screen(key)
+}
+
 fpa_shiny_bottom_chip <- function(g) {
   r <- fpa_shiny_num(g$bottom_r)
   if (!is.finite(r)) return(fpa_screen("drv_bottom_flat_cell"))
@@ -2926,7 +2937,7 @@ fpa_shiny_calc_pill <- function(g) {
     return(list(
       kind = "mid",
       label = fpa_shiny_verdict_fr(effective),
-      tip = fpa_screen("drv_calc_mid_tip", fpa_shiny_verdict_fr(effective))
+      tip = fpa_screen("drv_calc_mid_tip", fpa_shiny_verdict_state(effective))
     ))
   }
   if (identical(effective, "Reject")) {
