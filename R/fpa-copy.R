@@ -3164,6 +3164,16 @@ fpa_copy <- list(
   ),
   synth_queue_title = c(fr = "Prochaines actions", en = "Next actions"),
   synth_queue_none = c(fr = "Rien en attente.", en = "Nothing waiting."),
+  synth_budget_name = c(fr = "Budget voté", en = "Voted budget"),
+  synth_budget_derived = c(
+    fr = "Budget voté, dérivé du budget du compte de résultat",
+    en = "Voted budget, derived from the profit and loss budget"
+  ),
+  synth_budget_tip = c(fr = "Budget voté : %s EUR.", en = "Voted budget: %s EUR."),
+  synth_budget_tip_derived = c(
+    fr = "Budget voté, dérivé du budget du compte de résultat : %s EUR.",
+    en = "Voted budget, derived from the profit and loss budget: %s EUR."
+  ),
   synth_hero_oi = c(fr = "Résultat mensuel", en = "Monthly result"),
   synth_hero_cash = c(fr = "Trajectoire de trésorerie", en = "Cash path"),
   synth_oi_series = c(fr = "Résultat d'exploitation", en = "Operating result"),

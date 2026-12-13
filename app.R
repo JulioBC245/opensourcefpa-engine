@@ -13925,6 +13925,10 @@ ui <- bslib::page_navbar(
       }
     ")),
     shiny::uiOutput("synth_hero_mode_ui"),
+    shiny::div(
+      class = "fpa-years",
+      shiny::checkboxInput("synth_show_budget", fpa_screen("pnl_budget_toggle"), value = TRUE)
+    ),
     shiny::conditionalPanel(
       "input.synth_hero_mode == 'oi'",
       fpa_scn_host("trend", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_trend", height = "380px") else shiny::plotOutput("plot_trend", height = "380px")),
@@ -24376,7 +24380,15 @@ server <- function(input, output, session) {
         }
       }
       if (is.null(band) || nrow(band) < 2L) band <- fpa_synth_flat_band(frame$periode, oi)
-      axis <- fpa_synth_oi_axis(c(oi, if (!is.null(band)) c(band$ymin, band$ymax)))
+      show_b <- is.null(input$synth_show_budget) || isTRUE(input$synth_show_budget)
+      bud_y <- NULL
+      if (show_b) {
+        bud <- tryCatch(fpa_scenario_budget_oi(budget_view()), error = function(e) NULL)
+        if (!is.null(bud) && nrow(bud)) {
+          bud_y <- suppressWarnings(as.numeric(bud$OI[match(as.character(frame$periode), as.character(bud$periode))]))
+        }
+      }
+      axis <- fpa_synth_oi_axis(c(oi, bud_y, if (!is.null(band)) c(band$ymin, band$ymax)))
       m_axis <- fpa_synth_oi_axis(margin)
       hover <- paste0(
         frame$periode, " · ", frame$etat, "<br>",
@@ -24440,6 +24452,19 @@ server <- function(input, output, session) {
           name = fpa_screen("synth_oi_margin"), yaxis = "y2",
           line = list(color = "#8a5a00", width = 2, dash = "dot"),
           hoverinfo = "skip"
+        )
+      }
+      if (show_b && !is.null(bud_y) && any(is.finite(bud_y))) {
+        chart <- plotly::add_trace(
+          chart, x = frame$periode, y = bud_y, type = "scatter", mode = "lines",
+          name = fpa_screen("synth_budget_name"),
+          line = list(color = "#e67e22", width = 2, dash = "dash"),
+          connectgaps = FALSE,
+          hovertext = vapply(bud_y, function(v) {
+            if (!is.finite(v)) return("")
+            fpa_screen("synth_budget_tip", fpa_synthese_eur(v))
+          }, character(1)),
+          hoverinfo = "text"
         )
       }
       first_i <- which(is.finite(oi))
@@ -24676,6 +24701,30 @@ server <- function(input, output, session) {
           hovertext = hover_fc, hoverinfo = "text", showlegend = FALSE
         )
       }
+      bud_cash <- NULL
+      show_b <- is.null(input$synth_show_budget) || isTRUE(input$synth_show_budget)
+      if (show_b) {
+        bud_cash <- tryCatch(fpa_budget_cash_path(budget_view(), cash), error = function(e) NULL)
+        if (!is.null(bud_cash) && nrow(bud_cash)) {
+          ix <- match(as.character(bud_cash$periode), as.character(cash$periode))
+          ok <- !is.na(ix) & is.finite(bud_cash$value)
+          if (any(ok)) {
+            derived <- isTRUE(bud_cash$derived[[1]])
+            ys <- bud_cash$value[ok]
+            chart <- plotly::add_trace(
+              chart,
+              x = cash$xday[ix[ok]], y = ys,
+              type = "scatter", mode = "lines",
+              name = fpa_screen(if (derived) "synth_budget_derived" else "synth_budget_name"),
+              line = list(color = "#e67e22", width = 2, dash = "dash"),
+              hovertext = vapply(ys, function(v) {
+                fpa_screen(if (derived) "synth_budget_tip_derived" else "synth_budget_tip", fpa_synthese_eur(v))
+              }, character(1)),
+              hoverinfo = "text"
+            )
+          }
+        }
+      }
       shapes <- list(list(
         type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = floor_v, y1 = floor_v,
         line = list(color = "#8c3a3a", width = 1.2, dash = "dash")
@@ -24764,6 +24813,10 @@ server <- function(input, output, session) {
       if (!is.null(moves) && nrow(moves)) {
         vk <- in_win(moves$as_of)
         if (any(vk)) y_vals <- c(y_vals, moves$amount[vk])
+      }
+      if (!is.null(bud_cash) && nrow(bud_cash)) {
+        bk <- in_win(fpa_shiny_month_end(bud_cash$periode)) & is.finite(bud_cash$value)
+        if (any(bk)) y_vals <- c(y_vals, bud_cash$value[bk])
       }
       y_mode <- as.character(synth_cash_yscale() %||% "fit")
       if (!y_mode %in% c("fit", "zero")) y_mode <- "fit"

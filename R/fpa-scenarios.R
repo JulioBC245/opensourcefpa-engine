@@ -171,6 +171,77 @@ fpa_scenario_cash_close <- function(pnl_base, pnl_case, cash, inputs, case_id, a
   close + shift
 }
 
+#' One amount per month for the named functional labels.
+#' Long budget (functional_label, montant) or a wide table whose columns are the labels.
+fpa_budget_month_amounts <- function(budget, labels) {
+  labels <- toupper(trimws(as.character(labels)))
+  if (is.null(budget) || !nrow(budget) || !length(labels)) return(NULL)
+  if (all(c("periode", "functional_label", "montant") %in% names(budget))) {
+    lab <- toupper(trimws(as.character(budget$functional_label)))
+    sl <- budget[lab %in% labels, , drop = FALSE]
+    if (!nrow(sl)) return(NULL)
+    pers <- unique(as.character(sl$periode))
+    pers <- pers[order(pers)]
+    return(data.frame(
+      periode = pers,
+      montant = vapply(pers, function(p) {
+        sum(suppressWarnings(as.numeric(sl$montant[as.character(sl$periode) == p])), na.rm = TRUE)
+      }, numeric(1)),
+      stringsAsFactors = FALSE
+    ))
+  }
+  wide <- intersect(labels, toupper(names(budget)))
+  if ("periode" %in% names(budget) && length(wide)) {
+    col <- names(budget)[match(wide[[1]], toupper(names(budget)))]
+    return(data.frame(
+      periode = as.character(budget$periode),
+      montant = suppressWarnings(as.numeric(budget[[col]])),
+      stringsAsFactors = FALSE
+    ))
+  }
+  NULL
+}
+
+#' Voted cash path. A cash row is used as stated. Otherwise opening cash plus voted net income.
+#' derived is TRUE when the path is built from the profit-and-loss budget.
+fpa_budget_cash_path <- function(budget, cash = NULL) {
+  stated <- fpa_budget_month_amounts(budget, c("CASH", "CASH_CLOSE", "TRESORERIE"))
+  if (!is.null(stated) && nrow(stated) && any(is.finite(stated$montant))) {
+    return(data.frame(
+      periode = stated$periode, value = stated$montant, derived = FALSE,
+      stringsAsFactors = FALSE
+    ))
+  }
+  ni <- fpa_budget_month_amounts(budget, "NI")
+  if (is.null(ni) || !nrow(ni) || !any(is.finite(ni$montant))) {
+    oi <- fpa_scenario_budget_oi(budget)
+    if (!is.null(oi) && nrow(oi)) {
+      ni <- data.frame(periode = oi$periode, montant = oi$OI, stringsAsFactors = FALSE)
+    }
+  }
+  if (is.null(ni) || !nrow(ni)) return(NULL)
+  ni <- ni[order(ni$periode), , drop = FALSE]
+  ni$montant[!is.finite(ni$montant)] <- 0
+  open0 <- NA_real_
+  if (!is.null(cash) && nrow(cash) && "periode" %in% names(cash)) {
+    pers <- as.character(cash$periode)
+    j <- match(ni$periode[[1]], pers)
+    if (!is.na(j) && "cash_open" %in% names(cash)) {
+      open0 <- suppressWarnings(as.numeric(cash$cash_open[[j]]))
+    }
+    if (!is.finite(open0) && !is.na(j) && j > 1L && "cash_close" %in% names(cash)) {
+      open0 <- suppressWarnings(as.numeric(cash$cash_close[[j - 1L]]))
+    }
+  }
+  if (!is.finite(open0)) open0 <- 0
+  data.frame(
+    periode = ni$periode,
+    value = open0 + cumsum(ni$montant),
+    derived = TRUE,
+    stringsAsFactors = FALSE
+  )
+}
+
 #' Operating profit of the voted budget, one row per month.
 #' Accepts the long budget table (functional_label, montant) or a wide table with OI.
 fpa_scenario_budget_oi <- function(budget) {
