@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-forecast.R — Extend the engine past the last actual.
-# LAST CHANGE: 2026-12-08
+# LAST CHANGE: 2026-12-13 — a kept statistical series can drive its line
 # fpa_horizon_months: a null spec is 0. "fy" fills the rest of the fiscal year.
 # fpa_horizon_resolve: a recalculation uses the 12/18/24 radio (default 18)
 # and still reaches fiscal year-end when that is further. "fy" on the config
@@ -375,4 +375,208 @@ fpa_apply_standing_lock <- function(pnl, paths) {
     pnl[[id]][pnl$periode == p] <- as.numeric(lock$montant[[i]])
   }
   fpa_pnl_derive(pnl)
+}
+
+#' Saved driver calls. One object or a list of objects, never a partial read.
+fpa_driver_confirmations <- function(config_path) {
+  dest <- file.path(dirname(as.character(config_path %||% "")), "config", "driver-confirmations.json")
+  if (!nzchar(dest) || !file.exists(dest)) return(list())
+  existing <- tryCatch(jsonlite::fromJSON(dest, simplifyVector = FALSE), error = function(e) list())
+  if (!is.list(existing)) return(list())
+  if (!is.null(existing$series_id)) existing <- list(existing)
+  existing
+}
+
+fpa_driver_adopt_line_blocked <- function(config, line) {
+  on <- function(id) isTRUE(tryCatch(fpa_mechanism_on(config, id), error = function(e) FALSE))
+  line <- as.character(line %||% "")
+  if (identical(line, "REV") && (on("capacity_x_util_x_rate") || on("qty_x_price") || on("revenue_growth_pct"))) return(TRUE)
+  if (identical(line, "COGS") && on("variable_cost_pct_or_unit")) return(TRUE)
+  if (identical(line, "PAYROLL") && on("headcount_x_cost")) return(TRUE)
+  if (identical(line, "D_A") && on("capex_schedule")) return(TRUE)
+  FALSE
+}
+
+#' Keep rows that can drive a line: saved Gardé, not a formula column, line not already built by a mechanism.
+fpa_driver_adopt_rows <- function(config, grades, saved) {
+  empty <- data.frame(series_id = character(), series_name = character(), target_line = character(), stringsAsFactors = FALSE)
+  if (is.null(grades) || !nrow(grades) || !length(saved)) return(empty)
+  present <- unique(as.character(grades$series_name))
+  formula_cols <- tryCatch(fpa_driver_forecast_columns(config, present), error = function(e) character())
+  lines_ok <- c("REV", "OTHER_OP_INC", "COGS", "PAYROLL", "OPEX_OTHER", "D_A")
+  rows <- list()
+  for (item in saved) {
+    if (!is.list(item) || !identical(as.character(item$verdict %||% ""), "Keep")) next
+    sid <- as.character(item$series_id %||% "")
+    hit <- which(as.character(grades$series_id) == sid)
+    if (!length(hit)) next
+    g <- grades[hit[[1]], , drop = FALSE]
+    name <- as.character(g$series_name[[1]] %||% "")
+    line <- as.character(g$target_line[[1]] %||% "")
+    if (!nzchar(name) || !nzchar(line)) next
+    if (name %in% formula_cols) next
+    if (!(line %in% lines_ok) || fpa_driver_adopt_line_blocked(config, line)) next
+    rel <- if ("relation" %in% names(g)) as.character(g$relation[[1]] %||% "") else ""
+    if (rel %in% c("part_whole", "derived")) next
+    rows[[length(rows) + 1L]] <- data.frame(series_id = sid, series_name = name, target_line = line, stringsAsFactors = FALSE)
+  }
+  if (!length(rows)) return(empty)
+  do.call(rbind, rows)
+}
+
+#' Same calendar month from the closed history, otherwise the last closed value.
+#' A finite value already stored on a forecast month is the user's figure.
+fpa_driver_series_forward <- function(periods, values, actual, forecast) {
+  periods <- as.character(periods)
+  values <- suppressWarnings(as.numeric(values))
+  actual <- as.character(actual)
+  forecast <- as.character(forecast)
+  out <- stats::setNames(rep(NA_real_, length(forecast)), forecast)
+  if (!length(forecast)) return(out)
+  have <- periods %in% actual & is.finite(values)
+  hist_p <- periods[have]
+  hist_v <- values[have]
+  last <- if (length(hist_v)) hist_v[[order(hist_p)[[length(hist_p)]]]] else NA_real_
+  month_of <- function(p) substr(p, 6, 7)
+  for (p in forecast) {
+    j <- match(p, periods)
+    if (!is.na(j) && is.finite(values[[j]])) {
+      out[[p]] <- values[[j]]
+      next
+    }
+    same <- hist_v[month_of(hist_p) == month_of(p)]
+    out[[p]] <- if (length(same)) mean(same) else last
+  }
+  out
+}
+
+fpa_driver_adopt_xy <- function(aligned, series_id, actual) {
+  if (is.null(aligned) || !nrow(aligned)) return(NULL)
+  d <- aligned[as.character(aligned$series_id) == series_id & as.character(aligned$periode) %in% actual, , drop = FALSE]
+  if (!nrow(d)) return(NULL)
+  x <- suppressWarnings(as.numeric(d$driver))
+  y <- suppressWarnings(as.numeric(d$target))
+  ok <- is.finite(x) & is.finite(y)
+  if (sum(ok) < 8L || stats::sd(x[ok]) < 1e-8) return(NULL)
+  data.frame(periode = as.character(d$periode[ok]), x = x[ok], y = y[ok], stringsAsFactors = FALSE)
+}
+
+#' One joint line per target. A series whose slope dwarfs the line is left out and the line is fit again.
+fpa_driver_adopt_plan <- function(config, grades, saved, aligned, actual, volumes = NULL, forecast = character()) {
+  actual <- as.character(actual %||% character())
+  forecast <- as.character(forecast %||% character())
+  picked <- fpa_driver_adopt_rows(config, grades, saved)
+  out <- list(ids = character(), lines = list())
+  if (!nrow(picked)) return(out)
+  for (line in unique(picked$target_line)) {
+    part <- picked[picked$target_line == line, , drop = FALSE]
+    cols <- list()
+    y_by <- NULL
+    for (i in seq_len(nrow(part))) {
+      xy <- fpa_driver_adopt_xy(aligned, part$series_id[[i]], actual)
+      if (is.null(xy)) next
+      cols[[part$series_name[[i]]]] <- stats::setNames(xy$x, xy$periode)
+      if (is.null(y_by)) y_by <- stats::setNames(xy$y, xy$periode)
+    }
+    if (!length(cols) || is.null(y_by)) next
+    periods <- Reduce(intersect, c(list(names(y_by)), lapply(cols, names)))
+    if (length(periods) < 8L) next
+    use <- names(cols)
+    fit_once <- function(use) {
+      df <- data.frame(y = unname(y_by[periods]), stringsAsFactors = FALSE)
+      for (nm in use) df[[nm]] <- unname(cols[[nm]][periods])
+      stats::lm(y ~ ., data = df)
+    }
+    level <- mean(abs(unname(y_by[periods])))
+    m <- fit_once(use)
+    cf <- stats::coef(m)
+    drop <- character()
+    for (nm in use) {
+      b <- cf[[nm]]
+      xv <- mean(cols[[nm]][periods])
+      if (!is.finite(b) || !is.finite(xv) || !is.finite(level) || abs(b * xv) > 3 * level) drop <- c(drop, nm)
+    }
+    use <- setdiff(use, drop)
+    if (!length(use)) next
+    if (length(drop)) {
+      m <- fit_once(use)
+      cf <- stats::coef(m)
+    }
+    if (!is.finite(cf[["(Intercept)"]]) || any(!is.finite(cf[use]))) next
+    forward <- list()
+    ids <- character()
+    for (nm in use) {
+      sid <- part$series_id[part$series_name == nm][[1]]
+      ids <- c(ids, sid)
+      base_p <- names(cols[[nm]])
+      base_x <- unname(cols[[nm]])
+      if (is.data.frame(volumes) && nm %in% names(volumes) && "periode" %in% names(volumes)) {
+        for (k in seq_len(nrow(volumes))) {
+          p <- as.character(volumes$periode[[k]])
+          if (!(p %in% forecast)) next
+          v <- suppressWarnings(as.numeric(volumes[[nm]][[k]]))
+          if (!is.finite(v)) next
+          base_p <- c(base_p, p)
+          base_x <- c(base_x, v)
+        }
+      }
+      forward[[nm]] <- fpa_driver_series_forward(base_p, base_x, actual, forecast)
+    }
+    out$ids <- c(out$ids, ids)
+    out$lines[[line]] <- list(ids = ids, intercept = unname(cf[["(Intercept)"]]), slope = cf[use], forward = forward)
+  }
+  out$ids <- unique(out$ids)
+  out
+}
+
+#' Replace open months of a line a kept series was fitted to. Closed months stay.
+fpa_pnl_apply_kept_series <- function(pnl, config, config_path, actual_periods, forecast_periods,
+                                      grades_path = "", aligned_path = "", volumes = NULL,
+                                      grades = NULL, aligned = NULL, saved = NULL) {
+  if (isFALSE(getOption("fpa.adopt_series", TRUE))) return(pnl)
+  if (is.null(pnl) || !nrow(pnl) || !length(forecast_periods)) return(pnl)
+  if (is.null(saved)) saved <- fpa_driver_confirmations(config_path)
+  if (!length(saved)) return(pnl)
+  read_csv <- function(path, given) {
+    if (is.data.frame(given)) return(given)
+    if (!nzchar(path %||% "") || !file.exists(path)) return(data.frame())
+    tryCatch(utils::read.csv(path, stringsAsFactors = FALSE), error = function(e) data.frame())
+  }
+  grades <- read_csv(grades_path, grades)
+  aligned <- read_csv(aligned_path, aligned)
+  plan <- fpa_driver_adopt_plan(
+    config, grades, saved, aligned, actual_periods,
+    volumes = volumes, forecast = forecast_periods
+  )
+  if (!length(plan$lines)) return(pnl)
+  forecast_periods <- as.character(forecast_periods)
+  for (line in names(plan$lines)) {
+    if (!(line %in% names(pnl))) next
+    spec <- plan$lines[[line]]
+    for (p in forecast_periods) {
+      i <- match(p, as.character(pnl$periode))
+      if (is.na(i)) next
+      yhat <- spec$intercept
+      ok <- TRUE
+      for (nm in names(spec$slope)) {
+        xv <- spec$forward[[nm]][[p]]
+        if (length(xv) != 1L || !is.finite(xv)) { ok <- FALSE; break }
+        yhat <- yhat + unname(spec$slope[[nm]]) * xv
+      }
+      if (ok && is.finite(yhat)) pnl[[line]][[i]] <- yhat
+    }
+  }
+  if (exists("fpa_pnl_derive", mode = "function")) return(fpa_pnl_derive(pnl))
+  pnl
+}
+
+#' Dans le calcul follows the same plan the forecast uses.
+fpa_driver_mark_adopted <- function(grades, config, saved, aligned, actual) {
+  if (is.null(grades) || !nrow(grades)) return(grades)
+  if (!"state_used" %in% names(grades)) grades$state_used <- FALSE
+  plan <- fpa_driver_adopt_plan(config, grades, saved, aligned, actual)
+  if (!length(plan$ids)) return(grades)
+  hit <- as.character(grades$series_id) %in% plan$ids
+  grades$state_used[hit] <- TRUE
+  grades
 }

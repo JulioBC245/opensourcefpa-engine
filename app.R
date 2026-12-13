@@ -2425,6 +2425,21 @@ fpa_shiny_apply_confirmations <- function(grades, saved) {
   grades
 }
 
+#' Grades plus the kept statistical series the forecast will read.
+fpa_shiny_grades_for_screen <- function(pack, saved) {
+  g <- fpa_shiny_apply_confirmations(pack$grades, saved)
+  if (is.null(g) || !nrow(g)) return(g)
+  st <- if (is.list(pack$finance)) pack$finance$period_status else NULL
+  actual <- character()
+  if (is.data.frame(st) && all(c("periode", "status") %in% names(st))) {
+    actual <- as.character(st$periode[as.character(st$status) == "actual"])
+  }
+  tryCatch(
+    fpa_driver_mark_adopted(g, pack$config, saved, pack$aligned, actual),
+    error = function(e) g
+  )
+}
+
 fpa_shiny_progress_path <- function(config_path) {
   file.path(dirname(as.character(config_path %||% "")), "config", "structure-progress.json")
 }
@@ -32049,7 +32064,7 @@ server <- function(input, output, session) {
     )
     shiny::tagList(
       fpa_shiny_flat_ui(pnl_view(), p$config, place = "map"),
-      fpa_shiny_driver_map(fpa_shiny_apply_confirmations(p$grades, confirmations()), cands, shares, drv_weight())
+      fpa_shiny_driver_map(fpa_shiny_grades_for_screen(p, confirmations()), cands, shares, drv_weight())
     )
   })
 
@@ -32299,7 +32314,7 @@ server <- function(input, output, session) {
     n_all <- if (isTRUE(p$drivers_ok)) nrow(p$grades) else 0L
     n_saved <- length(intersect(fpa_shiny_saved_ids(confirmations()), if (n_all) as.character(p$grades$series_id) else character()))
     fpa_shiny_driver_hero(
-      if (isTRUE(p$drivers_ok)) fpa_shiny_apply_confirmations(p$grades, confirmations()) else NULL,
+      if (isTRUE(p$drivers_ok)) fpa_shiny_grades_for_screen(p, confirmations()) else NULL,
       p$formulas, n_saved, n_all, fpa_shiny_source_lookup(p$config)
     )
   })
@@ -32312,7 +32327,7 @@ server <- function(input, output, session) {
     p <- pack()
     if (!isTRUE(p$drivers_ok)) return(shiny::tags$p(if (nzchar(p$message %||% "")) p$message else "Pas de drivers."))
     saved <- confirmations()
-    fpa_shiny_driver_work(fpa_shiny_apply_confirmations(p$grades, saved), saved, input$series_id %||% "", p$formulas)
+    fpa_shiny_driver_work(fpa_shiny_grades_for_screen(p, saved), saved, input$series_id %||% "", p$formulas)
   })
 
   output$driver_graphs_note <- shiny::renderUI({

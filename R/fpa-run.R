@@ -207,6 +207,12 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   }
   pnl <- fpa_pnl_restore_stored_forecast(pnl, paths, actual_periods)
   pnl <- fpa_pnl_apply_da_runrate(pnl, actual_periods, da_extra, forecast_periods)
+  pnl <- fpa_pnl_apply_kept_series(
+    pnl, config, config_path, actual_periods, forecast_periods,
+    grades_path = file.path(paths$work, "drivers", "driver-grades.csv"),
+    aligned_path = file.path(paths$work, "drivers", "aligned-series.csv"),
+    volumes = if (is.list(vol)) vol$data else NULL
+  )
   if (isTRUE(assum$ok)) {
     pnl <- fpa_pnl_apply_tax(pnl, assum$wide, config, forecast_periods)
   }
