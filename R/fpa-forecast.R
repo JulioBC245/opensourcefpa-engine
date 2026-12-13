@@ -570,6 +570,21 @@ fpa_pnl_apply_kept_series <- function(pnl, config, config_path, actual_periods, 
   pnl
 }
 
+#' TRUE when the saved book already holds the kept-series forecast.
+fpa_driver_book_matches_plan <- function(pnl, applied) {
+  if (is.null(pnl) || is.null(applied) || !nrow(pnl) || !nrow(applied)) return(TRUE)
+  cols <- intersect(names(pnl), names(applied))
+  for (col in cols) {
+    a <- suppressWarnings(as.numeric(pnl[[col]]))
+    b <- suppressWarnings(as.numeric(applied[[col]]))
+    if (!length(a) || length(a) != length(b)) next
+    if (any(is.finite(a) != is.finite(b))) return(FALSE)
+    both <- is.finite(a) & is.finite(b)
+    if (any(both) && any(abs(a[both] - b[both]) > 1)) return(FALSE)
+  }
+  TRUE
+}
+
 #' Dans le calcul follows the same plan the forecast uses.
 fpa_driver_mark_adopted <- function(grades, config, saved, aligned, actual) {
   if (is.null(grades) || !nrow(grades)) return(grades)

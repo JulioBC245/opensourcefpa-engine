@@ -115,5 +115,9 @@ held <- fpa_pnl_apply_kept_series(
 options(fpa.adopt_series = NULL)
 check("the switch leaves the books alone", abs(held$OPEX_OTHER[held$periode == "2026-11"] - 999) < 1e-6)
 
+check("a book that already has the fit matches", isTRUE(fpa_driver_book_matches_plan(got, got)))
+stale <- pnl
+check("a book from before the fit does not match", !isTRUE(fpa_driver_book_matches_plan(stale, got)))
+
 cat("ADOPT pass=", pass, " fail=", fail, "\n", sep = "")
 quit(status = if (fail == 0L) 0L else 1L)
