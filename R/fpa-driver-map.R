@@ -39,7 +39,7 @@ fpa_driver_map_heat <- function(grades, kind = c("score", "partial", "euro")) {
     key <- ifelse(measured, abs(raw), -Inf)
   } else {
     raw <- suppressWarnings(as.numeric(grades$impact_eur))
-    ok <- as.character(grades$impact_status) == "engine" & is.finite(raw)
+    ok <- as.character(grades$impact_status) %in% c("engine", "formula", "fit") & is.finite(raw)
     value[ok] <- raw[ok]
     state[ok] <- "value"
     key <- ifelse(state == "value", abs(value), -Inf)
@@ -110,13 +110,15 @@ fpa_driver_map_links <- function(grades) {
     series_id = character(), series_name = character(), target_line = character(),
     lag = numeric(), lag_status = character(), r = numeric(),
     n = integer(), r_crit = numeric(), sig = logical(),
-    euro = numeric(), euro_state = character(),
+    euro = numeric(), euro_state = character(), euro_reason = character(),
     stringsAsFactors = FALSE
   )
   if (is.null(grades) || !nrow(grades)) return(empty)
   euro <- suppressWarnings(as.numeric(grades$impact_eur))
-  ok <- as.character(grades$impact_status) == "engine" & is.finite(euro)
+  ok <- as.character(grades$impact_status) %in% c("engine", "formula", "fit") & is.finite(euro)
   euro[!ok] <- NA_real_
+  reason <- if ("impact_reason" %in% names(grades)) as.character(grades$impact_reason) else rep("", nrow(grades))
+  reason[is.na(reason)] <- ""
   data.frame(
     series_id = as.character(grades$series_id),
     series_name = as.character(grades$series_name),
@@ -129,6 +131,7 @@ fpa_driver_map_links <- function(grades) {
     sig = fpa_driver_map_as_flag(if ("evidence_sig" %in% names(grades)) grades$evidence_sig else rep(NA, nrow(grades))),
     euro = euro,
     euro_state = ifelse(ok, "value", "missing"),
+    euro_reason = reason,
     stringsAsFactors = FALSE
   )
 }

@@ -295,6 +295,96 @@ fpa_driver_impact <- function(series_id, config) {
   )
 }
 
+#' Sign of a line inside operating income. Costs are stored as positive amounts.
+fpa_driver_oi_sign <- function(line) {
+  line <- as.character(line %||% "")
+  if (!length(line)) return(NA_real_)
+  line <- line[[1]]
+  if (line %in% c("REV", "OTHER_OP_INC", "OI", "GP", "EBITDA", "NI")) return(1)
+  if (line %in% c("COGS", "PAYROLL", "OPEX_OTHER", "D_A")) return(-1)
+  NA_real_
+}
+
+#' Operating-result gap for a plus or minus 10 percent move.
+#' A formula factor moves its line by that percent. A statistical series uses
+#' the straight line fitted on the closed months.
+fpa_driver_fit_euro <- function(x, y, target_line) {
+  say <- function(key) if (exists("fpa_screen", mode = "function")) fpa_screen(key) else key
+  x <- suppressWarnings(as.numeric(x))
+  y <- suppressWarnings(as.numeric(y))
+  ok <- is.finite(x) & is.finite(y)
+  n <- sum(ok)
+  sgn <- fpa_driver_oi_sign(target_line)
+  if (n < 8L) {
+    return(list(eur = NA_real_, status = "not_available", reason = say("drv_eur_short")))
+  }
+  if (!is.finite(sgn)) {
+    return(list(eur = NA_real_, status = "not_available", reason = say("drv_eur_noline")))
+  }
+  xs <- x[ok]
+  ys <- y[ok]
+  if (stats::sd(xs) < 1e-8) {
+    return(list(eur = NA_real_, status = "not_available", reason = say("drv_eur_flat")))
+  }
+  fit <- tryCatch(stats::lm(ys ~ xs), error = function(e) NULL)
+  b <- if (is.null(fit)) NA_real_ else unname(stats::coef(fit)[[2]])
+  level <- mean(xs)
+  span <- if (is.finite(b) && is.finite(level)) b * (0.2 * level) else NA_real_
+  line_level <- mean(abs(ys))
+  if (!is.finite(span) || !is.finite(line_level) || abs(span) > 2 * line_level) {
+    return(list(eur = NA_real_, status = "not_available", reason = say("drv_eur_unstable")))
+  }
+  list(
+    eur = sgn * span,
+    status = "fit",
+    reason = say("drv_eur_fit_why")
+  )
+}
+
+#' Fill impact_eur from the closed months already aligned. An engine shock is left as stored.
+fpa_driver_price_grades <- function(grades, aligned) {
+  if (is.null(grades) || !nrow(grades)) return(grades)
+  if (!"impact_eur" %in% names(grades)) grades$impact_eur <- NA_real_
+  if (!"impact_status" %in% names(grades)) grades$impact_status <- "not_available"
+  if (!"impact_reason" %in% names(grades)) grades$impact_reason <- ""
+  say <- function(key) if (exists("fpa_screen", mode = "function")) fpa_screen(key) else key
+  for (i in seq_len(nrow(grades))) {
+    status <- as.character(grades$impact_status[[i]] %||% "")
+    eur <- suppressWarnings(as.numeric(grades$impact_eur[[i]]))
+    if (identical(status, "engine") && is.finite(eur)) next
+    sid <- as.character(grades$series_id[[i]])
+    rows <- if (!is.null(aligned) && nrow(aligned) && "series_id" %in% names(aligned)) {
+      aligned[as.character(aligned$series_id) == sid, , drop = FALSE]
+    } else {
+      NULL
+    }
+    line <- as.character(grades$target_line[[i]] %||% "")
+    rel <- if ("relation" %in% names(grades)) as.character(grades$relation[[i]] %||% "") else ""
+    x <- if (!is.null(rows) && nrow(rows)) rows$driver else numeric()
+    y <- if (!is.null(rows) && nrow(rows)) rows$target else numeric()
+    if (rel %in% c("part_whole", "derived")) {
+      yy <- suppressWarnings(as.numeric(y))
+      yy <- yy[is.finite(yy)]
+      sgn <- fpa_driver_oi_sign(line)
+      if (length(yy) >= 8L && is.finite(sgn)) {
+        grades$impact_eur[[i]] <- sgn * 0.2 * mean(yy)
+        grades$impact_status[[i]] <- "formula"
+        grades$impact_reason[[i]] <- say("drv_eur_formula_why")
+      } else {
+        grades$impact_status[[i]] <- "not_available"
+        grades$impact_eur[[i]] <- NA_real_
+        grades$impact_reason[[i]] <- say("drv_eur_short")
+      }
+      next
+    }
+    fit <- fpa_driver_fit_euro(x, y, line)
+    grades$impact_eur[[i]] <- fit$eur
+    grades$impact_status[[i]] <- fit$status
+    grades$impact_reason[[i]] <- fit$reason
+  }
+  grades
+}
+
 fpa_driver_grade_one <- function(candidate, evaluated, config) {
   n <- as.integer(candidate$n %||% 0L)
   identity <- as.character(candidate$identity %||% "independent")
@@ -1082,6 +1172,7 @@ fpa_driver_pass <- function(config_path, res = NULL, n_perm = 2000L,
     target = numeric(), control = numeric(), driver_resid = numeric(),
     target_resid = numeric(), series_id = character(), stringsAsFactors = FALSE
   )
+  if (nrow(grade_df)) grade_df <- fpa_driver_price_grades(grade_df, aligned_df)
   oos_df <- if (length(oos_rows)) do.call(rbind, oos_rows) else data.frame(
     periode = character(), actual = numeric(), predicted = numeric(),
     seasonal_naive = numeric(), series_id = character(), stringsAsFactors = FALSE

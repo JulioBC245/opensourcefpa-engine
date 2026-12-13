@@ -948,6 +948,8 @@ fpa_shiny_load <- function(config_path) {
       fpa_driver_write_csv(grades, grades_path)
     }
   }
+  aligned <- read_csv("aligned-series.csv")
+  grades <- tryCatch(fpa_driver_price_grades(grades, aligned), error = function(e) grades)
   profiles <- list()
   prof_dir <- file.path(root, "lag-profiles")
   if (dir.exists(prof_dir)) {
@@ -2764,9 +2766,9 @@ fpa_shiny_euro_move <- function(g) {
   eur <- if (!is.null(g) && "impact_eur" %in% names(g)) fpa_shiny_num(g$impact_eur) else NA_real_
   status <- if (!is.null(g) && "impact_status" %in% names(g)) as.character(g$impact_status[[1]] %||% "") else ""
   if (length(status) != 1L) status <- ""
-  if (identical(status, "engine") && is.finite(eur)) {
+  if (status %in% c("engine", "formula", "fit") && is.finite(eur)) {
     shown <- fpa_shiny_eur(eur)
-    tip <- fpa_screen("drv_eur_have", shown)
+    tip <- fpa_screen(if (identical(status, "fit")) "drv_eur_fit" else "drv_eur_have", shown)
     reason <- if ("impact_reason" %in% names(g)) trimws(as.character(g$impact_reason[[1]] %||% "")) else ""
     if (length(reason) != 1L) reason <- ""
     if (nzchar(reason)) {
@@ -2775,7 +2777,21 @@ fpa_shiny_euro_move <- function(g) {
     }
     return(list(ok = TRUE, num = paste0(shown, " \u20ac"), tip = tip))
   }
+  reason <- if (!is.null(g) && "impact_reason" %in% names(g)) trimws(as.character(g$impact_reason[[1]] %||% "")) else ""
+  if (length(reason) != 1L || is.na(reason)) reason <- ""
+  if (nzchar(reason)) return(list(ok = FALSE, num = reason, tip = reason))
   list(ok = FALSE, num = fpa_screen("drv_eur_none"), tip = fpa_screen("drv_eur_none_tip"))
+}
+
+fpa_shiny_impact_text <- function(g) {
+  status <- if (!is.null(g) && "impact_status" %in% names(g)) as.character(g$impact_status[[1]] %||% "") else ""
+  eur <- fpa_shiny_num(if (!is.null(g)) g$impact_eur else NA)
+  if (status %in% c("engine", "formula", "fit") && is.finite(eur)) {
+    return(paste0(fpa_shiny_eur(eur), " EUR"))
+  }
+  reason <- if (!is.null(g) && "impact_reason" %in% names(g)) trimws(as.character(g$impact_reason[[1]] %||% "")) else ""
+  if (length(reason) == 1L && !is.na(reason) && nzchar(reason)) return(reason)
+  "Pas chiffré"
 }
 
 #' The accounting proof and the three history tests of one series, each as
@@ -3270,7 +3286,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     bil_label <- bil$label
     bil_tip <- bil$tip
     if (identical(bil$kind, "decide") && nzchar(saved_v) && !fpa_shiny_state_flag(g, "state_failed")) {
-      bil_label <- fpa_shiny_verdict_fr(saved_v)
+      bil_label <- fpa_shiny_verdict_state(saved_v)
       bil_kind <- switch(
         saved_v,
         Keep = "called",
@@ -3282,7 +3298,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     proposal <- as.character(g$verdict)
     if (fpa_shiny_state_flag(g, "state_proved") && identical(proposal, "Reject")) proposal <- "Optional"
     avis <- if (nzchar(saved_v)) {
-      fpa_screen("drv_bil_avis", fpa_shiny_verdict_fr(saved_v))
+      fpa_screen("drv_bil_avis", fpa_shiny_verdict_state(saved_v))
     } else {
       fpa_screen("drv_bil_engine", fpa_shiny_verdict_fr(proposal))
     }
@@ -3912,8 +3928,8 @@ fpa_shiny_driver_review <- function(grades, config, selected_id = "") {
       fpa_screen("loc_resid_r"), if (is.finite(r)) format(round(r, 2), nsmall = 2) else "n/a",
       if (is.finite(lag)) paste0(fpa_screen("loc_to_glue"), ifelse(lag > 0, "+", ""), as.integer(lag), " mois") else "",
       ", usage ", usage, ".",
-      if (identical(as.character(g$impact_status), "engine")) {
-        paste0(fpa_screen("loc_oi_band_09"), fpa_shiny_eur(abs(fpa_shiny_num(g$impact_eur))), " EUR.")
+      if (as.character(g$impact_status) %in% c("engine", "formula", "fit") && is.finite(fpa_shiny_num(g$impact_eur))) {
+        paste0(fpa_screen("loc_oi_band_09"), fpa_shiny_eur(fpa_shiny_num(g$impact_eur)), " EUR.")
       } else {
         ""
       },
@@ -3948,11 +3964,7 @@ fpa_shiny_driver_review <- function(grades, config, selected_id = "") {
     }
     indep <- fpa_shiny_axis_mark(g, "independence")
     indep_txt <- if (indep %in% c("Non disponible", fpa_screen("drv_indep_na"))) "Non faite" else if (identical(indep, fpa_screen("drv_pass"))) "Passe" else "Sous le seuil"
-    impact <- if (identical(as.character(g$impact_status), "engine") && is.finite(fpa_shiny_num(g$impact_eur))) {
-      paste0(fpa_shiny_eur(abs(fpa_shiny_num(g$impact_eur))), " EUR")
-    } else {
-      "Pas chiffré"
-    }
+    impact <- fpa_shiny_impact_text(g)
     tier_col <- switch(
       as.character(g$tier),
       mechanism = "#1f4e5f",
@@ -4079,7 +4091,7 @@ fpa_shiny_graph_box <- function(grades) {
       ),
       if (nzchar(saved_v)) shiny::tags$p(
         class = "fpa-g-box-yours",
-        fpa_screen("drv_box_yours", fpa_shiny_verdict_fr(saved_v))
+        fpa_screen("drv_box_yours", fpa_shiny_verdict_state(saved_v))
       )
     )
   })
@@ -4479,7 +4491,9 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
         paste0(fpa_shiny_eur(g$euro), " EUR")
       )
     } else {
-      shiny::tags$td(style = paste0(num_style, "color:#5c6b73;"), "Pas chiffré")
+      why <- if ("euro_reason" %in% names(g)) trimws(as.character(g$euro_reason[[1]] %||% "")) else ""
+      if (length(why) != 1L || is.na(why)) why <- ""
+      shiny::tags$td(style = paste0(num_style, "color:#5c6b73;"), if (nzchar(why)) why else "Pas chiffré")
     }
     bg <- if (i %% 2 == 0) "background:#f6f9fa;" else ""
     shiny::tags$tr(
@@ -32504,7 +32518,7 @@ server <- function(input, output, session) {
         test_tile("indep", indep, strip_lead(indep_body, indep)),
         test_tile("resultat", result, strip_lead(result_body, result))
       ),
-      shiny::tags$p(class = "fpa-fiche-status", lab(fpa_screen("drv_fiche_status")), if (nzchar(confirmed_body)) confirmed_body else fpa_screen("drv_saved", fpa_shiny_when(saved$confirmed_at), fpa_shiny_verdict_fr(saved$verdict %||% ""))),
+      shiny::tags$p(class = "fpa-fiche-status", lab(fpa_screen("drv_fiche_status")), if (nzchar(confirmed_body)) confirmed_body else fpa_screen("drv_saved", fpa_shiny_when(saved$confirmed_at), fpa_shiny_verdict_state(saved$verdict %||% ""))),
       shiny::tags$details(
         class = "fpa-drv-fold-lite",
         shiny::tags$summary(fpa_screen("drv_fiche_detail")),
@@ -32560,7 +32574,7 @@ server <- function(input, output, session) {
         if (!is.null(saved)) shiny::tags$p(
           style = "margin:0 0 8px;color:#1f4e5f;font-weight:700;",
           shiny::HTML('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style="vertical-align:-2px;margin-right:6px;"><path d="M3.2 8.2 6.4 11.4 12.8 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
-          fpa_screen("drv_saved", fpa_shiny_when(saved$confirmed_at), fpa_shiny_verdict_fr(saved$verdict %||% ""))
+          fpa_screen("drv_saved", fpa_shiny_when(saved$confirmed_at), fpa_shiny_verdict_state(saved$verdict %||% ""))
         )
       },
       shiny::textInput("confirm_note", fpa_screen("drv_note")),
