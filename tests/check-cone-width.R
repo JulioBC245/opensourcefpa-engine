@@ -49,10 +49,18 @@ rows <- data.frame(
   high_pct = c(20, 20, 20),
   stringsAsFactors = FALSE
 )
-check(abs(fpa_scenario_rev_extra(rows, "low") - 0.64) < 1e-9, "quantity and price at 20 percent cut revenue to 0.64")
+check(abs(fpa_scenario_rev_extra(rows, "low") - 0.8) < 1e-9, "occupancy already carries volume, so 20 percent price leaves 0.8")
 rows$low_pct <- c(20, 10, 10)
 rows$high_pct <- c(20, 10, 10)
-check(abs(fpa_scenario_rev_extra(rows, "low") - 0.81) < 1e-9, "quantity and price at 10 percent cut revenue to 0.81")
-check(abs(fpa_scenario_rev_extra(rows, "low") - 0.64) > 0.1, "10 percent leaves a wider revenue factor than 20")
+check(abs(fpa_scenario_rev_extra(rows, "low") - 0.9) < 1e-9, "10 percent price leaves 0.9 when occupancy is present")
+check(fpa_scenario_rev_extra(rows, "low") > 0.8, "10 percent price stays closer to the plan than 20")
+plain <- data.frame(id = c("quantite", "prix"), low_pct = c(20, 20), high_pct = c(20, 20), stringsAsFactors = FALSE)
+check(abs(fpa_scenario_rev_extra(plain, "low") - 0.64) < 1e-9, "without occupancy, volume and price at 20 percent leave 0.64")
+both <- data.frame(
+  id = c("taux_utilisation", "quantite", "prix"),
+  low_pct = c(5, 5, 5), high_pct = c(5, 5, 5), stringsAsFactors = FALSE
+)
+check(abs(fpa_scenario_rev_factor(both, "low") - 0.95 * 0.95) < 1e-9, "5 percent occupancy and price share volume, so revenue is 0.9025")
+check(abs(fpa_scenario_rev_factor(both, "low") - (0.95 ^ 3)) > 0.01, "volume is not counted a second time")
 cat("PASS", npass - nfail, "FAIL", nfail, "\n")
 if (nfail) quit(status = 1)
