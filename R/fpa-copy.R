@@ -8812,8 +8812,40 @@ fpa_copy <- list(
   drv_stat_sec_bar = c(fr = "Quand le chiffre est solide", en = "When the figure is solid"),
   drv_stat_sec_math = c(fr = "Le calcul pour cette série", en = "The calculation for this series"),
   drv_stat_cue = c(
-    fr = "Cliquez un chiffre des trois tests pour ouvrir le calcul de cette série.",
-    en = "Click a figure in the three tests to open the calculation for that series."
+    fr = "Cliquez un chiffre de la formule ou des trois tests pour ouvrir le calcul de cette série.",
+    en = "Click a figure in the formula or in the three tests to open the calculation for that series."
+  ),
+  drv_stat_formula_what = c(
+    fr = "Cet écart dit si la formule déclarée pour cette série redonne les comptes. On multiplie les facteurs entre eux, on compare ce produit à la ligne, et on garde l'écart médian sur les mois clos.",
+    en = "This gap says whether the formula declared for this series gives the accounts back. The factors are multiplied, that product is compared with the line, and the median gap over the closed months is kept."
+  ),
+  drv_stat_formula_bar = c(
+    fr = "Un écart médian d'au plus 2 %, sur au moins 8 mois clos, vérifie la formule. Au-dessus de 2 %, le produit ne redonne pas les comptes : la formule reste ouverte. En dessous de 8 mois, l'historique ne suffit pas pour trancher. Sans formule déclarée, la cellule affiche un tiret.",
+    en = "A median gap of 2% or less, on at least 8 closed months, verifies the formula. Above 2%, the product does not give the accounts back: the formula stays open. Below 8 months, the history is too short to decide. With no declared formula, the cell shows a dash."
+  ),
+  drv_stat_formula_tested = c(
+    fr = "Formule testée : %s.",
+    en = "Formula tested: %s."
+  ),
+  drv_stat_formula_months = c(
+    fr = "Mois clos utilisés : %s.",
+    en = "Closed months used: %s."
+  ),
+  drv_stat_formula_gap = c(
+    fr = "Écart médian entre le produit et les comptes : %s %%.",
+    en = "Median gap between the product and the accounts: %s%%."
+  ),
+  drv_stat_formula_shown = c(
+    fr = "Le chiffre affiché dans la cellule est écart %s %%.",
+    en = "The figure shown in the cell is gap %s%%."
+  ),
+  drv_stat_formula_short = c(
+    fr = "Il y a %s mois clos. Il en faut au moins 8 pour vérifier la formule.",
+    en = "There are %s closed months. At least 8 are required to verify the formula."
+  ),
+  drv_stat_formula_none = c(
+    fr = "Aucune formule déclarée ne contient cette série, donc aucun produit n'est comparé aux comptes.",
+    en = "No declared formula contains this series, so no product is compared with the accounts."
   ),
   drv_stat_line_what = c(
     fr = "Ce r dit à quel point cette série et sa ligne du compte de résultat bougent ensemble, une fois retirées la saison habituelle de chaque mois et la pente droite de la période. Le signe donne le sens. Positif, elles montent ensemble. Négatif, l'une monte quand l'autre descend.",
