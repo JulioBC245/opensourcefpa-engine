@@ -4151,13 +4151,28 @@ fpa_copy <- list(
   scn_drop = c(fr = "Retirer", en = "Remove"),
   scn_clear = c(fr = "Tout effacer", en = "Clear all"),
   scn_here_added = c(
-    fr = "Écart de trésorerie contre la référence : %s. Le graphique en toile et la liste plus bas ont changé.",
-    en = "Cash gap against the reference: %s. The spider chart and the list further down have changed."
+    fr = "Nouveau scénario calculé, surligné dans les résultats. Écart de trésorerie contre la référence : %s.",
+    en = "New scenario calculated, highlighted in the results. Cash gap against the reference: %s."
   ),
   scn_here_same = c(
-    fr = "Ce réglage est déjà dans la liste. Rien n'a été ajouté. L'écart de trésorerie reste %s.",
-    en = "This setting is already in the list. Nothing was added. The cash gap stays %s."
+    fr = "Déjà calculé : le voici, surligné dans les résultats. Écart de trésorerie contre la référence : %s.",
+    en = "Already calculated: here it is, highlighted in the results. Cash gap against the reference: %s."
   ),
+  scn_here_error = c(
+    fr = "Le calcul n'a pas abouti : %s",
+    en = "The calculation did not finish: %s"
+  ),
+  scn_running = c(fr = "Calcul en cours", en = "Calculating"),
+  imp_side_title = c(fr = "Ce que donne le scénario", en = "What the scenario gives"),
+  imp_side_ref = c(fr = "Référence : %s", en = "Reference: %s"),
+  imp_side_none = c(
+    fr = "Aucun scénario calculé : ces chiffres sont ceux de la référence. Réglez les curseurs, puis cliquez sur Calculer ce scénario.",
+    en = "No scenario calculated: these figures are the reference. Set the dials, then click Run this scenario."
+  ),
+  imp_side_shown = c(fr = "Scénario affiché : %s", en = "Scenario shown: %s"),
+  imp_k_cash = c(fr = "Trésorerie à la fin", en = "Cash at the end"),
+  imp_k_months = c(fr = "%s mois sur %s", en = "%s months out of %s"),
+  imp_all_kpi = c(fr = "Les 8 indicateurs en détail", en = "All 8 indicators in detail"),
   scn_here_go = c(fr = "Voir la liste", en = "See the list"),
   scn_reset = c(
     fr = "Remettre les curseurs à zéro",
