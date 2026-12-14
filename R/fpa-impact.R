@@ -289,7 +289,10 @@ fpa_impact_strength_order <- function(tokens, summary) {
     v <- v[is.finite(v)]
     if (!length(v)) 0 else max(abs(v))
   }, numeric(1))
-  tokens[order(-score, tokens)]
+  tokens[fpa_driver_rank_order(data.frame(
+    tier = NA_character_, r = NA_real_, euro = unname(score), series_name = tokens,
+    stringsAsFactors = FALSE
+  ))]
 }
 
 #' A file written when Impact opens is not a user's drag. Strength order is the default.

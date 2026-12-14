@@ -3372,6 +3372,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
   if (is.null(grades) || !nrow(grades)) {
     return(shiny::tags$p(fpa_screen("loc_no_series_run")))
   }
+  grades <- grades[fpa_driver_rank_order(grades), , drop = FALSE]
   saved_ids <- fpa_shiny_saved_ids(saved)
   header <- shiny::tagList(
     shiny::tags$tr(
@@ -4076,9 +4077,7 @@ fpa_shiny_driver_review <- function(grades, config, selected_id = "") {
   if (!"tier" %in% names(grades)) grades$tier <- grades$verdict
   if (!"score" %in% names(grades)) grades$score <- NA_real_
   if (!"flag" %in% names(grades)) grades$flag <- ""
-  tier_order <- c(mechanism = 1L, confirmed = 2L, watch = 3L)
-  ord <- order(tier_order[as.character(grades$tier)], -suppressWarnings(as.numeric(grades$score)), na.last = TRUE)
-  grades <- grades[ord, , drop = FALSE]
+  grades <- grades[fpa_driver_rank_order(grades), , drop = FALSE]
   tier_fr <- c(mechanism = "Mécanisme", confirmed = "Confirmé", watch = "Veille")
   rows <- lapply(seq_len(nrow(grades)), function(i) {
     g <- grades[i, , drop = FALSE]
@@ -4577,7 +4576,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
   tier_block <- function(id, title, blurb) {
     sub <- grades[as.character(grades$tier) == id, , drop = FALSE]
     if (nrow(sub)) {
-      sub <- sub[order(-suppressWarnings(as.numeric(sub$score)), sub$series_name), , drop = FALSE]
+      sub <- sub[fpa_driver_rank_order(sub), , drop = FALSE]
     }
     shiny::tags$div(
       class = "fpa-drv-col",
@@ -32752,7 +32751,7 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$drv_next, {
     p <- pack()
     if (!isTRUE(p$drivers_ok) || !nrow(p$grades)) return()
-    ids <- as.character(p$grades$series_id)
+    ids <- as.character(p$grades$series_id[fpa_driver_rank_order(p$grades)])
     saved <- fpa_shiny_saved_ids(confirmations())
     todo <- ids[!ids %in% saved]
     if (!length(todo)) return()

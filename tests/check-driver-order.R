@@ -1,4 +1,4 @@
-# Order: strongest link first on a line. A saved rank is not a user drag unless impact_user_order is true.
+# Order: Mechanism, then Confirmed by strength, then Watch on a line. A saved rank is not a user drag unless impact_user_order is true.
 source("tests/helpers.R", encoding = "UTF-8")
 fpa_test_bootstrap()
 
@@ -24,7 +24,8 @@ g <- data.frame(
   stringsAsFactors = FALSE
 )
 lay <- fpa_driver_map_layout(g)
-check("confirmed before a weaker mechanism", identical(lay$series_id[[1]], "strong"))
+check("mechanism before a confirmed link", identical(lay$series_id[[1]], "weak"))
+check("confirmed second", identical(lay$series_id[[2]], "strong"))
 check("watch last even with a higher r", identical(lay$series_id[[3]], "watch"))
 
 s <- data.frame(
