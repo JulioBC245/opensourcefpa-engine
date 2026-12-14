@@ -2944,8 +2944,8 @@ fpa_copy <- list(
     en = "The forecast uses no volume series: each line follows its own season."
   ),
   drv_lead_uses_failed = c(
-    fr = "Aucune de ces séries n’entre dans la phrase : leur formule déclarée ne retrouve pas les comptes.",
-    en = "None of these series enter the sentence: their declared formula does not match the books."
+    fr = "Aucune série n’est à Oui dans la colonne « Dans le calcul ». Celles que la prévision lit encore attendent votre avis.",
+    en = "No series shows Yes in the « In the calculation » column. The ones the forecast still reads wait for your decision."
   ),
   drv_lead_proves = c(
     fr = "Formules qui retrouvent vos comptes : %s. Sur %s mois clos, le calcul s'en éloigne de %s %% sur un mois typique.",

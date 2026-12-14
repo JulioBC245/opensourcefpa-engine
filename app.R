@@ -4358,16 +4358,17 @@ fpa_shiny_name_source <- function(series_name, source_id = "", source_names = NU
 fpa_shiny_driver_lead <- function(grades, formulas, source_names = NULL) {
   if (is.null(grades) || !nrow(grades) || !"state_used" %in% names(grades)) return(NULL)
   flag <- function(col) as.logical(grades[[col]]) %in% TRUE
-  failed <- if ("state_failed" %in% names(grades)) flag("state_failed") else rep(FALSE, nrow(grades))
-  # A declared formula that misses the books does not count as a series the forecast uses.
-  used <- grades[flag("state_used") & !failed, , drop = FALSE]
-  s1 <- if (nrow(used)) {
-    names_txt <- paste(vapply(seq_len(nrow(used)), function(i) {
-      sid <- if ("source_id" %in% names(used)) used$source_id[[i]] else ""
-      fpa_shiny_name_source(used$series_name[[i]], sid, source_names)
-    }, ""), collapse = ", ")
-    if (nrow(used) == 1L) fpa_screen("drv_lead_uses_one", names_txt) else fpa_screen("drv_lead_uses", nrow(used), names_txt)
-  } else if (any(flag("state_used") & failed)) {
+  # The lead lists exactly the rows the « Dans le calcul » column marks Oui.
+  yes <- fpa_shiny_calc_used(grades)
+  used <- grades[yes, , drop = FALSE]
+  shown <- unique(vapply(seq_len(nrow(used)), function(i) {
+    sid <- if ("source_id" %in% names(used)) used$source_id[[i]] else ""
+    fpa_shiny_name_source(used$series_name[[i]], sid, source_names)
+  }, ""))
+  s1 <- if (length(shown)) {
+    names_txt <- paste(shown, collapse = ", ")
+    if (length(shown) == 1L) fpa_screen("drv_lead_uses_one", names_txt) else fpa_screen("drv_lead_uses", length(shown), names_txt)
+  } else if (any(flag("state_used"))) {
     fpa_screen("drv_lead_uses_failed")
   } else {
     fpa_screen("drv_lead_uses_none")
