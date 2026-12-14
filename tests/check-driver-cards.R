@@ -6,6 +6,7 @@
 `%||%` <- function(a, b) if (is.null(a)) b else a
 root <- if (file.exists("app.R")) "." else ".."
 source(file.path(root, "R", "fpa-copy.R"), encoding = "UTF-8")
+source(file.path(root, "R", "fpa-driver-map.R"), encoding = "UTF-8")
 suppressPackageStartupMessages(library(shiny))
 
 exprs <- parse(file.path(root, "app.R"), encoding = "UTF-8")

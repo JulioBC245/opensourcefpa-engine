@@ -319,6 +319,39 @@ fpa_driver_map_share_txt <- function(v) {
   paste0(if (pct < 0) "\u2212" else "", format(abs(pct), big.mark = " ", trim = TRUE), " %")
 }
 
+#' Strongest driver first, for every view that lists drivers or levers:
+#' Mechanism, then Confirmed, then Watch, then rows without a tier. Inside a
+#' tier, larger |r| first, then larger euro weight, then name. Takes grade rows
+#' (evidence_r, impact_eur) or link rows (r, euro).
+fpa_driver_rank_order <- function(x) {
+  n <- if (is.data.frame(x)) nrow(x) else 0L
+  if (!n) return(integer())
+  pick <- function(a, b) {
+    if (a %in% names(x)) x[[a]] else if (b %in% names(x)) x[[b]] else rep(NA, n)
+  }
+  tier <- as.character(pick("tier", "verdict_tier"))
+  rank <- unname(c(mechanism = 1L, confirmed = 2L, watch = 3L)[tier])
+  rank[is.na(rank)] <- 4L
+  r <- abs(suppressWarnings(as.numeric(pick("evidence_r", "r"))))
+  r[!is.finite(r)] <- -1
+  eur <- if ("euro" %in% names(x)) {
+    suppressWarnings(as.numeric(x$euro))
+  } else if ("impact_eur" %in% names(x)) {
+    v <- suppressWarnings(as.numeric(x$impact_eur))
+    if ("impact_status" %in% names(x)) {
+      v[!as.character(x$impact_status) %in% c("engine", "formula", "fit")] <- NA_real_
+    }
+    v
+  } else {
+    rep(NA_real_, n)
+  }
+  eur <- abs(eur)
+  eur[!is.finite(eur)] <- -1
+  name <- as.character(pick("series_name", "series_id"))
+  name[is.na(name)] <- ""
+  order(rank, -r, -eur, name, seq_len(n))
+}
+
 #' Left node per series, right node per target line, y of the line at the
 #' middle of the series that point to it. No edge is added.
 fpa_driver_map_layout <- function(links) {
@@ -327,23 +360,9 @@ fpa_driver_map_layout <- function(links) {
     links$y_right <- numeric()
     return(links)
   }
-  tier_key <- c(confirmed = 0L, mechanism = 1L, watch = 2L)
-  tr <- if ("tier" %in% names(links)) unname(tier_key[as.character(links$tier)]) else rep(1L, nrow(links))
-  tr[is.na(tr)] <- 3L
-  weak <- rep(FALSE, nrow(links))
-  if (all(c("r", "n", "sig") %in% names(links))) {
-    weak <- vapply(seq_len(nrow(links)), function(i) {
-      kind <- fpa_driver_map_edge_kind(
-        links$r[[i]], links$n[[i]],
-        if ("r_crit" %in% names(links)) links$r_crit[[i]] else NA_real_,
-        links$sig[[i]], links$target_line[[i]], links$series_name[[i]]
-      )
-      kind$kind %in% c("constant", "noise")
-    }, logical(1))
-  }
-  abs_r <- abs(suppressWarnings(as.numeric(if ("r" %in% names(links)) links$r else NA_real_)))
-  abs_r[!is.finite(abs_r)] <- -1
-  ord <- order(links$target_line, weak, tr, -abs_r, links$series_name)
+  pos <- integer(nrow(links))
+  pos[fpa_driver_rank_order(links)] <- seq_len(nrow(links))
+  ord <- order(links$target_line, pos)
   links <- links[ord, , drop = FALSE]
   links$y_left <- 70 + (seq_len(nrow(links)) - 1) * 72
   lines <- unique(links$target_line)
