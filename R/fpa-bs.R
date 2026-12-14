@@ -22,6 +22,13 @@ fpa_build_bs <- function(pnl, wc, cash_bridge, capex, debt, opening,
   oca <- fpa_open_num(opening, "OTHER_CA")
   ocl <- fpa_open_num(opening, "OTHER_CL")
   oliab <- fpa_open_num(opening, "OTHER_LIAB")
+  # An opening other-liability stock that the payroll accrual does not explain
+  # never moves cash, so it stays on the balance sheet unchanged.
+  ocl_hold <- 0
+  if (length(periods) && !is.null(wc$OTHER_CL) && exists("fpa_wc_open_ocl", mode = "function")) {
+    open_ocl <- fpa_open_num(opening, "OTHER_CL", default = NA_real_)
+    if (is.finite(open_ocl)) ocl_hold <- open_ocl - fpa_wc_open_ocl(opening, wc$OTHER_CL[[periods[[1]]]])
+  }
 
   draws <- debt$draw
   repays <- debt$repay
@@ -49,7 +56,7 @@ fpa_build_bs <- function(pnl, wc, cash_bridge, capex, debt, opening,
     out$ST_DEBT[[i]] <- max(0, st)
     out$LT_DEBT[[i]] <- max(0, lt)
     out$OTHER_CA[[i]] <- if (!is.null(other_ca)) other_ca[[p]] %||% oca else oca
-    out$OTHER_CL[[i]] <- if (!is.null(wc$OTHER_CL)) wc$OTHER_CL[[p]] else if (!is.null(other_cl)) other_cl[[p]] %||% ocl else ocl
+    out$OTHER_CL[[i]] <- if (!is.null(wc$OTHER_CL)) wc$OTHER_CL[[p]] + ocl_hold else if (!is.null(other_cl)) other_cl[[p]] %||% ocl else ocl
     out$OTHER_LIAB[[i]] <- oliab
     # Break cost hits cash via CFF; absorb in equity so A = L + E holds (no plug).
     bc <- breaks[[p]] %||% 0

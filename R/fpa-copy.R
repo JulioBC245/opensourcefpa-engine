@@ -1698,8 +1698,8 @@ fpa_copy <- list(
   ),
   anom_driver = c(fr = "Compte et exploitation", en = "Statement and operations"),
   anom_driver_q = c(
-    fr = "Le compte retrouve-t-il chambres, occupation et tarif, et l'effectif ?",
-    en = "Does the statement meet rooms, occupancy and rate, and headcount?"
+    fr = "Le compte retrouve-t-il le calcul d'exploitation, volumes fois prix et effectif fois coût moyen ?",
+    en = "Does the statement meet the operations calculation, volumes times prices and headcount times average cost?"
   ),
   anom_driver_row = c(
     fr = "%s, %s : le compte porte %s EUR, l'exploitation %s EUR, écart %s.",
@@ -1751,9 +1751,25 @@ fpa_copy <- list(
     fr = "Il n'y a pas de trou de bouclage à chercher. Les questions sont dans les autres cartes.",
     en = "There is no balancing hole to hunt. The questions are on the other cards."
   ),
+  anom_books_bs_why = c(
+    fr = "L'actif doit égaler les dettes et les capitaux propres chaque mois. Ici l'écart est de %s. Un écart qui reste le même chaque mois vient en général du bilan d'ouverture : un poste lu au départ n'est plus repris dans les mois calculés.",
+    en = "Assets must equal liabilities and equity every month. Here the gap is %s. A gap that stays the same every month usually comes from the opening balance sheet: an item read at the start is not carried into the calculated months."
+  ),
+  anom_books_bs_so = c(
+    fr = "Comparez le bilan d'ouverture au premier mois, poste par poste. Tant que l'écart reste, le bilan et les ratios qui en dépendent sont faux de ce montant.",
+    en = "Compare the opening balance sheet with the first month, item by item. While the gap remains, the balance sheet and the ratios built on it are off by that amount."
+  ),
+  anom_books_cash_why = c(
+    fr = "La trésorerie de clôture doit égaler celle d'ouverture plus le flux du mois. Ici l'écart est de %s.",
+    en = "Closing cash must equal opening cash plus the month's flow. Here the gap is %s."
+  ),
+  anom_books_cash_so = c(
+    fr = "Relisez le pont de trésorerie de ce mois. Un écart ici se reporte sur la trésorerie de tous les mois suivants.",
+    en = "Read this month's cash bridge again. A gap here carries into the cash of every later month."
+  ),
   anom_drv_rev_why = c(
-    fr = "Le mois est clos. Le compte porte le chiffre d'affaires arrêté. Le fichier d'exploitation porte encore chambres, occupation et tarif, et ce produit n'est pas le même objet que le compte.",
-    en = "The month is closed. The statement holds the booked revenue. The operations file still holds rooms, occupancy and rate, and that product is not the same object as the statement."
+    fr = "Le mois est clos. Le compte porte le chiffre d'affaires arrêté. Le fichier d'exploitation donne un chiffre calculé à partir des volumes et des prix, et ce calcul ne couvre pas forcément le même périmètre que le compte.",
+    en = "The month is closed. The statement holds the booked revenue. The operations file gives a figure calculated from volumes and prices, and that calculation does not always cover the same scope as the statement."
   ),
   anom_drv_rev_so = c(
     fr = "La clôture garde le compte. Ne remplacez pas ce mois par le driver, et ne calibrez pas les mois ouverts comme si le driver était le réalisé.",
@@ -1764,8 +1780,8 @@ fpa_copy <- list(
     en = "Same split. Headcount times average cost is the operating hypothesis. Payroll on the statement is what was booked. The two are not the same act."
   ),
   anom_drv_pay_so = c(
-    fr = "Un choc d'effectif bougera la prévision, pas ce mois clos. Si le driver reste au-dessus de la paie arrêtée, l'automne sera trop cher par rapport à ce qui a été payé.",
-    en = "A headcount shock moves the forecast, not this closed month. If the driver stays above booked payroll, the autumn will be rich relative to what was paid."
+    fr = "Un choc d'effectif bougera la prévision, pas ce mois clos. Si le driver reste au-dessus de la paie arrêtée, les mois de prévision seront trop chers par rapport à ce qui a été payé.",
+    en = "A headcount shock moves the forecast, not this closed month. If the driver stays above booked payroll, the forecast months will be too expensive relative to what was paid."
   ),
   anom_sea_rev_why = c(
     fr = "L'historique mensuel et le mois clos ne viennent pas du même geste. L'historique porte un mois d'exploitation. Le mois clos est le montant du compte.",
