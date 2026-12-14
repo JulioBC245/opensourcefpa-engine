@@ -1664,6 +1664,14 @@ fpa_copy <- list(
     fr = "%s : écart de %s en %s.",
     en = "%s: gap of %s in %s."
   ),
+  anom_take_act_span = c(
+    fr = "%s : écart de %s sur %s mois, de %s à %s.",
+    en = "%s: gap of %s over %s months, from %s to %s."
+  ),
+  anom_head_none_open = c(
+    fr = "Aucun point ouvert au-dessus de %s EUR. Les autres écarts ont déjà reçu une décision.",
+    en = "No open point above %s EUR. The other gaps already have a decision."
+  ),
   anom_take_act_ratio = c(
     fr = "%s : liquidité immédiate de %s x en %s.",
     en = "%s: cash ratio of %s x in %s."
@@ -1770,6 +1778,42 @@ fpa_copy <- list(
     fr = "Il n'y a pas de trou de bouclage à chercher. Les questions sont dans les autres cartes.",
     en = "There is no balancing hole to hunt. The questions are on the other cards."
   ),
+  anom_grp_what = c(
+    fr = "Entre %s et %s, %s mois portent le même écart : %s.",
+    en = "Between %s and %s, %s months carry the same gap: %s."
+  ),
+  anom_strip_label = c(
+    fr = "Mois concernés : de %s à %s, %s mois.",
+    en = "Months concerned: from %s to %s, %s months."
+  ),
+  anom_strip_on = c(fr = "%s : écart %s", en = "%s: gap %s"),
+  anom_strip_off = c(fr = "%s : rien à signaler", en = "%s: nothing to flag"),
+  anom_bar_sel = c(fr = "Sélection : %s", en = "Selected: %s"),
+  anom_act_all = c(fr = "Tout cocher", en = "Select all"),
+  anom_act_journal = c(fr = "Noter au journal", en = "Log in the journal"),
+  anom_act_explique = c(fr = "Expliqué", en = "Explained"),
+  anom_act_ignore = c(fr = "Ignorer", en = "Ignore"),
+  anom_act_reopen = c(fr = "Rouvrir", en = "Reopen"),
+  anom_show_decided = c(fr = "Afficher les points décidés : %s", en = "Show decided points: %s"),
+  anom_hide_decided = c(fr = "Masquer les points décidés", en = "Hide decided points"),
+  anom_dec_rule = c(
+    fr = "Cochez des lignes, puis choisissez une action. Un point décidé reste masqué tant que son montant ne bouge pas de plus de 5 %% ou de plus de 1 000 EUR. Les décisions sont gardées dans %s.",
+    en = "Tick rows, then choose an action. A decided point stays hidden while its amount moves by no more than 5 %% and no more than 1 000 EUR. Decisions are kept in %s."
+  ),
+  anom_st_journal = c(fr = "Noté au journal", en = "Logged in the journal"),
+  anom_st_explique = c(fr = "Expliqué", en = "Explained"),
+  anom_st_ignore = c(fr = "Ignoré", en = "Ignored"),
+  anom_dec_chip = c(fr = "%s, le %s.", en = "%s on %s."),
+  anom_dec_moved = c(
+    fr = "Rouvert : l'écart est passé de %s à %s depuis la décision du %s.",
+    en = "Reopened: the gap went from %s to %s since the decision of %s."
+  ),
+  anom_dec_hidden_note = c(fr = "Points décidés et masqués : %s.", en = "Decided points hidden: %s."),
+  anom_card_all_decided = c(fr = "Aucun point ouvert. Points décidés et masqués : %s.", en = "No open point. Decided points hidden: %s."),
+  anom_dec_done = c(fr = "Mois marqués : %s. Statut : %s.", en = "Months marked: %s. Status: %s."),
+  anom_dec_reopened = c(fr = "Mois rouverts : %s.", en = "Months reopened: %s."),
+  anom_dec_none_sel = c(fr = "Cochez d'abord au moins une ligne.", en = "Tick at least one row first."),
+  anom_dec_write_fail = c(fr = "Les décisions n'ont pas pu être écrites dans %s.", en = "The decisions could not be written to %s."),
   anom_books_bs_why = c(
     fr = "L'actif doit égaler les dettes et les capitaux propres chaque mois. Ici l'écart est de %s. Un écart qui reste le même chaque mois vient en général du bilan d'ouverture : un poste lu au départ n'est plus repris dans les mois calculés.",
     en = "Assets must equal liabilities and equity every month. Here the gap is %s. A gap that stays the same every month usually comes from the opening balance sheet: an item read at the start is not carried into the calculated months."

@@ -37,6 +37,12 @@ check("every new key has French and English",
 src <- paste(readLines(file.path(root, "app.R"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
 row_call <- regmatches(src, regexpr("fpa-anom-takes-row\", act_chip, watch_chip, hold_chip\\)", src, perl = TRUE))
 check("the strip holds at most three chips", length(row_call) == 1L)
+check("headline and chips count open groups after decisions",
+  grepl("n_open <- sum(vapply(families, function(g) length(open_groups(g$id)), integer(1)))", src, fixed = TRUE) &&
+    grepl("act_gr <- band_groups(\"act\")", src, fixed = TRUE))
+check("a group chip names its month span",
+  identical(sprintf(fpa_copy$anom_take_act_span[["fr"]], "Livres", "26 849 000 EUR", 33, "janvier 2026", "novembre 2028"),
+            "Livres : écart de 26 849 000 EUR sur 33 mois, de janvier 2026 à novembre 2028."))
 check("each band has an id a chip can scroll to", grepl("id = paste0(\"fpa-anom-band-\", id)", src, fixed = TRUE))
 check("chips stack below 600 px", grepl("@media (max-width:600px) { .fpa-anom-takes-row { flex-direction:column; }", src, fixed = TRUE))
 check("a chip click opens the fold and scrolls, without a pop-up",

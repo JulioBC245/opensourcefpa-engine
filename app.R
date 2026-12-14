@@ -309,7 +309,7 @@ fpa_shiny_sync <- function(config_path, pull = NULL, force = FALSE) {
       hist <- fpa_line_history(x$config, x$paths)
       vol <- fpa_shiny_volumes(x$config, x$paths)
       map <- fpa_line_map(x$config, "pnl")
-      fpa_anomaly_scan(fin$bs, fin$pnl, fin$cash, vol, hist, map, focus)
+      fpa_anomaly_drop_decided(fpa_anomaly_scan(fin$bs, fin$pnl, fin$cash, vol, hist, map, focus), config_path)
     }, error = function(e) NULL)
     fpa_snapshot_build(
       fin$pnl, fin$cash, status, fpa_anomaly_counts(scan), stale,
@@ -2542,6 +2542,148 @@ fpa_shiny_anom_take_js <- function() {
 })();"
 }
 
+fpa_shiny_anom_status_lab <- function(status) {
+  switch(as.character(status %||% ""),
+    journal = fpa_screen("anom_st_journal"),
+    "expliqué" = fpa_screen("anom_st_explique"),
+    "ignoré" = fpa_screen("anom_st_ignore"),
+    as.character(status %||% "")
+  )
+}
+
+fpa_shiny_anom_css <- function() {
+  "
+#fpa-anom-page .fpa-anom-bar { position: sticky; top: var(--fpa-anom-top, 0px); z-index: 6; background: #fff; border: 1px solid #d5e0e3; border-radius: 8px; padding: 6px 12px; margin: 0 0 4px; box-shadow: 0 2px 6px rgba(15,47,58,.06); }
+#fpa-anom-page .fpa-anom-bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#fpa-anom-page .fpa-anom-pickwrap { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; color: #0f2f3a; font-size: .88rem; }
+#fpa-anom-page .fpa-anom-pickwrap input { width: 16px; height: 16px; margin: 0; accent-color: #1f4e5f; cursor: pointer; }
+#fpa-anom-page .fpa-anom-count { font-weight: 600; color: #0f2f3a; font-variant-numeric: tabular-nums; font-size: .88rem; }
+#fpa-anom-page .fpa-anom-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#fpa-anom-page .fpa-anom-act { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #1f4e5f; color: #1f4e5f; background: #fff; border-radius: 8px; padding: 4px 10px; font-size: .84rem; line-height: 1.3; cursor: pointer; }
+#fpa-anom-page .fpa-anom-act.is-explique { background: #1f4e5f; color: #fff; }
+#fpa-anom-page .fpa-anom-act:hover { background: #e8f0f2; }
+#fpa-anom-page .fpa-anom-act.is-explique:hover { background: #0f2f3a; }
+#fpa-anom-page .fpa-anom-act:disabled { opacity: .45; cursor: default; }
+#fpa-anom-page .fpa-anom-showdec { margin-left: auto; border: 1px solid #1f4e5f; color: #1f4e5f; background: #fff; border-radius: 8px; padding: 4px 10px; font-size: .84rem; cursor: pointer; }
+#fpa-anom-page .fpa-anom-showdec[aria-pressed=\"true\"] { background: #1f4e5f; color: #fff; }
+#fpa-anom-page .fpa-anom-rule { margin: 0 0 12px; padding: 0 2px; font-size: .8rem; color: #5b6b72; line-height: 1.35; }
+#fpa-anom-page .fpa-anom-list { list-style: none; margin: 0; padding: 0; line-height: 1.45; }
+#fpa-anom-page .fpa-anom-list > li { padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; }
+#fpa-anom-page .fpa-anom-list > li.is-picked { background: #f4f8f9; border-color: #c9dade; }
+#fpa-anom-page .fpa-anom-list > li.is-decided { display: none; }
+#fpa-anom-page.show-decided .fpa-anom-list > li.is-decided { display: block; opacity: .62; }
+#fpa-anom-page .fpa-anom-rowhead { display: flex; align-items: flex-end; gap: 10px; margin: 0 0 6px; }
+#fpa-anom-page .fpa-anom-strip { flex: 1; display: flex; gap: 2px; height: 30px; align-items: flex-end; min-width: 0; }
+#fpa-anom-page .fpa-anom-strip .c { flex: 1 1 0; height: 16px; background: #e6edef; border-radius: 2px; position: relative; min-width: 3px; }
+#fpa-anom-page .fpa-anom-strip .c.on { background: #8c3a3a; }
+#fpa-anom-page .fpa-anom-strip .c.y { box-shadow: -2px 0 0 #fff, -3px 0 0 #9fb3ba; }
+#fpa-anom-page .fpa-anom-strip .c i { position: absolute; bottom: 18px; left: 0; font-size: 10px; font-style: normal; color: #5b6b72; white-space: nowrap; }
+#fpa-anom-page .fpa-anom-strip .c:hover { outline: 2px solid #1f4e5f; outline-offset: 1px; z-index: 2; }
+#fpa-anom-page .fpa-anom-strip .c:hover::after { content: attr(data-anom-tip); position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: #0f2f3a; color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 20; pointer-events: none; }
+#fpa-anom-page .fpa-anom-strip .c:nth-child(-n+6):hover::after { left: 0; transform: none; }
+#fpa-anom-page .fpa-anom-strip .c:nth-last-child(-n+6):hover::after { left: auto; right: 0; transform: none; }
+#fpa-anom-page .fpa-anom-dec { display: inline-block; margin: 0 0 6px; font-size: .82rem; color: #1f4e5f; background: #e8f0f2; border-radius: 999px; padding: 2px 10px; }
+#fpa-anom-page .fpa-anom-dec.is-moved { background: #f6eaea; color: #8c3a3a; }
+#fpa-anom-page .fpa-anom-alldec { margin: 0 0 6px; color: #3d4c54; }
+@media (max-width: 600px) {
+  #fpa-anom-page .fpa-anom-acts { width: 100%; }
+  #fpa-anom-page .fpa-anom-act { flex: 1 1 45%; justify-content: center; }
+  #fpa-anom-page .fpa-anom-showdec { margin-left: 0; width: 100%; }
+  #fpa-anom-page .fpa-anom-strip { gap: 1px; }
+  #fpa-anom-page .fpa-anom-strip .c { min-width: 2px; }
+}
+"
+}
+
+fpa_shiny_anom_js <- function() {
+  "
+(function () {
+  if (window.fpaAnomBound) return;
+  window.fpaAnomBound = true;
+  function page() { return document.getElementById('fpa-anom-page'); }
+  function picks() {
+    var p = page();
+    if (!p) return [];
+    var showDec = p.classList.contains('show-decided');
+    return Array.prototype.slice.call(p.querySelectorAll('.fpa-anom-pick')).filter(function (x) {
+      var li = x.closest('li');
+      return li && (showDec || !li.classList.contains('is-decided'));
+    });
+  }
+  function sync() {
+    var p = page();
+    if (!p) return;
+    var all = picks();
+    var on = all.filter(function (x) { return x.checked; });
+    p.querySelectorAll('.fpa-anom-pick').forEach(function (x) {
+      if (all.indexOf(x) < 0) x.checked = false;
+      x.closest('li').classList.toggle('is-picked', x.checked);
+    });
+    var c = p.querySelector('.fpa-anom-count');
+    if (c) c.textContent = (c.getAttribute('data-tpl') || '%n').replace('%n', on.length);
+    p.querySelectorAll('.fpa-anom-act').forEach(function (b) { b.disabled = on.length === 0; });
+    var a = p.querySelector('.fpa-anom-pickall');
+    if (a) { a.checked = all.length > 0 && on.length === all.length; a.indeterminate = on.length > 0 && on.length < all.length; }
+  }
+  function placeTop() {
+    var p = page();
+    if (!p) return;
+    var top = 0;
+    document.querySelectorAll('.navbar, .bslib-page-navbar > nav').forEach(function (nav) {
+      var r = nav.getBoundingClientRect();
+      var pos = getComputedStyle(nav).position;
+      if ((pos === 'sticky' || pos === 'fixed') && r.top <= 1 && r.bottom > 0 && nav.offsetParent !== null) top = Math.max(top, r.bottom);
+    });
+    p.style.setProperty('--fpa-anom-top', (top + 6) + 'px');
+  }
+  function restore() {
+    var p = page();
+    if (!p) return;
+    var on = !!window.fpaAnomShowDec;
+    p.classList.toggle('show-decided', on);
+    var s = p.querySelector('.fpa-anom-showdec');
+    if (s) { s.setAttribute('aria-pressed', on ? 'true' : 'false'); s.textContent = s.getAttribute(on ? 'data-on' : 'data-off'); }
+    placeTop();
+    sync();
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('#fpa-anom-page')) return;
+    if (t.classList.contains('fpa-anom-pickall')) picks().forEach(function (x) { x.checked = t.checked; });
+    if (t.classList.contains('fpa-anom-pick') || t.classList.contains('fpa-anom-pickall')) sync();
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target || !e.target.closest) return;
+    var b = e.target.closest('#fpa-anom-page [data-anom-act]');
+    if (b) {
+      var on = picks().filter(function (x) { return x.checked; });
+      var keys = [];
+      on.forEach(function (x) { keys = keys.concat((x.getAttribute('data-keys') || '').split(',')); });
+      Shiny.setInputValue('anom_decide', {
+        status: b.getAttribute('data-anom-act'), keys: keys,
+        sentence: on.length ? on[0].getAttribute('data-sentence') : '', n: Date.now()
+      }, { priority: 'event' });
+      return;
+    }
+    var s = e.target.closest('#fpa-anom-page .fpa-anom-showdec');
+    if (s) { window.fpaAnomShowDec = !window.fpaAnomShowDec; restore(); }
+  });
+  $(document).on('shiny:value', function (ev) {
+    if (ev.name === 'anomaly_page') setTimeout(restore, 40);
+  });
+  var settleTimer = null;
+  function placeSoon() {
+    placeTop();
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(placeTop, 400);
+  }
+  window.addEventListener('scroll', placeSoon, { passive: true });
+  window.addEventListener('resize', placeSoon);
+  setTimeout(restore, 40);
+})();
+"
+}
+
 fpa_shiny_confirm_read <- function(config_path) {
   dest <- file.path(dirname(as.character(config_path %||% "")), "config", "driver-confirmations.json")
   if (!nzchar(config_path %||% "") || !file.exists(dest)) return(list())
@@ -4092,7 +4234,7 @@ fpa_shiny_arrival <- function(p, mode = c("full", "slim")) {
     hist <- fpa_line_history(cfg, p$paths)
     vol <- fpa_shiny_volumes(cfg, p$paths)
     map <- fpa_line_map(cfg, "pnl")
-    fpa_anomaly_scan(p$finance$bs, p$finance$pnl, p$finance$cash, vol, hist, map, focus)
+    fpa_anomaly_drop_decided(fpa_anomaly_scan(p$finance$bs, p$finance$pnl, p$finance$cash, vol, hist, map, focus), p$config_path %||% "")
   }, error = function(e) NULL)
   if (!is.null(scan) && nrow(scan)) counts <- fpa_anomaly_counts(scan)
   n_fix <- as.integer(counts$act %||% 0L) + as.integer(counts$watch %||% 0L)
@@ -20053,6 +20195,7 @@ server <- function(input, output, session) {
     p <- pack()
     if (!isTRUE(p$ok)) return(NULL)
     todo_clear_rev()
+    anom_dec_rev()
     tg <- fpa_todo_queue(p, journal_entries())
     fpa_todo_hide_cleared(tg, fpa_todo_cleared_read(p$paths))
   })
@@ -23548,7 +23691,7 @@ server <- function(input, output, session) {
     closed <- tryCatch(fpa_health_closed_month(status), error = function(e) "")
     focus <- unique(c(closed, if (nzchar(closed)) paste0(substr(closed, 1, 4), "-12") else character()))
     scan <- tryCatch(
-      fpa_anomaly_scan(p$finance$bs, p$finance$pnl, p$finance$cash, vol, hist, map, focus),
+      fpa_anomaly_drop_decided(fpa_anomaly_scan(p$finance$bs, p$finance$pnl, p$finance$cash, vol, hist, map, focus), p$config_path %||% ""),
       error = function(e) NULL
     )
     books_bad <- !is.null(scan) && any(scan$family == "books" & scan$level != "clear")
@@ -26348,7 +26491,7 @@ server <- function(input, output, session) {
       scan <- tryCatch({
         hist <- fpa_line_history(cfg, p$paths)
         map <- fpa_line_map(cfg, "pnl")
-        fpa_anomaly_scan(p$finance$bs, p$finance$pnl, p$finance$cash, vol, hist, map, fpa_anomaly_focus_periods(status))
+        fpa_anomaly_drop_decided(fpa_anomaly_scan(p$finance$bs, p$finance$pnl, p$finance$cash, vol, hist, map, fpa_anomaly_focus_periods(status)), p$config_path %||% "")
       }, error = function(e) NULL)
       if (!is.null(scan) && nrow(scan)) counts <- fpa_anomaly_counts(scan)
       n_fix <- as.integer(counts$act %||% 0L) + as.integer(counts$watch %||% 0L)
@@ -29258,16 +29401,70 @@ server <- function(input, output, session) {
     if (!is.null(dlg)) shiny::showModal(dlg)
   }, ignoreInit = TRUE)
 
+  anom_dec_rev <- shiny::reactiveVal(0L)
+  anom_scan_r <- shiny::reactive({
+    p <- pack()
+    fin <- p$finance
+    if (is.null(fin$pnl) || !nrow(fin$pnl)) return(NULL)
+    hist <- tryCatch(fpa_line_history(p$config, p$paths), error = function(e) NULL)
+    vol <- fpa_shiny_volumes(p$config, p$paths)
+    map <- tryCatch(fpa_line_map(p$config, "pnl"), error = function(e) NULL)
+    focus <- fpa_anomaly_focus_periods(fin$period_status)
+    fpa_anomaly_scan(fin$bs, fin$pnl, fin$cash, vol, hist, map, focus)
+  })
+  anom_dec_r <- shiny::reactive({
+    anom_dec_rev()
+    p <- pack()
+    fpa_anomaly_decisions_read(fpa_anomaly_decisions_path(p$config_path %||% ""))
+  })
+
+  shiny::observeEvent(input$anom_decide, {
+    p <- pack()
+    req <- input$anom_decide
+    if (!isTRUE(p$ok) || !is.list(req)) return()
+    keys <- unique(as.character(unlist(req$keys %||% list())))
+    keys <- keys[nzchar(keys)]
+    if (!length(keys)) {
+      shiny::showNotification(fpa_screen("anom_dec_none_sel"), type = "warning", duration = 4)
+      return()
+    }
+    act <- as.character(req$status %||% "")
+    status <- switch(act, journal = "journal", explique = "expliqué", ignore = "ignoré", "")
+    path <- fpa_anomaly_decisions_path(p$config_path %||% "")
+    if (!nzchar(path)) return()
+    scan <- anom_scan_r()
+    dec <- fpa_anomaly_decisions_set(fpa_anomaly_decisions_read(path), scan, keys, status)
+    ok <- tryCatch(isTRUE(fpa_anomaly_decisions_write(path, dec)), error = function(e) FALSE)
+    if (!ok) {
+      shiny::showNotification(fpa_screen("anom_dec_write_fail", path), type = "error", duration = 8)
+      return()
+    }
+    anom_dec_rev(shiny::isolate(anom_dec_rev()) + 1L)
+    msg <- if (nzchar(status)) fpa_screen("anom_dec_done", length(keys), fpa_shiny_anom_status_lab(status)) else fpa_screen("anom_dec_reopened", length(keys))
+    shiny::showNotification(msg, type = "message", duration = 4)
+    if (identical(status, "journal")) {
+      bits <- strsplit(keys[[1]], "|", fixed = TRUE)[[1]]
+      hit <- if (!is.null(scan) && nrow(scan)) match(keys[[1]], fpa_anomaly_key(scan$family, scan$line_id, scan$periode)) else NA_integer_
+      if (length(bits) == 3L) {
+        draft <- fpa_journal_from_anomaly(
+          p, bits[[1]], bits[[2]], bits[[3]],
+          if (is.na(hit)) NA else scan$gap[[hit]], as.character(req$sentence %||% "")
+        )
+        if (!is.null(draft)) fpa_journal_show_modal(draft)
+      }
+    }
+  }, ignoreInit = TRUE)
+
   output$anomaly_page <- shiny::renderUI({
     p <- pack()
     fin <- p$finance
     if (is.null(fin$pnl) || !nrow(fin$pnl)) return(shiny::tags$p(fpa_screen("anom_empty")))
-    hist <- tryCatch(fpa_line_history(p$config, p$paths), error = function(e) NULL)
-    vol <- fpa_shiny_volumes(p$config, p$paths)
-    map <- tryCatch(fpa_line_map(p$config, "pnl"), error = function(e) NULL)
     closed <- fpa_health_closed_month(fin$period_status)
-    focus <- fpa_anomaly_focus_periods(fin$period_status)
-    scan <- fpa_anomaly_scan(fin$bs, fin$pnl, fin$cash, vol, hist, map, focus)
+    scan <- anom_scan_r()
+    if (is.null(scan)) scan <- fpa_anomaly_empty()
+    scan <- fpa_anomaly_apply_decisions(scan, anom_dec_r())
+    if (!"hidden" %in% names(scan)) scan$hidden <- logical(0)
+    horizon <- as.character(fin$pnl$periode)
     eur <- function(x) fpa_shiny_eur(x)
     when <- function(per) {
       per <- as.character(per)
@@ -29314,7 +29511,7 @@ server <- function(input, output, session) {
       }
       fpa_screen("anom_ratio_row", when(row$periode[[i]]), ratio_txt, eur(row$gap[[i]]), eur(row$reference[[i]]))
     }
-    story <- function(row) {
+    story <- function(row, what = NULL) {
       fam <- row$family[[1]]
       line <- row$line_id[[1]]
       why <- if (identical(fam, "books") && identical(line, "CASH")) {
@@ -29390,7 +29587,77 @@ server <- function(input, output, session) {
           fpa_screen("journal_to_journal")
         )
       }
-      shiny::tagList(bit("anom_wws_what", sentence(row)), bit("anom_wws_why", why), bit("anom_wws_so", so), where)
+      shiny::tagList(bit("anom_wws_what", what %||% sentence(row)), bit("anom_wws_why", why), bit("anom_wws_so", so), where)
+    }
+    grp_what <- function(gr) {
+      if (gr$n < 2L) return(sentence(gr$rows[1, , drop = FALSE]))
+      fpa_screen("anom_grp_what", when(gr$first), when(gr$last), gr$n, signed(gr$rows$gap[[1]]))
+    }
+    grp_hidden <- function(gr) all(gr$rows$hidden %||% FALSE)
+    strip <- function(gr) {
+      on <- gr$rows$periode
+      years <- substr(horizon, 1, 4)
+      shiny::div(
+        class = "fpa-anom-strip", role = "img",
+        `aria-label` = fpa_screen("anom_strip_label", when(gr$first), when(gr$last), gr$n),
+        lapply(seq_along(horizon), function(j) {
+          per <- horizon[[j]]
+          k <- match(per, on)
+          tip <- if (is.na(k)) {
+            fpa_screen("anom_strip_off", when(per))
+          } else {
+            fpa_screen("anom_strip_on", when(per), signed(gr$rows$gap[[k]]))
+          }
+          shiny::tags$span(
+            class = paste(c("c", if (!is.na(k)) "on", if (j == 1L || years[[j]] != years[[j - 1L]]) "y"), collapse = " "),
+            `data-anom-tip` = tip,
+            if (j == 1L || years[[j]] != years[[j - 1L]]) shiny::tags$i(years[[j]])
+          )
+        })
+      )
+    }
+    decision_note <- function(gr) {
+      r <- gr$rows
+      dec_on <- nzchar(r$decision %||% "")
+      if (!any(dec_on)) return(NULL)
+      i <- which(dec_on)[[1]]
+      mv <- which(r$moved %||% FALSE)
+      if (length(mv)) {
+        j <- mv[[1]]
+        return(shiny::tags$p(
+          class = "fpa-anom-dec is-moved",
+          fpa_screen("anom_dec_moved", signed(r$decided_amount[[j]]), signed(r$gap[[j]]), r$decided_at[[j]])
+        ))
+      }
+      shiny::tags$p(
+        class = "fpa-anom-dec",
+        fpa_screen("anom_dec_chip", fpa_shiny_anom_status_lab(r$decision[[i]]), r$decided_at[[i]])
+      )
+    }
+    grp_item <- function(g, gr) {
+      first <- gr$rows[1, , drop = FALSE]
+      gap <- first$gap[[1]]
+      col <- if (is.finite(gap) && gap < 0 && g$id != "ratio") "#8c3a3a" else "#1a2b32"
+      what <- grp_what(gr)
+      shiny::tags$li(
+        id = fpa_anom_row_dom_id(g$id, first$periode[[1]], first$line_id[[1]]),
+        class = paste(c("fpa-wws", if (grp_hidden(gr)) "is-decided"), collapse = " "),
+        style = paste0("color:", col, ";margin:0 0 12px;"),
+        shiny::div(
+          class = "fpa-anom-rowhead",
+          shiny::tags$label(
+            class = "fpa-anom-pickwrap",
+            shiny::tags$input(
+              type = "checkbox", class = "fpa-anom-pick",
+              `data-keys` = paste(gr$keys, collapse = ","), `data-sentence` = what,
+              `aria-label` = what
+            )
+          ),
+          strip(gr)
+        ),
+        decision_note(gr),
+        story(first, what)
+      )
     }
     families <- list(
       list(id = "books", title = "anom_books", q = "anom_books_q", clear = "anom_books_clear"),
@@ -29400,17 +29667,29 @@ server <- function(input, output, session) {
     )
     hits <- scan[scan$level != "clear", , drop = FALSE]
     floor_txt <- format(FPA_ANOMALY_FLOOR, big.mark = " ", scientific = FALSE, trim = TRUE)
+    fam_groups <- function(id) {
+      fpa_anomaly_group(scan[scan$family == id & scan$level != "clear", , drop = FALSE])
+    }
+    open_groups <- function(id) Filter(function(gr) !grp_hidden(gr), fam_groups(id))
     card <- function(g) {
-      sl <- scan[scan$family == g$id & scan$level != "clear", , drop = FALSE]
-      fact <- if (!nrow(sl)) {
+      all_gr <- fam_groups(g$id)
+      vis <- Filter(function(gr) !grp_hidden(gr), all_gr)
+      n_dec <- length(all_gr) - length(vis)
+      sl <- if (length(vis)) do.call(rbind, lapply(vis, function(gr) gr$rows)) else scan[0, , drop = FALSE]
+      fact <- if (!length(all_gr)) {
         if (g$id %in% c("driver", "season")) fpa_screen(g$clear, floor_txt) else fpa_screen(g$clear)
+      } else if (!length(vis)) {
+        fpa_screen("anom_card_all_decided", n_dec)
+      } else if (length(vis) == 1L && vis[[1]]$n > 1L) {
+        grp_what(vis[[1]])
       } else if (identical(g$id, "ratio")) {
         bits <- vapply(seq_len(nrow(sl)), function(i) sentence(sl[i, , drop = FALSE]), character(1))
         if (nrow(sl) > 1L) fpa_screen("anom_ratio_same_card", nrow(sl), paste(bits, collapse = " ")) else bits[[1]]
       } else {
         top <- sl[which.max(abs(sl$gap)), , drop = FALSE]
-        paste0(nrow(sl), fpa_screen("loc_gaps_sp"), sentence(top))
+        paste0(length(vis), fpa_screen("loc_gaps_sp"), sentence(top))
       }
+      if (length(vis) && n_dec > 0L) fact <- paste(fact, fpa_screen("anom_dec_hidden_note", n_dec))
       shiny::tags$details(
         class = "fpa-fold",
         shiny::tags$summary(
@@ -29422,36 +29701,28 @@ server <- function(input, output, session) {
         ),
         shiny::div(
           class = "fpa-fold-body",
-          if (!nrow(sl) && identical(g$id, "books")) {
+          if (!length(all_gr) && identical(g$id, "books")) {
             shiny::tagList(
               shiny::tags$p(style = "margin:0 0 4px;line-height:1.4;", shiny::tags$strong(fpa_screen("anom_wws_what")), " ", fpa_screen("anom_books_clear")),
               shiny::tags$p(style = "margin:0 0 4px;line-height:1.4;", shiny::tags$strong(fpa_screen("anom_wws_why")), " ", fpa_screen("anom_books_why")),
               shiny::tags$p(style = "margin:0;line-height:1.4;", shiny::tags$strong(fpa_screen("anom_wws_so")), " ", fpa_screen("anom_books_so"))
             )
-          } else if (!nrow(sl)) {
+          } else if (!length(all_gr)) {
             shiny::tags$p(style = "margin:0;line-height:1.45;color:#3d4c54;", fact)
           } else {
-            shiny::tags$ul(
-              style = "margin:0;padding-left:1.1rem;line-height:1.45;",
-              lapply(seq_len(nrow(sl)), function(i) {
-                gap <- sl$gap[[i]]
-                col <- if (is.finite(gap) && gap < 0 && g$id != "ratio") "#8c3a3a" else "#1a2b32"
-                shiny::tags$li(
-                  id = fpa_anom_row_dom_id(g$id, sl$periode[[i]], sl$line_id[[i]]),
-                  class = "fpa-wws",
-                  style = paste0("color:", col, ";margin:0 0 10px;"),
-                  story(sl[i, , drop = FALSE])
-                )
-              })
+            shiny::tagList(
+              if (!length(vis)) shiny::tags$p(class = "fpa-anom-alldec", fact),
+              shiny::tags$ul(
+                class = "fpa-anom-list",
+                lapply(all_gr, function(gr) grp_item(g, gr))
+              )
             )
           }
         )
       )
     }
     band <- function(id, title_key, line, groups) {
-      n_hit <- sum(vapply(groups, function(g) {
-        sum(scan$family == g$id & scan$level != "clear")
-      }, integer(1)))
+      n_hit <- sum(vapply(groups, function(g) length(open_groups(g$id)), integer(1)))
       n_show <- if (identical(id, "hold")) length(groups) else n_hit
       shiny::tags$section(
         id = paste0("fpa-anom-band-", id),
@@ -29462,13 +29733,15 @@ server <- function(input, output, session) {
       )
     }
     placed <- lapply(families, function(g) {
-      sl_n <- sum(scan$family == g$id & scan$level != "clear")
+      sl_n <- length(open_groups(g$id))
       g$band <- if (sl_n == 0L) "hold" else if (g$id %in% c("books", "ratio")) "act" else "watch"
       g
     })
     in_band <- function(b) Filter(function(g) identical(g$band, b), placed)
-    act_rows <- hits[hits$family %in% vapply(in_band("act"), `[[`, "", "id"), , drop = FALSE]
-    watch_rows <- hits[hits$family %in% vapply(in_band("watch"), `[[`, "", "id"), , drop = FALSE]
+    band_groups <- function(b) unlist(lapply(in_band(b), function(g) open_groups(g$id)), recursive = FALSE)
+    act_gr <- band_groups("act")
+    n_watch <- length(band_groups("watch"))
+    n_open <- sum(vapply(families, function(g) length(open_groups(g$id)), integer(1)))
     n_hold <- length(in_band("hold"))
     chip <- function(kind, label, txt, target) {
       shiny::tags$button(
@@ -29478,8 +29751,9 @@ server <- function(input, output, session) {
         shiny::tags$span(class = "fpa-anom-take-t", txt)
       )
     }
-    act_chip <- if (nrow(act_rows)) {
-      top <- act_rows[which.max(abs(act_rows$gap)), , drop = FALSE]
+    act_chip <- if (length(act_gr)) {
+      top_gr <- act_gr[[which.max(vapply(act_gr, function(gr) max(abs(gr$rows$gap), na.rm = TRUE), numeric(1)))]]
+      top <- top_gr$rows[1, , drop = FALSE]
       fam_title <- fpa_screen(Filter(function(g) identical(g$id, top$family[[1]]), families)[[1]]$title)
       txt <- if (identical(top$family[[1]], "ratio")) {
         ratio_txt <- if (abs(top$value[[1]]) >= 100) {
@@ -29488,16 +29762,18 @@ server <- function(input, output, session) {
           formatC(top$value[[1]], format = "f", digits = 1, decimal.mark = ",")
         }
         fpa_screen("anom_take_act_ratio", fam_title, ratio_txt, when(top$periode[[1]]))
+      } else if (top_gr$n > 1L) {
+        fpa_screen("anom_take_act_span", fam_title, signed(top$gap[[1]]), top_gr$n, when(top_gr$first), when(top_gr$last))
       } else {
         fpa_screen("anom_take_act", fam_title, signed(top$gap[[1]]), when(top$periode[[1]]))
       }
-      if (nrow(act_rows) > 1L) txt <- paste(txt, fpa_screen("anom_take_more", nrow(act_rows) - 1L))
+      if (length(act_gr) > 1L) txt <- paste(txt, fpa_screen("anom_take_more", length(act_gr) - 1L))
       chip("act", fpa_screen("anom_cat_act"), txt, fpa_anom_row_dom_id(top$family[[1]], top$periode[[1]], top$line_id[[1]]))
     }
     watch_chip <- chip(
-      if (nrow(watch_rows)) "watch" else "calm", fpa_screen("anom_cat_watch"),
-      if (nrow(watch_rows) == 1L) fpa_screen("anom_take_watch_one")
-      else if (nrow(watch_rows)) fpa_screen("anom_take_watch", nrow(watch_rows)) else fpa_screen("anom_take_watch_none"),
+      if (n_watch) "watch" else "calm", fpa_screen("anom_cat_watch"),
+      if (n_watch == 1L) fpa_screen("anom_take_watch_one")
+      else if (n_watch) fpa_screen("anom_take_watch", n_watch) else fpa_screen("anom_take_watch_none"),
       "fpa-anom-band-watch"
     )
     hold_chip <- if (n_hold) {
@@ -29510,18 +29786,57 @@ server <- function(input, output, session) {
       shiny::tags$span(class = "fpa-anom-takes-h", fpa_screen("anom_take_title")),
       shiny::div(class = "fpa-anom-takes-row", act_chip, watch_chip, hold_chip)
     )
-    headline <- if (nrow(hits) == 1L) {
+    headline <- if (n_open == 1L) {
       fpa_screen("anom_head_one", floor_txt)
+    } else if (n_open) {
+      fpa_screen("anom_head", n_open, floor_txt)
     } else if (nrow(hits)) {
-      fpa_screen("anom_head", nrow(hits), floor_txt)
+      fpa_screen("anom_head_none_open", floor_txt)
     } else {
       fpa_screen("anom_head_clear", floor_txt)
     }
+    n_pickable <- sum(vapply(families, function(g) length(fam_groups(g$id)), integer(1)))
+    n_decided <- sum(vapply(families, function(g) length(fam_groups(g$id)) - length(open_groups(g$id)), integer(1)))
+    act_btn <- function(act, key, icon) {
+      shiny::tags$button(
+        type = "button", class = paste("fpa-anom-act", paste0("is-", act)), `data-anom-act` = act,
+        shiny::HTML(icon), shiny::tags$span(fpa_screen(key))
+      )
+    }
+    bar <- if (n_pickable > 0L) {
+      shiny::tagList(
+        shiny::div(
+          class = "fpa-anom-bar fpa-anom-bar-row", id = "fpa-anom-bar",
+          shiny::tags$label(
+            class = "fpa-anom-pickwrap is-all",
+            shiny::tags$input(type = "checkbox", class = "fpa-anom-pickall", `aria-label` = fpa_screen("anom_act_all")),
+            shiny::tags$span(fpa_screen("anom_act_all"))
+          ),
+          shiny::tags$span(class = "fpa-anom-count", `data-tpl` = fpa_screen("anom_bar_sel", "%n"), fpa_screen("anom_bar_sel", 0L)),
+          shiny::div(
+            class = "fpa-anom-acts",
+            act_btn("journal", "anom_act_journal", '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 2.5h7l2 2v9h-9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 7h5M5.5 9.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'),
+            act_btn("explique", "anom_act_explique", '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
+            act_btn("ignore", "anom_act_ignore", '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'),
+            act_btn("reopen", "anom_act_reopen", '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3.2 2.6v2.6h2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+          ),
+          if (n_decided > 0L) shiny::tags$button(
+            type = "button", class = "fpa-anom-showdec", `aria-pressed` = "false",
+            `data-on` = fpa_screen("anom_hide_decided"), `data-off` = fpa_screen("anom_show_decided", n_decided),
+            fpa_screen("anom_show_decided", n_decided)
+          )
+        ),
+        shiny::tags$p(class = "fpa-anom-rule", fpa_screen("anom_dec_rule", "config/anomaly-decisions.json"))
+      )
+    }
     shiny::div(
-      class = "fpa-health",
+      class = "fpa-health", id = "fpa-anom-page",
+      shiny::tags$style(shiny::HTML(fpa_shiny_anom_css())),
       shiny::tags$p(class = "fpa-anom-headline", headline),
       shiny::tags$p(class = "fpa-anom-central", fpa_screen("anom_central")),
       takeaways,
+      bar,
+      shiny::tags$script(shiny::HTML(fpa_shiny_anom_js())),
       shiny::tags$script(shiny::HTML(fpa_shiny_anom_take_js())),
       shiny::div(
         id = "anomaly-folds",
