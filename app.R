@@ -3653,7 +3653,109 @@ fpa_drv_stat_block <- function(what, bar, math) {
   )
 }
 
-fpa_drv_stat_line_body <- function(g) {
+fpa_drv_month_txt <- function(per) {
+  per <- as.character(per %||% "")
+  if (!length(per) || is.na(per[[1]]) || !grepl("^[0-9]{4}-[0-9]{2}", per[[1]])) return(per)
+  m <- as.integer(substr(per[[1]], 6, 7))
+  names <- strsplit(fpa_screen("drv_months"), ",", fixed = TRUE)[[1]]
+  if (m < 1L || m > length(names)) return(per)
+  paste(names[[m]], substr(per[[1]], 1, 4))
+}
+
+fpa_drv_num_txt <- function(x, digits = NULL) {
+  x <- suppressWarnings(as.numeric(x))
+  if (!length(x) || !is.finite(x[[1]])) return("")
+  a <- abs(x[[1]])
+  d <- if (!is.null(digits)) digits else if (a >= 100) 0L else if (a >= 10) 1L else if (a >= 1 || a == 0) 2L else min(6L, 1L - floor(log10(a)))
+  v <- round(x[[1]], d)
+  if (is.null(digits) && v == round(v)) d <- 0L
+  formatC(v, format = "f", digits = d, big.mark = " ", decimal.mark = ",")
+}
+
+#' Two figures of one worked example, with enough decimals to tell them apart.
+fpa_drv_pair_txt <- function(x, y) {
+  a <- fpa_drv_num_txt(x)
+  b <- fpa_drv_num_txt(y)
+  if (!identical(a, b) || !nzchar(a)) return(c(a, b))
+  for (d in 1:4) {
+    a <- fpa_drv_num_txt(x, d)
+    b <- fpa_drv_num_txt(y, d)
+    if (!identical(a, b)) break
+  }
+  c(a, b)
+}
+
+#' Answer first, one worked month, the verdict, then the method in a closed fold.
+fpa_drv_plain_block <- function(answer, example, verdict, what, bar, math, extra = NULL) {
+  shiny::tags$div(
+    class = "fpa-stat-pop",
+    shiny::tags$p(class = "fpa-stat-answer", answer),
+    if (length(example) && nzchar(example)) shiny::tags$p(class = "fpa-stat-example", example),
+    shiny::tags$p(class = "fpa-stat-verdict", verdict),
+    extra,
+    shiny::tags$details(
+      class = "fpa-stat-how",
+      shiny::tags$summary(fpa_screen("drv_stat_how")),
+      fpa_drv_stat_block(what, bar, math)
+    )
+  )
+}
+
+#' Months of one series from aligned-series.csv, the row's own file first.
+fpa_drv_aligned_of <- function(aligned, grades, name, source_id = "") {
+  if (is.null(aligned) || !nrow(aligned) || is.null(grades) || !nrow(grades)) return(NULL)
+  rows <- grades[as.character(grades$series_name) == name, , drop = FALSE]
+  if (!nrow(rows)) return(NULL)
+  same <- if ("source_id" %in% names(rows)) as.character(rows$source_id) %in% source_id else rep(FALSE, nrow(rows))
+  for (id in as.character(c(rows$series_id[same], rows$series_id[!same]))) {
+    a <- aligned[as.character(aligned$series_id) == id, , drop = FALSE]
+    if (nrow(a)) return(a[order(as.character(a$periode)), , drop = FALSE])
+  }
+  NULL
+}
+
+fpa_drv_line_months <- function(aligned, grades, line) {
+  if (is.null(aligned) || !nrow(aligned) || is.null(grades) || !nrow(grades)) return(NULL)
+  rows <- grades[as.character(grades$target_line) == line, , drop = FALSE]
+  if (!nrow(rows)) return(NULL)
+  lag0 <- if ("causal_lag" %in% names(rows)) suppressWarnings(as.numeric(rows$causal_lag)) %in% 0 else rep(TRUE, nrow(rows))
+  for (id in as.character(c(rows$series_id[lag0], rows$series_id[!lag0]))) {
+    a <- aligned[as.character(aligned$series_id) == id & is.finite(suppressWarnings(as.numeric(aligned$target))), , drop = FALSE]
+    if (nrow(a)) return(stats::setNames(as.numeric(a$target), as.character(a$periode)))
+  }
+  NULL
+}
+
+#' The latest closed month where every factor and the target are known.
+fpa_drv_form_example <- function(row, g, aligned, grades) {
+  factors <- strsplit(as.character(row$factors[[1]]), " x ", fixed = TRUE)[[1]]
+  tgt <- as.character(row$target[[1]])
+  src <- fpa_drv_stat_chr(g, "source_id")
+  parts <- lapply(factors, function(f) fpa_drv_aligned_of(aligned, grades, f, src))
+  if (!length(parts) || any(vapply(parts, is.null, logical(1)))) return("")
+  if (startsWith(tgt, "LINE:")) {
+    tv <- fpa_drv_line_months(aligned, grades, sub("^LINE:", "", tgt))
+    unit <- " \u20ac"
+  } else {
+    ta <- fpa_drv_aligned_of(aligned, grades, tgt, src)
+    tv <- if (is.null(ta)) NULL else stats::setNames(as.numeric(ta$driver), as.character(ta$periode))
+    unit <- ""
+  }
+  if (is.null(tv)) return("")
+  known <- lapply(parts, function(a) as.character(a$periode[is.finite(suppressWarnings(as.numeric(a$driver)))]))
+  pers <- Reduce(intersect, c(known, list(names(tv)[is.finite(tv)])))
+  if (!length(pers)) return("")
+  per <- max(pers)
+  vals <- vapply(parts, function(a) as.numeric(a$driver[as.character(a$periode) == per][[1]]), numeric(1))
+  fpa_drv_stat_fill(
+    "drv_x_form", fpa_drv_month_txt(per),
+    paste(vapply(vals, fpa_drv_num_txt, ""), collapse = " \u00d7 "),
+    paste0(fpa_drv_num_txt(prod(vals)), unit),
+    paste0(fpa_drv_num_txt(tv[[per]]), unit)
+  )
+}
+
+fpa_drv_stat_line_body <- function(g, aligned = NULL, grades = NULL) {
   name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
   line <- fpa_shiny_line_name(fpa_drv_stat_chr(g, "target_line"))
   r <- fpa_drv_stat_one(g, "evidence_r")
@@ -3680,10 +3782,63 @@ fpa_drv_stat_line_body <- function(g) {
       shiny::tags$p(fpa_drv_stat_fill("drv_stat_shown_r", shown))
     )
   }
-  fpa_drv_stat_block(fpa_screen("drv_stat_line_what"), fpa_screen("drv_stat_line_bar"), math)
+  state <- fpa_drv_pillars(g, NULL)$line$state
+  lname <- fpa_drv_stat_fill("drv_line_of", tolower(line))
+  rtxt <- fpa_shiny_fr_num(r, 2)
+  lag_rev <- identical(fpa_drv_stat_chr(g, "lag_status"), "refused_reverse_causality")
+  answer <- if (!is.finite(r)) {
+    fpa_screen("drv_a_flat")
+  } else if (identical(state, "expected")) {
+    fpa_drv_stat_fill("drv_a_line_expected", name, lname, rtxt)
+  } else if (identical(state, "reversed")) {
+    fpa_drv_stat_fill("drv_a_line_reversed", name, lname, rtxt)
+  } else if (identical(state, "pass")) {
+    fpa_drv_stat_fill("drv_a_line_pass", name, lname, rtxt, format(as.integer(n), scientific = FALSE, trim = TRUE))
+  } else if (lag_rev) {
+    fpa_drv_stat_fill("drv_a_line_lag", lname, name, rtxt)
+  } else if (state %in% c("faint", "weak")) {
+    fpa_drv_stat_fill(paste0("drv_a_line_", state), name, lname, rtxt)
+  } else {
+    fpa_drv_stat_fill("drv_a_line_fail", name, lname, rtxt, format(as.integer(n), scientific = FALSE, trim = TRUE))
+  }
+  verdict <- fpa_screen(if (identical(state, "expected")) "drv_v_line_expected" else if (identical(state, "pass")) "drv_v_line_pass" else "drv_v_line_no")
+  example <- ""
+  a <- fpa_drv_aligned_of(aligned, grades, fpa_drv_stat_chr(g, "series_name"), fpa_drv_stat_chr(g, "source_id"))
+  if (!is.null(a)) {
+    a <- a[is.finite(suppressWarnings(as.numeric(a$driver))) & is.finite(suppressWarnings(as.numeric(a$target))), , drop = FALSE]
+    if (nrow(a) >= 2L) {
+      k <- nrow(a)
+      want <- if (state %in% c("pass", "expected", "reversed")) sign(r) else 0
+      moved <- function(x) {
+        x <- as.numeric(x)
+        dx <- diff(x)
+        dx[abs(dx) <= 1e-6 * pmax(abs(utils::head(x, -1L)), 1)] <- 0
+        sign(dx)
+      }
+      dmv <- moved(a$driver)
+      if (is.finite(want) && want != 0) {
+        hit <- which(dmv * moved(a$target) == want)
+        if (length(hit)) k <- max(hit) + 1L
+      }
+      tv <- fpa_drv_pair_txt(a$target[[k - 1L]], a$target[[k]])
+      example <- if (dmv[[k - 1L]] == 0) {
+        fpa_drv_stat_fill(
+          "drv_x_line_flat", fpa_drv_month_txt(a$periode[[k - 1L]]), fpa_drv_month_txt(a$periode[[k]]), name,
+          fpa_drv_num_txt(a$driver[[k]]), lname, tv[[1]], tv[[2]]
+        )
+      } else {
+        dv <- fpa_drv_pair_txt(a$driver[[k - 1L]], a$driver[[k]])
+        fpa_drv_stat_fill(
+          "drv_x_line", fpa_drv_month_txt(a$periode[[k - 1L]]), fpa_drv_month_txt(a$periode[[k]]), name,
+          dv[[1]], dv[[2]], lname, tv[[1]], tv[[2]]
+        )
+      }
+    }
+  }
+  fpa_drv_plain_block(answer, example, verdict, fpa_screen("drv_stat_line_what"), fpa_screen("drv_stat_line_bar"), math)
 }
 
-fpa_drv_stat_indep_body <- function(g) {
+fpa_drv_stat_indep_body <- function(g, aligned = NULL, grades = NULL) {
   name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
   line <- fpa_shiny_line_name(fpa_drv_stat_chr(g, "target_line"))
   r <- fpa_drv_stat_one(g, "independence_r")
@@ -3711,10 +3866,39 @@ fpa_drv_stat_indep_body <- function(g) {
       shiny::tags$p(fpa_drv_stat_fill("drv_stat_shown_r", shown))
     )
   }
-  fpa_drv_stat_block(fpa_screen("drv_stat_indep_what"), fpa_screen("drv_stat_indep_bar"), math)
+  state <- fpa_drv_pillars(g, NULL)$indep$state
+  rtxt <- fpa_shiny_fr_num(r, 2)
+  answer <- if (!measured || identical(state, "na")) {
+    fpa_screen("drv_a_indep_na")
+  } else if (identical(state, "pass")) {
+    fpa_drv_stat_fill("drv_a_indep_pass", name, rtxt)
+  } else if (state %in% c("faint", "weak", "reversed")) {
+    fpa_drv_stat_fill(paste0("drv_a_indep_", state), rtxt)
+  } else {
+    fpa_drv_stat_fill("drv_a_indep_fail", rtxt, format(as.integer(n), scientific = FALSE, trim = TRUE))
+  }
+  verdict <- fpa_screen(if (identical(state, "pass")) "drv_v_indep_pass" else "drv_v_indep_no")
+  example <- ""
+  a <- fpa_drv_aligned_of(aligned, grades, fpa_drv_stat_chr(g, "series_name"), fpa_drv_stat_chr(g, "source_id"))
+  if (measured && !is.null(a) && all(c("driver_resid", "target_resid") %in% names(a))) {
+    dr <- suppressWarnings(as.numeric(a$driver_resid))
+    tr <- suppressWarnings(as.numeric(a$target_resid))
+    scale <- stats::median(abs(suppressWarnings(as.numeric(a$driver))), na.rm = TRUE)
+    if (!is.finite(scale) || scale <= 0) scale <- 1
+    ok <- which(is.finite(dr) & is.finite(tr) & abs(dr) > 1e-4 * scale)
+    if (length(ok)) {
+      k <- max(ok)
+      side <- function(x) fpa_screen(if (x >= 0) "drv_above" else "drv_below")
+      example <- fpa_drv_stat_fill(
+        "drv_x_indep", fpa_drv_month_txt(a$periode[[k]]), name, side(dr[[k]]), fpa_drv_num_txt(abs(dr[[k]])),
+        fpa_drv_stat_fill("drv_line_of", tolower(line)), side(tr[[k]]), fpa_drv_num_txt(abs(tr[[k]]))
+      )
+    }
+  }
+  fpa_drv_plain_block(answer, example, verdict, fpa_screen("drv_stat_indep_what"), fpa_screen("drv_stat_indep_bar"), math)
 }
 
-fpa_drv_stat_result_body <- function(g) {
+fpa_drv_stat_result_body <- function(g, aligned = NULL, grades = NULL) {
   name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
   r <- fpa_drv_stat_one(g, "bottom_r")
   n <- fpa_drv_stat_one(g, "bottom_n")
@@ -3739,7 +3923,30 @@ fpa_drv_stat_result_body <- function(g) {
     sig <- if ("bottom_sig" %in% names(g)) fpa_shiny_flag(g$bottom_sig) else FALSE
     extra[[length(extra) + 1L]] <- shiny::tags$p(fpa_screen(if (isTRUE(sig)) "drv_stat_sig_yes" else "drv_stat_sig_no"))
   }
-  fpa_drv_stat_block(
+  eur <- fpa_drv_stat_one(g, "impact_eur")
+  answer <- if (isTRUE(euro$ok) && is.finite(eur)) {
+    fpa_drv_stat_fill("drv_a_res_eur", fpa_shiny_eur(abs(eur)), name)
+  } else {
+    fpa_drv_stat_fill("drv_a_res_none", sub("[.!?]+$", "", euro$tip))
+  }
+  example <- ""
+  a <- fpa_drv_aligned_of(aligned, grades, fpa_drv_stat_chr(g, "series_name"), fpa_drv_stat_chr(g, "source_id"))
+  if (isTRUE(euro$ok) && is.finite(eur) && !is.null(a)) {
+    v <- suppressWarnings(as.numeric(a$driver))
+    ok <- which(is.finite(v))
+    if (length(ok)) {
+      k <- max(ok)
+      half <- eur / 2
+      example <- fpa_drv_stat_fill(
+        "drv_x_res", fpa_drv_month_txt(a$periode[[k]]), name, fpa_drv_num_txt(v[[k]] * 1.1), fpa_drv_num_txt(v[[k]]),
+        paste0(if (half >= 0) "+" else "\u2212", fpa_shiny_eur(abs(half)))
+      )
+    }
+  }
+  state <- fpa_drv_pillars(g, NULL)$result$state
+  verdict <- fpa_screen(if (identical(state, "pass")) "drv_v_res_pass" else "drv_v_res_calc")
+  fpa_drv_plain_block(
+    answer, example, verdict,
     fpa_screen("drv_stat_result_what"),
     fpa_screen("drv_stat_result_bar"),
     shiny::tagList(math, extra)
@@ -3766,10 +3973,11 @@ fpa_drv_stat_formula_rows <- function(g, formulas) {
   hit
 }
 
-fpa_drv_stat_formula_body <- function(g, formulas = NULL) {
+fpa_drv_stat_formula_body <- function(g, formulas = NULL, aligned = NULL, grades = NULL) {
   rows <- fpa_drv_stat_formula_rows(g, formulas)
   if (is.null(rows) || !nrow(rows)) {
-    return(fpa_drv_stat_block(
+    return(fpa_drv_plain_block(
+      fpa_screen("drv_a_form_none"), "", fpa_screen("drv_v_form_none"),
       fpa_screen("drv_stat_formula_what"),
       fpa_screen("drv_stat_formula_bar"),
       shiny::tags$p(fpa_screen("drv_stat_formula_none"))
@@ -3807,34 +4015,65 @@ fpa_drv_stat_formula_body <- function(g, formulas = NULL) {
   math <- shiny::tagList(math, shiny::tags$p(
     if (nzchar(gap_txt)) fpa_drv_stat_fill("drv_stat_formula_shown", gap_txt) else fpa_screen("drv_stat_formula_none")
   ))
-  if ("tier" %in% names(rows)) {
-    math <- shiny::tagList(math, lapply(seq_len(nrow(rows)), function(k) fpa_shiny_formula_tier_block(rows[k, , drop = FALSE])))
+  extra <- if ("tier" %in% names(rows)) {
+    lapply(seq_len(nrow(rows)), function(k) fpa_shiny_formula_tier_block(rows[k, , drop = FALSE]))
   }
-  fpa_drv_stat_block(
+  k <- if (any(is.finite(gaps))) (if (proved) which.max(gaps) else which.min(gaps)) else 1L
+  one <- rows[k, , drop = FALSE]
+  n_txt <- format(as.integer(n_mo), scientific = FALSE, trim = TRUE)
+  tgt <- as.character(one$target[[1]])
+  tgt_name <- if (startsWith(tgt, "LINE:")) {
+    fpa_drv_stat_fill("drv_line_of", tolower(fpa_shiny_line_name(sub("^LINE:", "", tgt))))
+  } else {
+    fpa_shiny_bottom_label(tgt)
+  }
+  factor <- if ("factor" %in% names(one)) suppressWarnings(as.numeric(one$factor[[1]])) else NA_real_
+  chosen <- fpa_shiny_state_flag(g, "state_choice")
+  tier <- if ("tier" %in% names(one)) as.character(one$tier[[1]]) else ""
+  auto <- "auto" %in% names(one) && isTRUE(as.logical(one$auto[[1]]))
+  part <- !proved && !chosen && !auto && tier %in% c("indicative", "recalee")
+  stem <- if (part) "drv_a_form_part" else "drv_a_form_no"
+  answer <- if (!is.finite(n_mo) || n_mo < 8) {
+    fpa_drv_stat_fill("drv_a_form_short", if (is.finite(n_mo)) n_txt else "0")
+  } else if (proved && !chosen) {
+    fpa_drv_stat_fill("drv_a_form_ok", n_txt, gap_txt)
+  } else if (is.finite(factor) && factor > 0) {
+    fpa_drv_stat_fill(stem, n_txt, gap_txt, tgt_name, fpa_shiny_fr_num(100 / factor, 0))
+  } else {
+    fpa_drv_stat_fill(paste0(stem, "_short"), n_txt, gap_txt)
+  }
+  verdict <- fpa_screen(
+    if (chosen) "drv_v_form_choice" else if (proved) "drv_v_form_ok" else if (part && isTRUE(n_mo >= 8)) "drv_v_form_part" else "drv_v_form_no"
+  )
+  example <- fpa_drv_form_example(one, g, aligned, grades)
+  fpa_drv_plain_block(
+    answer, example, verdict,
     fpa_screen("drv_stat_formula_what"),
     fpa_screen("drv_stat_formula_bar"),
-    math
+    math,
+    extra = extra
   )
 }
 
-#' Pop-up for one statistical cell: what the figure is, where the bar sits, and this series' sum.
-fpa_drv_stat_modal <- function(g, metric, formulas = NULL) {
+#' Pop-up for one statistical cell: the question as title, the answer, one
+#' worked month, the verdict, and the method in a closed fold.
+fpa_drv_stat_modal <- function(g, metric, formulas = NULL, aligned = NULL, grades = NULL) {
   metric <- as.character(metric %||% "")
   name <- fpa_shiny_bottom_label(fpa_drv_stat_chr(g, "series_name"))
   title_metric <- switch(
     metric,
-    formula = fpa_screen("drv_col_formula"),
-    line = fpa_screen("drv_col_line"),
-    indep = fpa_screen("drv_col_indep"),
-    result = fpa_screen("drv_col_result"),
+    formula = fpa_screen("drv_q_formula"),
+    line = fpa_screen("drv_q_line"),
+    indep = fpa_screen("drv_q_indep"),
+    result = fpa_screen("drv_q_result"),
     ""
   )
   body <- switch(
     metric,
-    formula = fpa_drv_stat_formula_body(g, formulas),
-    line = fpa_drv_stat_line_body(g),
-    indep = fpa_drv_stat_indep_body(g),
-    result = fpa_drv_stat_result_body(g),
+    formula = fpa_drv_stat_formula_body(g, formulas, aligned, grades),
+    line = fpa_drv_stat_line_body(g, aligned, grades),
+    indep = fpa_drv_stat_indep_body(g, aligned, grades),
+    result = fpa_drv_stat_result_body(g, aligned, grades),
     shiny::tags$p("")
   )
   shiny::modalDialog(
@@ -13538,6 +13777,12 @@ ui <- bslib::page_navbar(
       .fpa-stat-pop h4:first-child { margin-top:0; }
       .fpa-stat-pop p { margin:0 0 8px; font-size:14.5px; line-height:1.45; color:#1a2b32; }
       .fpa-stat-pop .fpa-stat-formula { background:#f4f1ea; border-radius:8px; padding:8px 12px; }
+      .fpa-stat-pop .fpa-stat-answer { font-size:16px; font-weight:600; color:#0f2f3a; line-height:1.4; }
+      .fpa-stat-pop .fpa-stat-example { background:#f4f1ea; border-radius:8px; padding:8px 12px; font-variant-numeric:tabular-nums; }
+      .fpa-stat-pop .fpa-stat-verdict { color:#1f4e5f; }
+      .fpa-stat-how { margin-top:12px; border-top:1px solid #e6edef; padding-top:8px; }
+      .fpa-stat-how > summary { cursor:pointer; font-weight:600; color:#1f4e5f; font-size:14px; }
+      .fpa-stat-how[open] > summary { margin-bottom:8px; }
       body.modal-open #fpa-tip { display:none !important; }
       .modal.show:has(.fpa-stat-pop) .modal-dialog {
         position:fixed; top:16px; right:16px; left:auto; bottom:auto;
@@ -33724,7 +33969,7 @@ server <- function(input, output, session) {
     ids <- gsub("[^A-Za-z0-9_-]", "", as.character(p$grades$series_id))
     hit <- which(ids == series)
     if (!length(hit)) return()
-    shiny::showModal(fpa_drv_stat_modal(p$grades[hit[[1]], , drop = FALSE], metric, p$formulas))
+    shiny::showModal(fpa_drv_stat_modal(p$grades[hit[[1]], , drop = FALSE], metric, p$formulas, p$aligned, p$grades))
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$drv_pick, {
