@@ -3130,6 +3130,7 @@ fpa_drv_pil_icon <- function(state, size = 22L) {
     pass = '<circle cx="11" cy="11" r="10" fill="#1f4e5f"/><path d="M6.6 11.3 9.6 14.2 15.4 8" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
     fail = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#8c3a3a" stroke-width="1.6"/><path d="M7.9 7.9 14.1 14.1 M14.1 7.9 7.9 14.1" stroke="#8c3a3a" stroke-width="1.9" stroke-linecap="round"/>',
     expected = '<circle cx="11" cy="11" r="9.2" fill="#e6edef" stroke="#1f4e5f" stroke-width="1.4"/><path d="M7.3 9.4h7.4 M7.3 12.6h7.4" stroke="#1f4e5f" stroke-width="1.7" stroke-linecap="round"/>',
+    choice = '<circle cx="11" cy="11" r="9.2" fill="#e3eef7" stroke="#2b5d86" stroke-width="1.4"/><circle cx="11" cy="7.2" r="1.3" fill="#2b5d86"/><path d="M11 10.2v5.4" stroke="#2b5d86" stroke-width="1.9" stroke-linecap="round"/>',
     '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#b9c6cb" stroke-width="1.4" stroke-dasharray="2.6 2.2"/><path d="M7.6 11h6.8" stroke="#8a989e" stroke-width="1.7" stroke-linecap="round"/>'
   )
   shiny::HTML(sprintf('<svg class="fpa-pil-ico" viewBox="0 0 22 22" width="%d" height="%d" aria-hidden="true">%s</svg>', as.integer(size), as.integer(size), inner))
@@ -3184,13 +3185,113 @@ fpa_shiny_impact_text <- function(g) {
   "Pas chiffré"
 }
 
+fpa_shiny_formula_tier_word <- function(tier) {
+  switch(as.character(tier %||% ""),
+    validee = fpa_screen("drv_ftier_validee"),
+    recalee = fpa_screen("drv_ftier_recalee"),
+    indicative = fpa_screen("drv_ftier_indicative"),
+    a_revoir = fpa_screen("drv_ftier_a_revoir"),
+    ""
+  )
+}
+
+#' One plain sentence on a formula that does not drive: its tier, the gap, the
+#' months, and the constant-ratio hint when the gap looks like a unit.
+fpa_shiny_formula_tier_sentence <- function(row, eq) {
+  num <- function(k) if (k %in% names(row)) suppressWarnings(as.numeric(row[[k]][[1]])) else NA_real_
+  flag <- function(k) k %in% names(row) && isTRUE(as.logical(row[[k]][[1]]))
+  gap <- fpa_shiny_fr_num(num("median_gap") * 100, 1)
+  n_mo <- format(as.integer(num("n")), scientific = FALSE, trim = TRUE)
+  tier <- if ("tier" %in% names(row)) as.character(row$tier[[1]]) else NA_character_
+  base <- if (is.finite(num("n")) && num("n") < 8) {
+    fpa_screen("drv_pil_form_no", eq, gap)
+  } else if (identical(tier, "indicative")) {
+    fpa_screen("drv_pil_form_indic", eq, gap, n_mo)
+  } else if (identical(tier, "recalee")) {
+    fpa_screen("drv_pil_form_unstable", eq, gap, n_mo)
+  } else if (identical(tier, "a_revoir")) {
+    fpa_screen("drv_pil_form_review", eq, gap, n_mo)
+  } else {
+    fpa_screen("drv_pil_form_no", eq, gap)
+  }
+  if (flag("unit_hint") && is.finite(num("factor"))) {
+    base <- paste(base, fpa_screen("drv_pil_form_unit", fpa_shiny_formula_factor(num("factor"))))
+  }
+  base
+}
+
+#' One formula in the Formule pop-up: its tier in words, and a switch when it
+#' does not drive on its own.
+fpa_shiny_formula_tier_block <- function(row) {
+  flag <- function(k) k %in% names(row) && isTRUE(as.logical(row[[k]][[1]]))
+  num <- function(k) if (k %in% names(row)) suppressWarnings(as.numeric(row[[k]][[1]])) else NA_real_
+  tier <- as.character(row$tier[[1]] %||% "")
+  if (is.na(tier) || !nzchar(tier)) return(NULL)
+  eq <- fpa_shiny_formula_eq(row, cap = TRUE)
+  gap <- fpa_shiny_fr_num(num("median_gap") * 100, 1)
+  n_mo <- format(as.integer(num("n")), scientific = FALSE, trim = TRUE)
+  choice <- flag("analyst_choice")
+  said <- if (choice) {
+    fpa_screen("drv_pil_form_choice", gap, n_mo)
+  } else if (flag("auto") && identical(tier, "recalee")) {
+    fpa_screen("drv_pil_form_recal", eq, n_mo, gap, fpa_shiny_formula_factor(num("factor")))
+  } else if (flag("auto")) {
+    fpa_screen("drv_pil_form_ok", eq, n_mo, gap)
+  } else {
+    fpa_shiny_formula_tier_sentence(row, eq)
+  }
+  switchable <- !flag("auto") && is.finite(num("n")) && num("n") >= 8
+  on <- flag("chosen")
+  btn <- if (switchable) {
+    shiny::tags$button(
+      type = "button", class = paste("fpa-formula-switch", if (on) "is-on"),
+      `aria-pressed` = if (on) "true" else "false",
+      onclick = sprintf(
+        "Shiny.setInputValue('formula_choice',{id:%s,on:%s,n:Date.now()},{priority:'event'})",
+        jsonlite::toJSON(as.character(row$id[[1]]), auto_unbox = TRUE), if (on) "false" else "true"
+      ),
+      fpa_screen(if (on) "drv_formula_switch_off" else "drv_formula_switch_on")
+    )
+  }
+  shiny::tags$div(
+    class = paste("fpa-formula-tier", if (choice) "is-choice"),
+    shiny::tags$p(shiny::tags$strong(fpa_screen("drv_formula_tier_head", eq, if (choice) fpa_screen("drv_state_choice") else fpa_shiny_formula_tier_word(tier)))),
+    shiny::tags$p(said),
+    if (switchable) shiny::tags$p(fpa_screen(if (on) "drv_formula_switch_note_off" else "drv_formula_switch_note_on")),
+    btn
+  )
+}
+
+#' One line per formula the analyst switched on, for the report's Hypothèses retenues.
+fpa_shiny_formula_assumptions <- function(formulas) {
+  if (is.null(formulas) || !nrow(formulas) || !"analyst_choice" %in% names(formulas)) return(character())
+  pick <- formulas[as.logical(formulas$analyst_choice) %in% TRUE, , drop = FALSE]
+  if (!nrow(pick)) return(character())
+  vapply(seq_len(nrow(pick)), function(k) {
+    row <- pick[k, , drop = FALSE]
+    fpa_screen(
+      "rep_assumption_formula",
+      fpa_shiny_formula_eq(row, cap = TRUE),
+      fpa_shiny_fr_num(suppressWarnings(as.numeric(row$median_gap)) * 100, 1),
+      format(as.integer(row$n), scientific = FALSE, trim = TRUE)
+    )
+  }, character(1))
+}
+
+fpa_shiny_formula_factor <- function(x) {
+  if (!is.finite(x)) return("")
+  digits <- if (abs(x) >= 100) 0 else if (abs(x) >= 1) 2 else 4
+  fpa_shiny_fr_num(x, digits)
+}
+
 #' The accounting proof and the three history tests of one series, each as
 #' state (pass, fail, expected, na), a short figure, and a sentence for the tooltip.
 fpa_drv_pillars <- function(g, formulas = NULL) {
   pct <- function(x) fpa_shiny_fr_num(fpa_shiny_num(x) * 100, 1)
   rr <- function(x) fpa_shiny_fr_num(x, 2)
   words <- c(pass = fpa_screen("drv_leg_pass"), fail = fpa_screen("drv_leg_fail"),
-             expected = fpa_screen("drv_leg_expected"), na = fpa_screen("drv_leg_na"))
+             expected = fpa_screen("drv_leg_expected"), na = fpa_screen("drv_leg_na"),
+             choice = fpa_screen("drv_leg_choice"))
   out <- function(state, num, tip) list(state = state, num = num, tip = tip, word = unname(words[[state]]))
   line_of <- fpa_screen("drv_pil_line_of", tolower(fpa_shiny_line_name(g$target_line)))
   oi_of <- fpa_screen("drv_pil_oi")
@@ -3205,14 +3306,23 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
     formulas[has, , drop = FALSE]
   }
   eq_of <- function(f) paste(vapply(seq_len(nrow(f)), function(k) fpa_shiny_formula_eq(f[k, , drop = FALSE], cap = FALSE), ""), collapse = " ; ")
-  form <- if (fpa_shiny_state_flag(g, "state_proved")) {
+  col_of <- function(f, k) if (k %in% names(f)) f[[k]] else rep(NA, nrow(f))
+  form <- if (fpa_shiny_state_flag(g, "state_choice")) {
+    ch <- if (is.null(hit)) NULL else hit[as.logical(col_of(hit, "analyst_choice")) %in% TRUE, , drop = FALSE]
+    gap <- if (is.null(ch) || !nrow(ch)) NA_real_ else max(suppressWarnings(as.numeric(ch$median_gap)), na.rm = TRUE)
+    n_mo <- if (is.null(ch) || !nrow(ch)) NA_integer_ else as.integer(min(suppressWarnings(as.numeric(ch$n)), na.rm = TRUE))
+    out("choice", fpa_screen("drv_pil_gap", pct(gap)), fpa_screen("drv_pil_form_choice", pct(gap), n_mo))
+  } else if (fpa_shiny_state_flag(g, "state_proved")) {
     ok <- if (is.null(hit)) NULL else hit[as.logical(hit$verified) %in% TRUE, , drop = FALSE]
     if (is.null(ok) || !nrow(ok)) {
       out("pass", "", fpa_screen("drv_bil_proved_tip"))
     } else {
       gap <- max(suppressWarnings(as.numeric(ok$median_gap)), na.rm = TRUE)
       n_mo <- as.integer(min(suppressWarnings(as.numeric(ok$n)), na.rm = TRUE))
-      tip <- if (is.finite(gap) && gap * 100 < 0.05) {
+      recal <- ok[as.character(col_of(ok, "tier")) %in% "recalee", , drop = FALSE]
+      tip <- if (nrow(recal)) {
+        fpa_screen("drv_pil_form_recal", eq_of(recal), n_mo, pct(gap), fpa_shiny_fr_num(as.numeric(recal$factor[[1]]), 2))
+      } else if (is.finite(gap) && gap * 100 < 0.05) {
         fpa_screen("drv_pil_form_exact", eq_of(ok), n_mo)
       } else {
         fpa_screen("drv_pil_form_ok", eq_of(ok), n_mo, pct(gap))
@@ -3224,8 +3334,18 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
     if (is.null(bad) || !nrow(bad)) {
       out("fail", "", fpa_screen("drv_bil_decide_tip"))
     } else {
-      gap <- min(suppressWarnings(as.numeric(bad$median_gap)), na.rm = TRUE)
-      out("fail", fpa_screen("drv_pil_gap", pct(gap)), fpa_screen("drv_pil_form_no", eq_of(bad), pct(gap)))
+      gaps <- suppressWarnings(as.numeric(bad$median_gap))
+      k <- if (any(is.finite(gaps))) which.min(gaps) else 1L
+      one <- bad[k, , drop = FALSE]
+      gap <- gaps[[k]]
+      tier <- as.character(col_of(one, "tier"))[[1]]
+      tip <- fpa_shiny_formula_tier_sentence(one, eq_of(one))
+      num <- if (!is.na(tier) && nzchar(tier)) {
+        fpa_screen("drv_pil_tier_gap", fpa_shiny_formula_tier_word(tier), pct(gap))
+      } else {
+        fpa_screen("drv_pil_gap", pct(gap))
+      }
+      out("fail", num, tip)
     }
   } else {
     out("na", "\u2014", fpa_screen("drv_pil_form_none"))
@@ -3617,6 +3737,9 @@ fpa_drv_stat_formula_body <- function(g, formulas = NULL) {
   math <- shiny::tagList(math, shiny::tags$p(
     if (nzchar(gap_txt)) fpa_drv_stat_fill("drv_stat_formula_shown", gap_txt) else fpa_screen("drv_stat_formula_none")
   ))
+  if ("tier" %in% names(rows)) {
+    math <- shiny::tagList(math, lapply(seq_len(nrow(rows)), function(k) fpa_shiny_formula_tier_block(rows[k, , drop = FALSE])))
+  }
   fpa_drv_stat_block(
     fpa_screen("drv_stat_formula_what"),
     fpa_screen("drv_stat_formula_bar"),
@@ -3768,7 +3891,11 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
       shiny::tags$td(
         class = "fpa-w-name",
         shiny::tags$div(class = "fpa-w-series", paste0(i, ". ", fpa_shiny_bottom_label(g$series_name))),
-        shiny::tags$div(class = "fpa-w-sub", tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line)))
+        shiny::tags$div(
+          class = "fpa-w-sub",
+          if (fpa_shiny_state_flag(g, "state_choice")) shiny::tags$span(class = "fpa-w-choice", fpa_screen("drv_state_choice")),
+          tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line))
+        )
       ),
       pil_cell(pil$formula, col_lab$formula, metric = "formula"),
       pil_cell(pil$line, col_lab$line, first = TRUE, metric = "line"),
@@ -3836,7 +3963,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     ),
     shiny::tags$div(
       class = "fpa-w-legend",
-      lapply(c("pass", "fail", "expected", "na"), function(s) {
+      lapply(c("pass", "fail", "expected", "na", "choice"), function(s) {
         shiny::tags$span(class = "fpa-w-leg", fpa_drv_pil_icon(s, 15L), fpa_screen(paste0("drv_leg_", s)))
       }),
       shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_leg_hover")),
@@ -3917,8 +4044,16 @@ fpa_shiny_driver_lead <- function(grades, formulas, source_names = NULL) {
     fpa_screen("drv_lead_uses_none")
   }
   ok <- if (is.null(formulas) || !nrow(formulas)) formulas else formulas[as.logical(formulas$verified) %in% TRUE, , drop = FALSE]
+  picked <- if (!is.null(ok) && nrow(ok) && "analyst_choice" %in% names(ok)) as.logical(ok$analyst_choice) %in% TRUE else rep(FALSE, NROW(ok))
+  chosen_txt <- if (any(picked)) {
+    ch <- ok[picked, , drop = FALSE]
+    fpa_screen("drv_lead_chosen", paste(vapply(seq_len(nrow(ch)), function(i) fpa_shiny_formula_eq(ch[i, , drop = FALSE], cap = FALSE), ""), collapse = " ; "))
+  } else {
+    ""
+  }
+  if (any(picked)) ok <- ok[!picked, , drop = FALSE]
   s2 <- if (is.null(ok) || !nrow(ok)) {
-    fpa_screen("drv_lead_proves_none")
+    if (nzchar(chosen_txt)) chosen_txt else fpa_screen("drv_lead_proves_none")
   } else {
     eqs <- vapply(seq_len(nrow(ok)), function(i) fpa_shiny_formula_eq(ok[i, , drop = FALSE], cap = FALSE), "")
     gap_pct <- max(fpa_shiny_num(ok$median_gap), na.rm = TRUE) * 100
@@ -3929,6 +4064,7 @@ fpa_shiny_driver_lead <- function(grades, formulas, source_names = NULL) {
       fpa_screen("drv_lead_proves", paste(eqs, collapse = " ; "), n_mo, fpa_shiny_fr_num(gap_pct, 1))
     }
   }
+  if (nzchar(chosen_txt) && !is.null(ok) && nrow(ok)) s2 <- paste(s2, chosen_txt)
   bad <- if (is.null(formulas) || !nrow(formulas)) formulas else formulas[!(as.logical(formulas$verified) %in% TRUE), , drop = FALSE]
   has_call <- function(series_name) {
     if (!nzchar(series_name) || !"saved_verdict" %in% names(grades)) return(FALSE)
@@ -13300,6 +13436,15 @@ ui <- bslib::page_navbar(
       .fpa-pil:focus-visible .fpa-pil-ico { filter:drop-shadow(0 0 0 2px #1f4e5f); }
       .fpa-pil-num { font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; white-space:nowrap; min-height:1em; }
       .fpa-pil.is-na .fpa-pil-num { color:#3d4c54; }
+      button.fpa-pil-open.is-choice .fpa-pil-num { color:#2b5d86; border-bottom-color:#2b5d86; }
+      .fpa-w-choice { display:inline-block; margin-right:6px; padding:1px 7px; border-radius:8px; background:#e3eef7; color:#2b5d86; font-weight:700; }
+      .fpa-formula-tier { margin:10px 0 0; padding:8px 10px; border-left:3px solid #1f4e5f; background:#f4f8f9; }
+      .fpa-formula-tier.is-choice { border-left-color:#2b5d86; background:#eef4fa; }
+      .fpa-formula-tier p { margin:0 0 6px; }
+      .fpa-formula-switch { border:1px solid #1f4e5f; background:#fff; color:#1f4e5f; border-radius:8px; padding:5px 12px; font-weight:600; cursor:pointer; }
+      .fpa-formula-switch.is-on { background:#1f4e5f; color:#fff; }
+      .fpa-formula-switch:hover { background:#e8f0f2; }
+      .fpa-formula-switch.is-on:hover { background:#0f2f3a; }
       .fpa-pil-num.is-text { white-space:normal; display:inline-block; max-width:11rem; line-height:1.3; text-align:center; }
       button.fpa-pil-open {
         border:0; background:transparent; font:inherit; color:inherit;
@@ -21261,7 +21406,9 @@ server <- function(input, output, session) {
       when = format(Sys.time(), "%Y-%m-%d %H:%M"),
       lang = fpa_lang_current(),
       ai_label = fpa_screen("rep_ai_label"),
-      summary_ai = summary_ai
+      summary_ai = summary_ai,
+      assumptions_title = fpa_screen("rep_assumptions_title"),
+      assumptions = fpa_shiny_formula_assumptions(if (is.list(p)) p$formulas else NULL)
     )
   }
 
@@ -28018,6 +28165,48 @@ server <- function(input, output, session) {
     }
     invisible(saved)
   }
+
+  shiny::observeEvent(input$formula_choice, {
+    ev <- input$formula_choice
+    id <- as.character(ev$id %||% "")
+    if (!nzchar(id)) return()
+    path <- cfg_path()
+    if (!nzchar(path %||% "")) path <- pack()$config_path %||% ""
+    if (!nzchar(path)) return()
+    file <- fpa_formula_choices_path(path)
+    on <- isTRUE(as.logical(ev$on))
+    ids <- fpa_formula_choices_set(fpa_formula_choices_read(file), id, on)
+    ok <- tryCatch(fpa_formula_choices_write(file, ids), error = function(e) FALSE)
+    if (!isTRUE(ok)) {
+      shiny::showNotification(fpa_screen("drv_formula_choice_fail", file), type = "error", duration = 8)
+      return()
+    }
+    shiny::removeModal()
+    shiny::showNotification(fpa_screen("drv_formula_choice_running"), id = "fpa-formula-run", duration = NULL, type = "message")
+    res <- tryCatch(fpa_run(path, write = TRUE, stop_on_error = FALSE), error = function(e) e)
+    if (!inherits(res, "error")) {
+      if (exists("fpa_sync_report_run", mode = "function")) {
+        tryCatch(fpa_sync_report_run(dirname(path), path, res), error = function(e) NULL)
+      }
+      tryCatch(fpa_driver_pass(path, res = res, write = TRUE), error = function(e) NULL)
+      pack(fpa_shiny_load(path))
+    }
+    shiny::removeNotification("fpa-formula-run")
+    if (inherits(res, "error")) {
+      shiny::showNotification(conditionMessage(res), type = "error", duration = 8)
+      return()
+    }
+    label <- id
+    forms <- pack()$formulas
+    if (!is.null(forms) && nrow(forms) && "id" %in% names(forms)) {
+      hit <- forms[as.character(forms$id) == id, , drop = FALSE]
+      if (nrow(hit)) label <- fpa_shiny_formula_eq(hit[1, , drop = FALSE], cap = TRUE)
+    }
+    shiny::showNotification(
+      fpa_screen(if (on) "drv_formula_choice_saved" else "drv_formula_choice_removed", label),
+      type = "message", duration = 6
+    )
+  }, ignoreInit = TRUE)
 
   #' Rerun the engine after a ledger write. Returns acknowledgement text.
   out_rerun <- function(before_fin) {
