@@ -281,6 +281,9 @@ fpa_todo_queue <- function(pack, entries = list()) {
     character()
   }
   st <- fpa_todo_parts(pack$config, pack$paths, pack$finance, adopted)
+  if (exists("fpa_anomaly_drop_decided", mode = "function")) {
+    st$scan <- fpa_anomaly_drop_decided(st$scan, pack$config_path %||% "")
+  }
   fpa_todo_groups(items, st$absent, st$scan, st$nodes, st$gaps)
 }
 

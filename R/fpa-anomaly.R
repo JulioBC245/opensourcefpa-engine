@@ -207,3 +207,202 @@ fpa_anomaly_scan <- function(bs, pnl, cash = NULL, volumes = NULL, history = NUL
   rownames(out) <- NULL
   out
 }
+
+FPA_ANOMALY_REOPEN_PCT <- 0.05
+FPA_ANOMALY_REOPEN_EUR <- 1000
+FPA_ANOMALY_STATUSES <- c("journal", "expliqué", "ignoré")
+
+fpa_anomaly_key <- function(family, line_id, periode) {
+  paste(as.character(family), as.character(line_id), as.character(periode), sep = "|")
+}
+
+fpa_anomaly_decisions_path <- function(config_path) {
+  config_path <- as.character(config_path %||% "")
+  if (!length(config_path) || !nzchar(config_path[[1]])) return("")
+  file.path(dirname(config_path[[1]]), "config", "anomaly-decisions.json")
+}
+
+#' journal, expliqué or ignoré from a hand-typed word, or "".
+fpa_anomaly_status_norm <- function(x) {
+  x <- tolower(trimws(as.character(x %||% "")))
+  if (!length(x) || !nzchar(x[[1]])) return("")
+  x <- iconv(x[[1]], "UTF-8", "ASCII//TRANSLIT", sub = "")
+  x <- gsub("[^a-z]", "", x)
+  if (x %in% c("journal", "journalise", "journalised", "logged", "log")) return("journal")
+  if (x %in% c("explique", "expliquee", "explained", "explain", "ok")) return("expliqué")
+  if (x %in% c("ignore", "ignoree", "ignored", "skip")) return("ignoré")
+  ""
+}
+
+fpa_anomaly_month_norm <- function(x) {
+  x <- trimws(as.character(x %||% ""))
+  if (!length(x) || !nzchar(x[[1]])) return("")
+  m <- regmatches(x[[1]], regexec("^([0-9]{4})[-/. ]?([0-9]{1,2})", x[[1]]))[[1]]
+  if (length(m) != 3L) return("")
+  mo <- as.integer(m[[3]])
+  if (is.na(mo) || mo < 1L || mo > 12L) return("")
+  sprintf("%s-%02d", m[[2]], mo)
+}
+
+fpa_anomaly_amount_norm <- function(x) {
+  if (is.null(x) || !length(x)) return(NA_real_)
+  if (is.numeric(x)) return(as.numeric(x[[1]]))
+  s <- gsub("[\\s\u00a0\u202f]|EUR|\u20ac", "", as.character(x[[1]]), perl = TRUE)
+  s <- sub(",", ".", s, fixed = TRUE)
+  suppressWarnings(as.numeric(s))
+}
+
+#' Decisions on anomaly rows, one row per check + line + month. A missing or
+#' broken file reads as no decision. Entries with an unknown status, an empty
+#' check or a month that cannot be read are skipped; the last entry for a key wins.
+fpa_anomaly_decisions_read <- function(path) {
+  empty <- data.frame(
+    key = character(), check = character(), line = character(), month = character(),
+    status = character(), amount = numeric(), at = character(), note = character(),
+    stringsAsFactors = FALSE
+  )
+  path <- as.character(path %||% "")
+  if (!length(path) || !nzchar(path[[1]]) || !file.exists(path[[1]])) return(empty)
+  raw <- tryCatch(jsonlite::fromJSON(path[[1]], simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(raw)) return(empty)
+  items <- if (is.list(raw) && !is.null(raw$decisions)) raw$decisions else raw
+  if (!is.list(items) || !length(items)) return(empty)
+  keyed <- !is.null(names(items)) && all(nzchar(names(items)))
+  rows <- list()
+  for (k in seq_along(items)) {
+    it <- items[[k]]
+    if (!is.list(it)) next
+    if (keyed && is.null(it$check)) {
+      bits <- strsplit(names(items)[[k]], "|", fixed = TRUE)[[1]]
+      if (length(bits) == 3L) {
+        it$check <- bits[[1]]
+        it$line <- bits[[2]]
+        it$month <- bits[[3]]
+      }
+    }
+    check <- tolower(trimws(as.character(it$check %||% it$family %||% "")))
+    line <- trimws(as.character(it$line %||% it$line_id %||% ""))
+    month <- fpa_anomaly_month_norm(it$month %||% it$periode %||% "")
+    status <- fpa_anomaly_status_norm(it$status %||% it$decision %||% "")
+    if (!length(check) || !nzchar(check) || !nzchar(line) || !nzchar(month) || !nzchar(status)) next
+    rows[[length(rows) + 1L]] <- data.frame(
+      key = fpa_anomaly_key(check, line, month), check = check, line = line, month = month,
+      status = status, amount = fpa_anomaly_amount_norm(it$amount %||% it$gap),
+      at = as.character(it$at %||% "")[1], note = as.character(it$note %||% "")[1],
+      stringsAsFactors = FALSE
+    )
+  }
+  if (!length(rows)) return(empty)
+  out <- do.call(rbind, rows)
+  out <- out[!duplicated(out$key, fromLast = TRUE), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+fpa_anomaly_decisions_write <- function(path, dec) {
+  path <- as.character(path %||% "")[1]
+  if (is.na(path) || !nzchar(path)) return(invisible(FALSE))
+  dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
+  dec <- dec[order(dec$check, dec$line, dec$month), , drop = FALSE]
+  items <- lapply(seq_len(nrow(dec)), function(i) {
+    list(
+      check = dec$check[[i]], line = dec$line[[i]], month = dec$month[[i]],
+      status = dec$status[[i]],
+      amount = if (is.finite(dec$amount[[i]])) round(dec$amount[[i]], 2) else NULL,
+      at = dec$at[[i]], note = dec$note[[i]]
+    )
+  })
+  body <- jsonlite::toJSON(list(version = 1L, decisions = items), auto_unbox = TRUE, pretty = TRUE, null = "null")
+  tmp <- paste0(path, ".tmp")
+  writeLines(enc2utf8(as.character(body)), tmp, useBytes = TRUE)
+  ok <- file.copy(tmp, path, overwrite = TRUE)
+  unlink(tmp)
+  invisible(isTRUE(ok))
+}
+
+#' Set or clear one status on a set of scan rows. status "" removes the decision.
+fpa_anomaly_decisions_set <- function(dec, scan, keys, status, at = format(Sys.time(), "%Y-%m-%d %H:%M"), note = "") {
+  keys <- unique(as.character(keys %||% character()))
+  if (!length(keys)) return(dec)
+  status <- if (nzchar(as.character(status %||% ""))) fpa_anomaly_status_norm(status) else ""
+  dec <- dec[!dec$key %in% keys, , drop = FALSE]
+  if (!nzchar(status)) return(dec)
+  scan_keys <- if (!is.null(scan) && nrow(scan)) fpa_anomaly_key(scan$family, scan$line_id, scan$periode) else character()
+  add <- lapply(keys, function(k) {
+    bits <- strsplit(k, "|", fixed = TRUE)[[1]]
+    if (length(bits) != 3L) return(NULL)
+    hit <- match(k, scan_keys)
+    data.frame(
+      key = k, check = bits[[1]], line = bits[[2]], month = bits[[3]], status = status,
+      amount = if (is.na(hit)) NA_real_ else as.numeric(scan$gap[[hit]]),
+      at = at, note = as.character(note %||% ""), stringsAsFactors = FALSE
+    )
+  })
+  add <- add[!vapply(add, is.null, logical(1))]
+  if (!length(add)) return(dec)
+  out <- rbind(dec, do.call(rbind, add))
+  rownames(out) <- NULL
+  out
+}
+
+#' Marks each scan row with its decision. A decided row is hidden until its
+#' amount moves by more than pct or more than eur since the decision.
+fpa_anomaly_apply_decisions <- function(scan, dec, pct = FPA_ANOMALY_REOPEN_PCT, eur = FPA_ANOMALY_REOPEN_EUR) {
+  if (is.null(scan) || !nrow(scan)) return(scan)
+  scan$key <- fpa_anomaly_key(scan$family, scan$line_id, scan$periode)
+  scan$decision <- ""
+  scan$decided_amount <- NA_real_
+  scan$decided_at <- ""
+  scan$moved <- FALSE
+  scan$hidden <- FALSE
+  if (is.null(dec) || !nrow(dec)) return(scan)
+  hit <- match(scan$key, dec$key)
+  on <- !is.na(hit) & as.character(scan$level) != "clear"
+  if (!any(on)) return(scan)
+  scan$decision[on] <- dec$status[hit[on]]
+  scan$decided_amount[on] <- dec$amount[hit[on]]
+  scan$decided_at[on] <- dec$at[hit[on]]
+  was <- scan$decided_amount
+  now <- suppressWarnings(as.numeric(scan$gap))
+  d <- abs(now - was)
+  moved <- on & is.finite(was) & is.finite(now) & (d > eur | d > pct * abs(was))
+  scan$moved <- moved
+  scan$hidden <- on & !moved
+  scan
+}
+
+#' Scan without the rows a decision hides. Used by counts outside the Anomalies page.
+fpa_anomaly_drop_decided <- function(scan, config_path) {
+  if (is.null(scan) || !nrow(scan)) return(scan)
+  dec <- tryCatch(fpa_anomaly_decisions_read(fpa_anomaly_decisions_path(config_path)), error = function(e) NULL)
+  if (is.null(dec) || !nrow(dec)) return(scan)
+  out <- fpa_anomaly_apply_decisions(scan, dec)
+  out <- out[!out$hidden, setdiff(names(out), c("key", "decision", "decided_amount", "decided_at", "moved", "hidden")), drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+#' Rows of one check and line that carry the same amount, within tol, become one
+#' group with its months. Other rows stay groups of one. Order follows the scan.
+fpa_anomaly_group <- function(rows, tol = 1) {
+  if (is.null(rows) || !nrow(rows)) return(list())
+  used <- rep(FALSE, nrow(rows))
+  out <- list()
+  for (i in seq_len(nrow(rows))) {
+    if (used[[i]]) next
+    same <- which(!used & rows$family == rows$family[[i]] & rows$line_id == rows$line_id[[i]] &
+      is.finite(rows$gap) & is.finite(rows$gap[[i]]) & abs(rows$gap - rows$gap[[i]]) <= tol)
+    if (!length(same)) same <- i
+    used[same] <- TRUE
+    sl <- rows[same, , drop = FALSE]
+    sl <- sl[order(sl$periode), , drop = FALSE]
+    out[[length(out) + 1L]] <- list(
+      rows = sl,
+      first = sl$periode[[1]],
+      last = sl$periode[[nrow(sl)]],
+      n = nrow(sl),
+      keys = fpa_anomaly_key(sl$family, sl$line_id, sl$periode)
+    )
+  }
+  out
+}
