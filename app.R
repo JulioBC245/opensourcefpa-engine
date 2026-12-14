@@ -29279,8 +29279,10 @@ server <- function(input, output, session) {
     story <- function(row) {
       fam <- row$family[[1]]
       line <- row$line_id[[1]]
-      why <- if (identical(fam, "books")) {
-        fpa_screen("anom_books_why")
+      why <- if (identical(fam, "books") && identical(line, "CASH")) {
+        fpa_screen("anom_books_cash_why", signed(row$gap[[1]]))
+      } else if (identical(fam, "books")) {
+        fpa_screen("anom_books_bs_why", signed(row$gap[[1]]))
       } else if (identical(fam, "driver") && identical(line, "REV")) {
         fpa_screen("anom_drv_rev_why")
       } else if (identical(fam, "driver")) {
@@ -29292,8 +29294,10 @@ server <- function(input, output, session) {
       } else {
         fpa_screen("anom_ratio_why")
       }
-      so <- if (identical(fam, "books")) {
-        fpa_screen("anom_books_so")
+      so <- if (identical(fam, "books") && identical(line, "CASH")) {
+        fpa_screen("anom_books_cash_so")
+      } else if (identical(fam, "books")) {
+        fpa_screen("anom_books_bs_so")
       } else if (identical(fam, "driver") && identical(line, "REV")) {
         fpa_screen("anom_drv_rev_so")
       } else if (identical(fam, "driver")) {
