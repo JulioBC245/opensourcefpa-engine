@@ -3784,8 +3784,8 @@ fpa_copy <- list(
   drv_formula_switch_on = c(fr = "Utiliser quand même", en = "Use it anyway"),
   drv_formula_switch_off = c(fr = "Ne plus l'utiliser", en = "Stop using it"),
   drv_formula_switch_note_on = c(
-    fr = "Si vous l'activez, ses séries comptent comme prouvées et le calcul est relancé. Votre choix est gardé pour les prochains calculs.",
-    en = "If you switch it on, its series count as proven and the calculation runs again. Your choice is kept for the next calculations."
+    fr = "Si vous l'activez, ses séries entrent dans le calcul, par votre choix, et le calcul est relancé. Votre choix est gardé pour les prochains calculs.",
+    en = "If you switch it on, its series enter the calculation, by your choice, and the calculation runs again. Your choice is kept for the next calculations."
   ),
   drv_formula_switch_note_off = c(
     fr = "Vous l'avez activée. La désactiver relance le calcul sans elle.",
@@ -9352,8 +9352,8 @@ fpa_copy <- list(
     en = "Median gap between the product and the accounts: %s%%."
   ),
   drv_stat_formula_shown = c(
-    fr = "Le chiffre affiché dans la cellule est écart %s %%.",
-    en = "The figure shown in the cell is gap %s%%."
+    fr = "La cellule affiche « %s ».",
+    en = "The cell reads \"%s\"."
   ),
   drv_stat_formula_short = c(
     fr = "Il y a %s mois clos. Il en faut au moins 8 pour vérifier la formule.",

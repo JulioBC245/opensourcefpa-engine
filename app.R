@@ -3354,7 +3354,10 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
       } else {
         fpa_screen("drv_pil_form_ok", eq_of(ok), n_mo, pct(gap))
       }
-      out("pass", fpa_screen("drv_pil_gap", pct(gap)), tip)
+      top <- ok[which.max(suppressWarnings(as.numeric(ok$median_gap))), , drop = FALSE]
+      tier <- if (nrow(top)) as.character(col_of(top, "tier"))[[1]] else NA_character_
+      word <- if (!is.na(tier) && nzchar(tier)) fpa_shiny_formula_tier_word(tier) else ""
+      out("pass", if (nzchar(word)) fpa_screen("drv_pil_tier_gap", word, pct(gap)) else fpa_screen("drv_pil_gap", pct(gap)), tip)
     }
   } else if (fpa_shiny_state_flag(g, "state_failed")) {
     bad <- if (is.null(hit)) NULL else hit[!(as.logical(hit$verified) %in% TRUE), , drop = FALSE]
@@ -3584,7 +3587,7 @@ fpa_drv_stat_fill <- function(key, ...) {
   args <- lapply(list(...), function(x) {
     x <- as.character(x %||% "")
     if (!length(x) || is.na(x[[1]])) x <- ""
-    gsub("%", "%%", x[[1]], fixed = TRUE)
+    x[[1]]
   })
   do.call(fpa_screen, c(list(key), args))
 }
@@ -3808,7 +3811,7 @@ fpa_drv_stat_line_body <- function(g, aligned = NULL, grades = NULL) {
     a <- a[is.finite(suppressWarnings(as.numeric(a$driver))) & is.finite(suppressWarnings(as.numeric(a$target))), , drop = FALSE]
     if (nrow(a) >= 2L) {
       k <- nrow(a)
-      want <- if (state %in% c("pass", "expected", "reversed")) sign(r) else 0
+      want <- if (is.finite(r) && abs(r) >= 0.6) sign(r) else 0
       moved <- function(x) {
         x <- as.numeric(x)
         dx <- diff(x)
@@ -4013,7 +4016,10 @@ fpa_drv_stat_formula_body <- function(g, formulas = NULL, aligned = NULL, grades
     ))
   }
   math <- shiny::tagList(math, shiny::tags$p(
-    if (nzchar(gap_txt)) fpa_drv_stat_fill("drv_stat_formula_shown", gap_txt) else fpa_screen("drv_stat_formula_none")
+    local({
+      cell <- fpa_drv_pillars(g, formulas)$formula$num
+      if (length(cell) && nzchar(cell) && !identical(cell, "\u2014")) fpa_drv_stat_fill("drv_stat_formula_shown", cell) else fpa_screen("drv_stat_formula_none")
+    })
   ))
   extra <- if ("tier" %in% names(rows)) {
     lapply(seq_len(nrow(rows)), function(k) fpa_shiny_formula_tier_block(rows[k, , drop = FALSE]))
@@ -4031,7 +4037,7 @@ fpa_drv_stat_formula_body <- function(g, formulas = NULL, aligned = NULL, grades
   chosen <- fpa_shiny_state_flag(g, "state_choice")
   tier <- if ("tier" %in% names(one)) as.character(one$tier[[1]]) else ""
   auto <- "auto" %in% names(one) && isTRUE(as.logical(one$auto[[1]]))
-  part <- !proved && !chosen && !auto && tier %in% c("indicative", "recalee")
+  part <- (chosen || !proved) && !auto && tier %in% c("indicative", "recalee")
   stem <- if (part) "drv_a_form_part" else "drv_a_form_no"
   answer <- if (!is.finite(n_mo) || n_mo < 8) {
     fpa_drv_stat_fill("drv_a_form_short", if (is.finite(n_mo)) n_txt else "0")
