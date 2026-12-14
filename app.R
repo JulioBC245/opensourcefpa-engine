@@ -1121,12 +1121,12 @@ fpa_shiny_scn_same <- function(a, b) {
 #' The list stays at ten. A match returns the list unchanged.
 fpa_shiny_scn_log_add <- function(log, entry) {
   if (is.null(log)) log <- list()
-  for (e in log) {
-    if (fpa_shiny_scn_same(entry$deltas, e$deltas)) return(list(log = log, added = FALSE))
+  for (k in seq_along(log)) {
+    if (fpa_shiny_scn_same(entry$deltas, log[[k]]$deltas)) return(list(log = log, added = FALSE, index = k))
   }
   log <- c(log, list(entry))
   if (length(log) > 10L) log <- log[(length(log) - 9L):length(log)]
-  list(log = log, added = TRUE)
+  list(log = log, added = TRUE, index = length(log))
 }
 
 fpa_shiny_scn_log_drop <- function(log, i) {
@@ -1334,7 +1334,7 @@ fpa_shiny_scn_axes <- function(entry, lv) {
   axes
 }
 
-fpa_shiny_scn_web <- function(entry, axes, open_ix = NULL) {
+fpa_shiny_scn_web <- function(entry, axes, open_ix = NULL, focus = FALSE) {
   n <- length(axes)
   if (!n) return(NULL)
   cx <- 120
@@ -1364,7 +1364,7 @@ fpa_shiny_scn_web <- function(entry, axes, open_ix = NULL) {
     NULL
   }
   shiny::tags$div(
-    class = paste("fpa-scn-web", if (!is.null(click)) "is-click" else ""),
+    class = paste("fpa-scn-web", if (!is.null(click)) "is-click" else "", if (isTRUE(focus)) "is-focus" else ""),
     role = if (!is.null(click)) "button" else NULL,
     tabindex = if (!is.null(click)) "0" else NULL,
     onclick = click,
@@ -1669,7 +1669,7 @@ fpa_shiny_scn_trace_style <- function() {
 }
 
 #' Up to ten applied passes. Newest first. The green dot is the passage on the dials.
-fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
+fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL, focus = NULL) {
   n <- length(entries)
   head_style <- paste0(
     "position:sticky;top:0;background:#1f4e5f;color:#fff;font-weight:600;",
@@ -1694,6 +1694,8 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
       }
     }
   }
+  focus <- suppressWarnings(as.integer(focus %||% NA_integer_))[1]
+  if (!is.na(focus) && focus >= 1L && focus <= n) current_ix <- focus
   ord <- if (n) rev(seq_len(n)) else integer()
   chrono <- if (n) seq_len(n) else integer()
   rows <- lapply(ord, function(i) {
@@ -1710,7 +1712,7 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
       ""
     }
     shiny::tags$tr(
-      class = if (none) "fpa-scn-row-ref" else NULL,
+      class = paste(c(if (none) "fpa-scn-row-ref", if (on) "is-focus"), collapse = " "),
       style = paste0(bg, "cursor:pointer;"),
       onclick = sprintf("Shiny.setInputValue('scn_open', %d, {priority:'event'})", i),
       shiny::tags$td(
@@ -1780,7 +1782,7 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
       if (!nzchar(name)) name <- fpa_screen("scn_chart_n", as.character(i))
       when <- substr(as.character(entries[[i]]$at %||% ""), 12, 19)
       shiny::tags$div(
-        class = "fpa-scn-col is-click",
+        class = paste("fpa-scn-col is-click", if (identical(i, current_ix)) "is-focus" else ""),
         role = "button",
         tabindex = "0",
         onclick = sprintf("Shiny.setInputValue('scn_open', %d, {priority:'event'})", i),
@@ -1867,12 +1869,138 @@ fpa_shiny_scn_log_ui <- function(entries, lv = NULL, now = NULL) {
         shiny::tags$div(
           class = "fpa-scn-webs",
           lapply(chrono, function(i) {
-            fpa_shiny_scn_web(entries[[i]], fpa_shiny_scn_axes(entries[[i]], lv), open_ix = i)
+            fpa_shiny_scn_web(entries[[i]], fpa_shiny_scn_axes(entries[[i]], lv), open_ix = i, focus = identical(i, current_ix))
           })
         )
       )
     )
   )
+}
+
+#' Four figures of the shown scenario against the reference, for the Impact
+#' results panel. Without a scenario the reference is shown alone.
+fpa_shiny_imp_side <- function(base_kpi, entry = NULL, info = list(), n_months = NA_integer_) {
+  num <- function(x) suppressWarnings(as.numeric(x %||% NA_real_))[1]
+  eur <- function(v) if (is.finite(v)) paste(fpa_shiny_eur(v), "EUR") else "\u2014"
+  tile <- function(cls, k, scen, ref, kind = "eur", sub = NULL) {
+    has <- !is.null(entry)
+    v <- if (has) scen else ref
+    shown <- if (identical(kind, "months")) {
+      if (is.finite(v)) fpa_screen("imp_k_months", format(round(v)), format(n_months)) else "\u2014"
+    } else {
+      eur(v)
+    }
+    d <- if (has && is.finite(scen) && is.finite(ref)) scen - ref else NA_real_
+    d_txt <- if (!is.finite(d)) NULL else if (identical(kind, "months")) {
+      if (round(d) == 0) NULL else paste0(if (d > 0) "+" else "", format(round(d)))
+    } else {
+      paste(fpa_shiny_eur_signed(d), "EUR")
+    }
+    bad <- is.finite(d) && ((identical(kind, "months") && d > 0) || (!identical(kind, "months") && d < -0.5))
+    shiny::tags$div(
+      class = paste("fpa-imp-tile", cls),
+      shiny::tags$span(class = "k", k),
+      shiny::tags$span(class = paste("v", if (!identical(kind, "months") && is.finite(v) && v < -0.5) "neg"), shown),
+      if (has) shiny::tags$span(
+        class = "r",
+        fpa_screen("imp_side_ref", if (identical(kind, "months")) {
+          if (is.finite(ref)) fpa_screen("imp_k_months", format(round(ref)), format(n_months)) else "\u2014"
+        } else eur(ref))
+      ),
+      if (!is.null(d_txt)) shiny::tags$span(class = paste("d", if (bad) "neg"), d_txt),
+      if (!is.null(sub) && nzchar(sub)) shiny::tags$span(class = "s", sub)
+    )
+  }
+  oi_lab <- tryCatch(fpa_shiny_obj_metric_lab("oi_fy", info), error = function(e) fpa_screen("scn_h_oi_fy"))
+  month_lab <- function(m) {
+    m <- as.character(m %||% "")[1]
+    if (is.na(m) || !grepl("^[0-9]{4}-[0-9]{2}", m)) return(m %||% "")
+    paste(fpa_shiny_month_short(substr(m, 1, 7)), substr(m, 1, 4))
+  }
+  shiny::tagList(
+    shiny::tags$div(
+      class = "fpa-imp-tiles",
+      tile("is-cash", fpa_screen("imp_k_cash"), num(entry$cash_close), num(base_kpi$close)),
+      tile("is-oi", oi_lab, num(entry$oi_fy %||% entry$oi), num(base_kpi$oi_fy)),
+      tile(
+        "is-low", fpa_screen("scn_kpi_low"), num(entry$low), num(base_kpi$low),
+        sub = month_lab(if (is.null(entry)) base_kpi$low_month else entry$low_month)
+      ),
+      tile("is-under", fpa_screen("scn_kpi_under"), num(entry$under), num(base_kpi$under), kind = "months")
+    ),
+    shiny::tags$p(
+      class = "fpa-imp-shown",
+      if (is.null(entry)) fpa_screen("imp_side_none") else fpa_screen("imp_side_shown", as.character(entry$moves %||% ""))
+    )
+  )
+}
+
+#' Spinner on Calculer ce scénario until the answer arrives, then a short
+#' highlight on the scenario that answer points to.
+fpa_shiny_imp_js <- function() {
+  "(function () {
+    if (window.fpaImpBound) return;
+    window.fpaImpBound = true;
+    var timer = null;
+    var pending = false;
+    function busy(on) {
+      var b = document.getElementById('scn_apply');
+      if (b) { b.classList.toggle('is-busy', on); b.setAttribute('aria-busy', on ? 'true' : 'false'); }
+      var s = document.getElementById('fpa-imp-busy');
+      if (s) s.hidden = !on;
+    }
+    function placeTop() {
+      var nav = document.querySelector('.navbar');
+      var t = nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0;
+      var top = Math.round(t + 8);
+      document.documentElement.style.setProperty('--fpa-imp-top', top + 'px');
+      var right = document.querySelector('.fpa-imp-right');
+      var split = document.querySelector('.fpa-imp-split');
+      if (!right || !split) return;
+      if (window.innerWidth <= 900) { right.style.maxHeight = ''; return; }
+      var room = Math.min(window.innerHeight - top - 12, split.getBoundingClientRect().bottom - top);
+      right.style.maxHeight = Math.max(260, Math.round(room)) + 'px';
+    }
+    function flash() {
+      var right = document.querySelector('.fpa-imp-right');
+      var hits = document.querySelectorAll('.fpa-imp-right .is-focus, .fpa-imp-right .fpa-scn-here');
+      for (var i = 0; i < hits.length; i++) {
+        hits[i].classList.remove('is-flash');
+        void hits[i].offsetWidth;
+        hits[i].classList.add('is-flash');
+      }
+      var bar = document.querySelector('.fpa-imp-right .fpa-scn-col.is-focus');
+      if (bar && right && window.innerWidth > 900) {
+        var rb = right.getBoundingClientRect();
+        var bb = bar.getBoundingClientRect();
+        if (bb.top < rb.top || bb.bottom > rb.bottom) right.scrollTop += bb.top - rb.top - 160;
+      }
+      setTimeout(function () {
+        for (var j = 0; j < hits.length; j++) hits[j].classList.remove('is-flash');
+      }, 2600);
+    }
+    document.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('#scn_apply') : null;
+      if (!t) return;
+      pending = true;
+      busy(true);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () { busy(false); pending = false; }, 180000);
+    }, true);
+    window.addEventListener('scroll', placeTop, {passive: true});
+    window.addEventListener('resize', placeTop);
+    placeTop();
+    if (window.jQuery) jQuery(document).on('shiny:value', function (ev) {
+      if (ev.name !== 'scn_here' && ev.name !== 'scn_log_ui' && ev.name !== 'impact_ui') return;
+      setTimeout(placeTop, 60);
+      if (!pending) return;
+      if (ev.name === 'scn_here') {
+        pending = false;
+        if (timer) clearTimeout(timer);
+        setTimeout(function () { busy(false); placeTop(); flash(); }, 120);
+      }
+    });
+  })();"
 }
 
 fpa_shiny_pair_r <- function(x, y) {
@@ -30393,6 +30521,92 @@ server <- function(input, output, session) {
         }
         .fpa-obj-anchor p.pos { color:#1f4e5f; }
         .fpa-obj-anchor p.neg { color:#8c3a3a; }
+        .fpa-imp-split {
+          display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
+          gap:18px; align-items:start;
+        }
+        .fpa-imp-left { min-width:0; }
+        .fpa-imp-left .fpa-scn-dials { flex-wrap:wrap; }
+        .fpa-imp-right {
+          position:sticky; top:var(--fpa-imp-top, 12px); min-width:0;
+          max-height:calc(100vh - var(--fpa-imp-top, 12px) - 12px); overflow:auto;
+          border:1px solid #d6e1e5; border-radius:12px; background:#fff; padding:0 14px 14px;
+        }
+        .fpa-imp-strip {
+          position:sticky; top:0; z-index:4; background:#fff;
+          padding:12px 0 8px; border-bottom:1px solid #e6edef;
+        }
+        .fpa-imp-head { display:flex; align-items:center; gap:12px; margin:0 0 8px; }
+        .fpa-imp-head h3 { margin:0; font-size:16px; color:#0f2f3a; }
+        .fpa-imp-busy {
+          display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600;
+          color:#1f4e5f; background:#e7eef0; border-radius:8px; padding:3px 10px;
+        }
+        .fpa-imp-busy[hidden] { display:none; }
+        .fpa-imp-spin, #scn_apply.is-busy::before {
+          display:inline-block; width:14px; height:14px; border-radius:50%;
+          border:2px solid rgba(31,78,95,0.25); border-top-color:#1f4e5f;
+          animation:fpa-imp-rot 0.8s linear infinite;
+        }
+        #scn_apply.is-busy::before {
+          content:''; margin-right:8px; vertical-align:-2px;
+          border-color:rgba(255,255,255,0.35); border-top-color:#fff;
+        }
+        #scn_apply.is-busy { opacity:0.85; cursor:progress; }
+        @keyframes fpa-imp-rot { to { transform:rotate(360deg); } }
+        .fpa-imp-tiles { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+        .fpa-imp-tile {
+          display:flex; flex-direction:column; gap:2px; min-width:0;
+          border:1px solid #d6e1e5; border-radius:8px; padding:8px 10px; background:#f7fafb;
+        }
+        .fpa-imp-tile .k { font-size:11.5px; color:#5c6b73; line-height:1.25; }
+        .fpa-imp-tile .v {
+          font-size:16px; font-weight:700; color:#0f2f3a; font-variant-numeric:tabular-nums;
+          white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        }
+        .fpa-imp-tile .v.neg, .fpa-imp-tile .d.neg { color:#8c3a3a; }
+        .fpa-imp-tile .r, .fpa-imp-tile .s { font-size:11.5px; color:#5c6b73; font-variant-numeric:tabular-nums; }
+        .fpa-imp-tile .d { font-size:12.5px; font-weight:700; color:#1f4e5f; font-variant-numeric:tabular-nums; }
+        .fpa-imp-shown { margin:6px 0 0; font-size:12.5px; color:#3d4c54; line-height:1.4; }
+        .fpa-imp-right .fpa-scn-here { max-width:none; margin:8px 0 0; }
+        .fpa-scn-here.is-error { background:#f6e9e9; color:#8c3a3a; }
+        .fpa-imp-right .fpa-scn-webs { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+        .fpa-scn-col.is-focus .fpa-scn-track { box-shadow:0 0 0 2px #1f4e5f; border-radius:4px; }
+        .fpa-scn-col.is-focus .fpa-scn-name { font-weight:700; color:#0f2f3a; }
+        .fpa-scn-web.is-focus { background:#e7eef0; border-radius:10px; }
+        tr.is-focus td { font-weight:600; }
+        .is-flash { animation:fpa-imp-flash 2.4s ease-out 1; }
+        @keyframes fpa-imp-flash {
+          0%, 30% { box-shadow:0 0 0 3px #1f4e5f; background-color:#dbe8ec; }
+          100% { box-shadow:0 0 0 0 rgba(31,78,95,0); }
+        }
+        .fpa-imp-allkpi { margin-top:12px; }
+        .fpa-imp-allkpi .fpa-kpi { margin-top:8px; }
+        .fpa-imp-rankfold .fpa-obj-lever-title { display:none; }
+        .fpa-imp-rankfold, .fpa-imp-left > .fpa-obj { margin-top:12px; }
+        @media (max-width: 900px) {
+          .fpa-imp-split { grid-template-columns:minmax(0, 1fr); gap:12px; }
+          .fpa-imp-right { display:contents; }
+          .fpa-imp-strip {
+            order:-1; top:var(--fpa-imp-top, 0px); border:1px solid #d6e1e5; border-radius:10px;
+            padding:8px 10px; box-shadow:0 4px 10px rgba(15,47,58,0.08);
+          }
+          .fpa-imp-left { order:1; }
+          .fpa-imp-charts { order:2; border:1px solid #d6e1e5; border-radius:12px; padding:0 10px 10px; background:#fff; }
+          .fpa-imp-head { margin:0 0 4px; }
+          .fpa-imp-head h3 { font-size:13.5px; }
+          .fpa-imp-tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; }
+          .fpa-imp-tile { padding:4px 8px; gap:0; }
+          .fpa-imp-tile .k { font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+          .fpa-imp-tile .r, .fpa-imp-tile .s { display:none; }
+          .fpa-imp-tile .v { font-size:13.5px; }
+          .fpa-imp-tile .d { font-size:11.5px; }
+          .fpa-imp-shown { display:none; }
+          .fpa-imp-right .fpa-scn-here { margin:4px 0 0; padding:6px 8px; }
+          .fpa-imp-right .fpa-scn-here p { font-size:12px; margin:0; }
+          .fpa-imp-right .fpa-scn-here a { display:none; }
+          .fpa-imp-right .fpa-scn-webs { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+        }
       ")),
       shiny::div(
         class = "fpa-scn",
@@ -30400,7 +30614,10 @@ server <- function(input, output, session) {
           style = "margin:0 0 0.7rem;line-height:1.45;",
           fpa_screen("scn_apply_lead")
         ),
-        shiny::uiOutput("scenario_kpi"),
+        shiny::div(
+          class = "fpa-imp-split",
+          shiny::div(
+          class = "fpa-imp-left",
         shiny::uiOutput("saved_scn_ui"),
         shiny::uiOutput("saved_scn_banners"),
         shiny::tags$details(
@@ -30479,12 +30696,14 @@ server <- function(input, output, session) {
               style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;"
             ),
             shiny::actionButton(
-              "journal_save_last_scn", fpa_screen("journal_save_scenario"),
+              "journal_save_last_scn",               fpa_screen("journal_save_scenario"),
               style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;"
             )
-          ),
-          shiny::uiOutput("scn_here")
+          )
         ),
+        shiny::tags$details(
+          class = "fpa-fold fpa-imp-rankfold",
+          shiny::tags$summary(shiny::tags$span(class = "fpa-fold-k", fpa_screen("impact_rank_title"))),
         shiny::div(
           class = "fpa-impact-rank",
           `data-lab-ignore` = fpa_screen("impact_ignore"),
@@ -30662,9 +30881,10 @@ server <- function(input, output, session) {
               });
             })();"
           ))
+        )
         ),
           shiny::tags$details(
-            class = "fpa-scn-sens fpa-obj", open = "open",
+            class = "fpa-scn-sens fpa-obj",
             shiny::tags$summary(fpa_screen("obj_sum")),
             shiny::uiOutput("obj_help_ui"),
             shiny::div(
@@ -30718,8 +30938,36 @@ server <- function(input, output, session) {
           )
         ),
         shiny::uiOutput("scenario_moves"),
-        shiny::verbatimTextOutput("scenario_result"),
-        shiny::uiOutput("scn_log_ui")
+        shiny::verbatimTextOutput("scenario_result")
+          ),
+          shiny::div(
+            class = "fpa-imp-right",
+            shiny::div(
+              class = "fpa-imp-strip",
+              shiny::div(
+                class = "fpa-imp-head",
+                shiny::tags$h3(fpa_screen("imp_side_title")),
+                shiny::tags$span(
+                  id = "fpa-imp-busy", class = "fpa-imp-busy", role = "status", hidden = "hidden",
+                  shiny::tags$span(class = "fpa-imp-spin", `aria-hidden` = "true"),
+                  fpa_screen("scn_running")
+                )
+              ),
+              shiny::uiOutput("impact_side_kpi"),
+              shiny::uiOutput("scn_here")
+            ),
+            shiny::div(
+              class = "fpa-imp-charts",
+              shiny::uiOutput("scn_log_ui"),
+              shiny::tags$details(
+                class = "fpa-fold fpa-imp-allkpi",
+                shiny::tags$summary(shiny::tags$span(class = "fpa-fold-k", fpa_screen("imp_all_kpi"))),
+                shiny::uiOutput("scenario_kpi")
+              )
+            )
+          )
+        ),
+        shiny::tags$script(shiny::HTML(fpa_shiny_imp_js()))
       )
     )
   })
@@ -30727,6 +30975,7 @@ server <- function(input, output, session) {
   #' Sliders are read on the click only. A drag does not run the engine.
   scn_log <- shiny::reactiveVal(list())
   scn_here <- shiny::reactiveVal(NULL)
+  scn_focus <- shiny::reactiveVal(NA_integer_)
   obj_note <- shiny::reactiveVal(NULL)
   obj_mixes <- shiny::reactiveVal(list())
   obj_job <- new.env(parent = emptyenv())
@@ -31628,21 +31877,54 @@ server <- function(input, output, session) {
   output$scn_here <- shiny::renderUI({
     h <- scn_here()
     if (is.null(h) || !length(h$kind)) return(NULL)
+    if (identical(h$kind, "error")) {
+      return(shiny::tags$div(
+        class = "fpa-scn-here is-error",
+        `data-at` = as.character(h$at %||% ""),
+        shiny::tags$p(fpa_screen("scn_here_error", as.character(h$msg %||% "")))
+      ))
+    }
     gap <- fpa_shiny_eur_signed(h$gap)
     key <- if (identical(h$kind, "same")) "scn_here_same" else "scn_here_added"
     shiny::tags$div(
-      class = "fpa-scn-here",
+      class = paste("fpa-scn-here", paste0("is-", h$kind)),
+      `data-at` = as.character(h$at %||% ""),
       shiny::tags$p(fpa_screen(key, gap)),
       shiny::tags$a(href = "#scn-log", fpa_screen("scn_here_go"))
     )
   })
 
+  output$impact_side_kpi <- shiny::renderUI({
+    p <- pack()
+    if (!isTRUE(p$ok)) return(NULL)
+    log <- scn_log()
+    i <- scn_focus()
+    entry <- if (length(log) && !is.na(i) && i >= 1L && i <= length(log)) {
+      log[[i]]
+    } else if (length(log)) {
+      log[[length(log)]]
+    } else {
+      NULL
+    }
+    floor <- if (!is.null(entry) && is.finite(suppressWarnings(as.numeric(entry$floor %||% NA)))) {
+      as.numeric(entry$floor)
+    } else {
+      v <- suppressWarnings(as.numeric(input$cash_floor %||% 0))
+      if (!is.finite(v)) 0 else v
+    }
+    info <- fpa_shiny_obj_info(p)
+    base_kpi <- fpa_scenario_cash_kpi(list(cash = p$finance$cash, pnl = p$finance$pnl), floor, info$close)
+    fpa_shiny_imp_side(base_kpi, entry, info, length(p$finance$cash$periode %||% character(0)))
+  })
+
   shiny::observeEvent(input$scn_drop, {
     scn_log(fpa_shiny_scn_log_drop(scn_log(), input$scn_drop))
+    scn_focus(NA_integer_)
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$scn_clear, {
     scn_log(list())
+    scn_focus(NA_integer_)
     scn_here(NULL)
   }, ignoreInit = TRUE)
 
@@ -31651,14 +31933,26 @@ server <- function(input, output, session) {
       return(shiny::tags$p(class = "fpa-scn-busy", fpa_screen("scn_busy_hold")))
     }
     lv <- scenario_levers()
-    fpa_shiny_scn_log_ui(scn_log(), lv, fpa_shiny_scn_read(lv, input))
+    fpa_shiny_scn_log_ui(scn_log(), lv, fpa_shiny_scn_read(lv, input), focus = scn_focus())
   })
 
   shiny::observeEvent(input$scn_apply, {
     p <- pack()
     lv <- scenario_levers()
-    if (!isTRUE(p$ok) || is.null(lv)) return()
+    stamp <- format(Sys.time(), "%H:%M:%OS3")
+    if (!isTRUE(p$ok) || is.null(lv)) {
+      scn_here(list(kind = "error", msg = fpa_screen("loc_scenario_failed"), at = stamp))
+      return()
+    }
     now <- fpa_shiny_scn_read(lv, input)
+    log0 <- scn_log()
+    for (k in seq_along(log0)) {
+      if (fpa_shiny_scn_same(now, log0[[k]]$deltas)) {
+        scn_focus(k)
+        scn_here(list(kind = "same", gap = suppressWarnings(as.numeric(log0[[k]]$cash_delta)), at = stamp))
+        return()
+      }
+    }
     floor <- suppressWarnings(as.numeric(input$cash_floor %||% 0))
     if (!is.finite(floor)) floor <- 0
     scen <- tryCatch(
@@ -31670,7 +31964,9 @@ server <- function(input, output, session) {
       error = function(e) e
     )
     if (inherits(scen, "error") || is.null(scen)) {
-      scenario_note(if (inherits(scen, "error")) conditionMessage(scen) else fpa_screen("loc_scenario_failed"))
+      why <- if (inherits(scen, "error")) conditionMessage(scen) else fpa_screen("loc_scenario_failed")
+      scenario_note(why)
+      scn_here(list(kind = "error", msg = why, at = stamp))
       return()
     }
     info <- fpa_shiny_obj_info(p)
@@ -31711,9 +32007,12 @@ server <- function(input, output, session) {
     )
     added <- fpa_shiny_scn_log_add(scn_log(), entry)
     scn_log(added$log)
+    scn_focus(as.integer(added$index %||% length(added$log)))
+    shown <- added$log[[scn_focus()]]
     scn_here(list(
       kind = if (isTRUE(added$added)) "added" else "same",
-      gap = suppressWarnings(as.numeric(entry$cash_delta))
+      gap = suppressWarnings(as.numeric(shown$cash_delta)),
+      at = stamp
     ))
     scenario_note("")
   }, ignoreInit = TRUE)
