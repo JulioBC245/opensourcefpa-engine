@@ -2932,8 +2932,12 @@ fpa_copy <- list(
   drv_state_choice = c(fr = "Choix de l'analyste", en = "Analyst's choice"),
   drv_badge_failed = c(fr = "Non retenue", en = "Not kept"),
   drv_lead_uses = c(
-    fr = "La prévision se sert de %s.",
-    en = "The forecast uses %s."
+    fr = "La prévision se sert aujourd'hui de %s séries : %s.",
+    en = "The forecast uses %s series today: %s."
+  ),
+  drv_lead_uses_one = c(
+    fr = "La prévision se sert aujourd'hui d'une série : %s.",
+    en = "The forecast uses one series today: %s."
   ),
   drv_lead_uses_none = c(
     fr = "La prévision ne se sert d'aucune série de volume : chaque ligne suit sa propre saison.",
@@ -2944,28 +2948,28 @@ fpa_copy <- list(
     en = "None of these series enter the sentence: their declared formula does not match the books."
   ),
   drv_lead_proves = c(
-    fr = "Formules vérifiées : %s. Sur %s mois clos, le calcul s'écarte des comptes de %s %% en médiane.",
-    en = "Checked formulas: %s. Over %s closed months, the calculation misses the books by %s%% at the median."
+    fr = "Formules qui retrouvent vos comptes : %s. Sur %s mois clos, le calcul s'en éloigne de %s %% sur un mois typique.",
+    en = "Formulas that match your books: %s. Over %s closed months, the calculation is %s%% away on a typical month."
   ),
   drv_lead_chosen = c(
     fr = "Utilisée par choix de l'analyste, sans preuve suffisante : %s.",
     en = "Used by the analyst's choice, without enough proof: %s."
   ),
   drv_lead_proves_exact = c(
-    fr = "Formules vérifiées : %s. Sur %s mois clos, le calcul redonne le montant inscrit dans les comptes, sans écart.",
-    en = "Checked formulas: %s. Over %s closed months, the calculation gives back the amount in the books, with no gap."
+    fr = "Formules qui retrouvent vos comptes : %s. Sur %s mois clos, le calcul redonne le montant inscrit, sans écart.",
+    en = "Formulas that match your books: %s. Over %s closed months, the calculation gives back the amount in the books, with no gap."
   ),
   drv_lead_proves_none = c(
-    fr = "Aucune formule déclarée ne retrouve encore les comptes sur les mois clos.",
-    en = "No declared formula matches the books on the closed months yet."
+    fr = "Aucune des formules déclarées ne retrouve encore vos comptes sur les mois clos.",
+    en = "None of the declared formulas matches your books on the closed months yet."
   ),
   drv_lead_choice = c(
     fr = "Il vous reste à trancher : %s.",
     en = "Left for you to decide: %s."
   ),
   drv_lead_choice_failed = c(
-    fr = "la formule %s, qui s'écarte des comptes de %s %% en médiane",
-    en = "the formula %s, which misses the books by %s%% at the median"
+    fr = "la formule %s, qui s'éloigne de vos comptes de %s %% sur un mois typique",
+    en = "the formula %s, which is %s%% away from your books on a typical month"
   ),
   drv_lead_choice_open = c(
     fr = "%s séries que l'historique ne prouve pas encore",
@@ -3609,8 +3613,8 @@ fpa_copy <- list(
     en = "Test inconclusive"
   ),
   drv_keep_lead = c(
-    fr = "Pour chaque série, le moteur propose un verdict. « Garder » l'accepte tel quel. « Voir » ouvre la fiche de la série, si vous voulez changer le verdict, choisir un autre décalage ou laisser une note.",
-    en = "For each series, the engine proposes a verdict. \"Keep\" accepts it as it is. \"See\" opens the series card, if you want another verdict, another lag, or a note."
+    fr = "Pour chaque série, le moteur propose un verdict. « Garder » l'accepte tel quel. « Voir » ouvre la fiche de la série, pour changer le verdict, choisir un autre délai entre la série et sa ligne, ou laisser une note.",
+    en = "For each series, the engine proposes a verdict. \"Keep\" accepts it as it is. \"See\" opens the series card, to change the verdict, pick another delay between the series and its line, or leave a note."
   ),
   drv_keep = c(
     fr = "Garder",
@@ -3633,8 +3637,8 @@ fpa_copy <- list(
     en = "Going further: series card, link map, tests and charts"
   ),
   drv_formula_note = c(
-    fr = "Une série prouvée par une formule reste dans la prévision, même quand ses tests ne se mesurent pas : une série qui bouge peu ne donne pas de corrélation, et ce n'est pas une raison pour la retirer.",
-    en = "A series proved by a formula stays in the forecast, even when its tests cannot be measured: a series that barely moves gives no correlation, and that is not a reason to remove it."
+    fr = "Une série dont la formule retrouve vos comptes reste dans la prévision, même si ses trois tests ne se mesurent pas : une série qui bouge peu ne peut pas montrer de lien, et ce n'est pas une raison pour la retirer.",
+    en = "A series whose formula matches your books stays in the forecast, even if its three tests cannot be measured: a series that barely moves cannot show a link, and that is not a reason to remove it."
   ),
   drv_band_proof = c(fr = "Preuve comptable", en = "Accounting proof"),
   drv_band_tests = c(fr = "Trois tests sur l'historique", en = "Three tests on the history"),
@@ -3731,8 +3735,8 @@ fpa_copy <- list(
     en = "Neither yes nor no: the saved call is %s."
   ),
   drv_calc_leg = c(
-    fr = "Oui : la prévision s'en sert. Non : elle ne s'en sert pas. Possible, Pas assez d'historique, À trancher et Encore lue ne sont ni l'un ni l'autre. L'avis enregistré prime sur la proposition du moteur. Une formule vérifiée reste dans la prévision.",
-    en = "Yes: the forecast uses it. No: it does not. Possible, Needs more history, Your call and Still read are neither. A saved call wins over the engine proposal. A verified formula stays in the forecast."
+    fr = "Colonne « Dans le calcul » : Oui, la prévision s'en sert ; Non, elle ne s'en sert pas ; Encore lue, vous l'avez écartée mais la prévision la lit encore. Possible, Pas assez d'historique et À trancher : rien n'est encore décidé, survolez le mot pour le détail. Votre avis enregistré passe avant la proposition du moteur.",
+    en = "\"In the calculation\" column: Yes, the forecast uses it; No, it does not; Still read, you set it aside but the forecast still reads it. Possible, Needs more history and Your call: nothing is decided yet, hover over the word for detail. Your saved call comes before the engine proposal."
   ),
   drv_bil_chosen = c(fr = "Par choix", en = "By choice"),
   drv_bil_chosen_tip = c(
@@ -3832,7 +3836,7 @@ fpa_copy <- list(
     fr = "%s : utilisée par choix de l'analyste, écart médian de %s %% sur %s mois clos.",
     en = "%s: used by the analyst's choice, median gap of %s%% over %s closed months."
   ),
-  drv_leg_choice = c(fr = "choix de l'analyste", en = "analyst's choice"),
+  drv_leg_choice = c(fr = "votre choix", en = "your choice"),
   drv_pil_form_choice = c(
     fr = "Utilisée par choix, écart de %s %% sur %s mois. Gardez-la à l'œil.",
     en = "Used by choice, gap of %s%% over %s months. Keep an eye on it."
@@ -3895,13 +3899,13 @@ fpa_copy <- list(
   ),
   drv_pil_oi = c(fr = "le résultat d'exploitation", en = "operating income"),
   drv_pil_line_of = c(fr = "la ligne %s", en = "the %s line"),
-  drv_leg_pass = c(fr = "réussi", en = "pass"),
-  drv_leg_fail = c(fr = "échoué", en = "fail"),
-  drv_leg_expected = c(fr = "attendu par construction", en = "expected by construction"),
-  drv_leg_na = c(fr = "non mesuré", en = "not measured"),
+  drv_leg_pass = c(fr = "oui", en = "yes"),
+  drv_leg_fail = c(fr = "non, ou pas de façon sûre", en = "no, or not reliably"),
+  drv_leg_expected = c(fr = "oui, par construction", en = "yes, by construction"),
+  drv_leg_na = c(fr = "pas mesurable", en = "not measurable"),
   drv_leg_faint = c(fr = "presque rien", en = "almost nothing"),
-  drv_leg_weak = c(fr = "un peu, trop faible", en = "a little, too weak"),
-  drv_leg_reversed = c(fr = "fort mais inversé", en = "strong but reversed"),
+  drv_leg_weak = c(fr = "un peu, trop peu pour compter", en = "a little, too little to count"),
+  drv_leg_reversed = c(fr = "fort, mais à l'envers", en = "strong, but the wrong way"),
   drv_pil_line_faint = c(
     fr = "r %s avec %s : la série ne suit presque pas cette ligne. Elle n'aide pas à la prévoir.",
     en = "r %s with %s: the series barely follows this line. It does not help forecast it."
@@ -3951,8 +3955,8 @@ fpa_copy <- list(
     en = "Formula not kept: %s. The calculation comes close to the books without matching them: a %s%% median gap."
   ),
   drv_leg_hover = c(
-    fr = "Survolez une icône pour lire le chiffre.",
-    en = "Hover over an icon to read the figure."
+    fr = "Survolez une icône pour voir son chiffre.",
+    en = "Hover over an icon to see its figure."
   ),
   map_path_kicker = c(
     fr = "Un chemin, de bout en bout",
@@ -5292,23 +5296,23 @@ fpa_copy <- list(
 
   drv_hero_title = c(fr = "Drivers : ce qui fait bouger vos chiffres", en = "Drivers: what moves your numbers"),
   drv_hero_intro = c(
-    fr = "Un driver est une série mensuelle tirée de vos fichiers : des nuitées vendues, un tarif, un effectif, une température. Cette page dit lesquelles la prévision utilise et ce que l'historique permet d'en dire, puis vous demande un avis sur chacune. Les mots soulignés en pointillé s'expliquent au survol de la souris.",
-    en = "A driver is a monthly series taken from your files: nights sold, a rate, a headcount, a temperature. This page says which ones the forecast uses and what the history can tell about them, then asks for your view on each. Words underlined with dots explain themselves when the mouse hovers over them."
+    fr = "Un driver est une série mensuelle tirée de vos fichiers : des quantités vendues, un prix, un effectif. Cette page dit lesquelles servent à la prévision et ce que vos mois clos en prouvent, puis vous demande un avis sur chacune. Les mots soulignés en pointillé s'expliquent au survol.",
+    en = "A driver is a monthly series taken from your files: quantities sold, a price, a headcount. This page says which ones the forecast uses and what your closed months prove about them, then asks for your view on each. Words underlined with dots explain themselves on hover."
   ),
   drv_tile_mech = c(fr = "Dans un calcul", en = "Part of a calculation"),
   drv_tile_mech_sub = c(
-    fr = "Ces séries composent une ligne par une formule vérifiée sur les comptes. La prévision s'en sert directement.",
-    en = "These series make up a line through a formula checked against the books. The forecast uses them directly."
+    fr = "Ces séries entrent dans le calcul d'une ligne de vos comptes, comme un volume ou un prix. Le tableau dit si ce calcul retrouve vos comptes.",
+    en = "These series enter the calculation of a line in your books, like a volume or a price. The table says whether that calculation matches your books."
   ),
   drv_tile_conf = c(fr = "Retenues par la mesure", en = "Kept on the evidence"),
   drv_tile_conf_sub = c(
-    fr = "Aucun calcul ne les relie à une ligne, mais l'historique montre un lien solide. Elles entrent dans la prévision.",
-    en = "No calculation links them to a line, but the history shows a solid link. They enter the forecast."
+    fr = "Aucun calcul ne les relie à une ligne, mais sur vos mois clos elles bougent avec elle. La colonne « Dans le calcul » dit lesquelles la prévision lit.",
+    en = "No calculation links them to a line, but on your closed months they move with it. The \"In the calculation\" column says which ones the forecast reads."
   ),
   drv_tile_watch = c(fr = "À surveiller", en = "To watch"),
   drv_tile_watch_sub = c(
-    fr = "Ces séries sont mesurées et classées, sans preuve suffisante pour être retenues. On les garde à l'œil.",
-    en = "These series are measured and ranked, without enough proof to be kept. They stay under watch."
+    fr = "Mesurées sur vos mois clos, sans lien assez net pour compter. On les garde à l'œil.",
+    en = "Measured on your closed months, with no link clear enough to count. They stay under watch."
   ),
   drv_tile_none = c(fr = "Aucune série pour le moment.", en = "No series for now."),
   drv_gloss_btn = c(fr = "Les mots de cette page", en = "The words on this page"),
@@ -5603,8 +5607,8 @@ fpa_copy <- list(
     en = "One row per series, from the best supported to the least."
   ),
   drv_tier_mech_sub = c(
-    fr = "La série entre dans le calcul d'une ligne, par une formule vérifiée sur les comptes. Sa note reste la confiance déclarée au départ.",
-    en = "The series is part of a line's calculation, through a formula checked against the books. Its mark stays the confidence declared at setup."
+    fr = "La série entre dans le calcul d'une ligne de vos comptes. La colonne Formule dit si ce calcul retrouve vos comptes. Sa note reste la confiance déclarée au départ.",
+    en = "The series enters the calculation of a line in your books. The Formula column says whether that calculation matches your books. Its mark stays the confidence declared at setup."
   ),
   drv_tier_conf_sub = c(
     fr = "Le lien est mesuré et retenu. Le moteur garde au plus une série de ce type pour sept mois d'historique, pour ne pas suivre le hasard.",
@@ -5723,13 +5727,13 @@ fpa_copy <- list(
   ),
   drv_term_mecanisme = c(fr = "Mécanisme", en = "Mechanism"),
   drv_tip_mecanisme = c(
-    fr = "La série entre dans le calcul d'une ligne, par une formule vérifiée sur les comptes. Exemple : chiffre d'affaires = nuitées vendues × tarif.",
-    en = "The series is part of a line's calculation, through a formula checked against the books. Example: revenue = nights sold × rate."
+    fr = "La série entre dans le calcul d'une ligne, par exemple chiffre d'affaires = quantités vendues × prix. La colonne Formule dit si ce calcul retrouve vos comptes.",
+    en = "The series enters the calculation of a line, for example revenue = quantities sold × price. The Formula column says whether that calculation matches your books."
   ),
   drv_term_confirme = c(fr = "Confirmé", en = "Confirmed"),
   drv_tip_confirme = c(
-    fr = "La série n'entre dans aucun calcul, mais l'historique montre un lien solide avec sa ligne. Elle est retenue pour la prévision.",
-    en = "The series is part of no calculation, but the history shows a solid link with its line. It is kept for the forecast."
+    fr = "La série n'entre dans aucun calcul, mais sur vos mois clos elle bouge avec sa ligne. La colonne « Dans le calcul » dit si la prévision la lit.",
+    en = "The series enters no calculation, but on your closed months it moves with its line. The \"In the calculation\" column says whether the forecast reads it."
   ),
   drv_term_veille = c(fr = "Veille", en = "Watch"),
   drv_tip_veille = c(
@@ -9348,8 +9352,8 @@ fpa_copy <- list(
   drv_stat_sec_bar = c(fr = "Quand le chiffre est solide", en = "When the figure is solid"),
   drv_stat_sec_math = c(fr = "Le calcul pour cette série", en = "The calculation for this series"),
   drv_stat_cue = c(
-    fr = "Cliquez un chiffre de la formule ou des trois tests pour ouvrir le calcul de cette série.",
-    en = "Click a figure in the formula or in the three tests to open the calculation for that series."
+    fr = "Cliquez une case de la formule ou des trois tests : la question, la réponse et un mois d'exemple s'ouvrent.",
+    en = "Click a cell in the formula or the three tests: the question, the answer and a worked month open."
   ),
   drv_stat_formula_what = c(
     fr = "Cet écart dit si la formule déclarée pour cette série redonne les comptes. On multiplie les facteurs entre eux, on compare ce produit à la ligne, et on garde l'écart médian sur les mois clos.",
