@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
-# Synthèse draws the voted budget. Cash uses a cash row when one exists,
-# and otherwise opening cash plus voted net income.
+# Synthèse draws the voted budget. Cash uses a cash row when one exists.
+# Otherwise the line starts from the close before the window, then adds the voted result.
+# With no earlier month, the first point is the actual close.
 # Run from the engine root: Rscript tests/check-budget-line.R
 
 source("tests/helpers.R", encoding = "UTF-8")
@@ -37,6 +38,22 @@ check("oi months", identical(oi$periode, c("2026-01", "2026-02")))
 check("oi amounts", identical(oi$OI, c(30, 40)))
 check("cash is derived", isTRUE(path$derived[[1]]) && isTRUE(path$derived[[2]]))
 check("cash equals open plus net income", identical(path$value, c(110, 130)))
+gap <- data.frame(
+  periode = c("2026-01", "2026-02"),
+  cash_open = c(100, 180),
+  cash_close = c(180, 200),
+  stringsAsFactors = FALSE
+)
+gap_path <- fpa_budget_cash_path(long, gap)
+check("no earlier month starts on the actual close", identical(gap_path$value, c(180, 200)))
+prior_cash <- data.frame(
+  periode = c("2025-12", "2026-01", "2026-02"),
+  cash_open = c(490, 500, 180),
+  cash_close = c(500, 180, 200),
+  stringsAsFactors = FALSE
+)
+prior_path <- fpa_budget_cash_path(long, prior_cash, "2026-01")
+check("month before the window is the opening", identical(prior_path$value, c(510, 530)))
 
 stated <- data.frame(
   periode = c("2026-02", "2026-01"),
@@ -56,7 +73,7 @@ parts <- data.frame(
   stringsAsFactors = FALSE
 )
 built <- fpa_budget_cash_path(parts, cash)
-check("parts become operating result", identical(built$value, c(160, 210)))
+check("parts become operating result", identical(built$value, c(110, 160)))
 check("parts path is derived", isTRUE(built$derived[[1]]))
 
 none <- fpa_budget_cash_path(data.frame(periode = "2026-01", functional_label = "TAX", montant = 1), cash)

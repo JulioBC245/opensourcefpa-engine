@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-scenarios.R — Low, base and high from the widths in fpa-config.json.
-# LAST CHANGE: 2026-09-23 — budget column filled; one-input ranking written beside the cases
+# LAST CHANGE: 2026-12-13 — derived cash budget starts from the close before the window
 # The JSON names the inputs and the percent. This file applies them.
 # "low" is the unfavourable case: revenue inputs fall, cost inputs rise,
 # customer and stock days rise, supplier days fall. "high" is the reverse.
@@ -233,9 +233,12 @@ fpa_budget_month_amounts <- function(budget, labels) {
   NULL
 }
 
-#' Voted cash path. A cash row is used as stated. Otherwise opening cash plus voted net income.
+#' Voted cash path. A cash row is used as stated.
+#' A derived path starts from the closing cash of the month before the window,
+#' then adds the voted result. When that earlier month is not in the books,
+#' the first point is the actual closing cash and later months add the voted result.
 #' derived is TRUE when the path is built from the profit-and-loss budget.
-fpa_budget_cash_path <- function(budget, cash = NULL) {
+fpa_budget_cash_path <- function(budget, cash = NULL, window_month = NULL) {
   stated <- fpa_budget_month_amounts(budget, c("CASH", "CASH_CLOSE", "TRESORERIE"))
   if (!is.null(stated) && nrow(stated) && any(is.finite(stated$montant))) {
     return(data.frame(
@@ -251,23 +254,41 @@ fpa_budget_cash_path <- function(budget, cash = NULL) {
     }
   }
   if (is.null(ni) || !nrow(ni)) return(NULL)
-  ni <- ni[order(ni$periode), , drop = FALSE]
+  ni <- ni[order(as.character(ni$periode)), , drop = FALSE]
+  if (!is.null(window_month) && nzchar(as.character(window_month[[1]]))) {
+    wm <- as.character(window_month[[1]])
+    ni <- ni[as.character(ni$periode) >= wm, , drop = FALSE]
+  }
+  if (!nrow(ni)) return(NULL)
   ni$montant[!is.finite(ni$montant)] <- 0
-  open0 <- NA_real_
+  first <- as.character(ni$periode[[1]])
+  anchor <- NA_real_
+  prior <- FALSE
   if (!is.null(cash) && nrow(cash) && "periode" %in% names(cash)) {
     pers <- as.character(cash$periode)
-    j <- match(ni$periode[[1]], pers)
-    if (!is.na(j) && "cash_open" %in% names(cash)) {
-      open0 <- suppressWarnings(as.numeric(cash$cash_open[[j]]))
+    before <- pers[pers < first]
+    if (length(before) && "cash_close" %in% names(cash)) {
+      last <- before[[order(before)[[length(before)]]]]
+      anchor <- suppressWarnings(as.numeric(cash$cash_close[[match(last, pers)]]))
+      prior <- is.finite(anchor)
     }
-    if (!is.finite(open0) && !is.na(j) && j > 1L && "cash_close" %in% names(cash)) {
-      open0 <- suppressWarnings(as.numeric(cash$cash_close[[j - 1L]]))
+    if (!is.finite(anchor)) {
+      j <- match(first, pers)
+      if (!is.na(j) && "cash_close" %in% names(cash)) {
+        anchor <- suppressWarnings(as.numeric(cash$cash_close[[j]]))
+      }
+      if (!is.finite(anchor) && !is.na(j) && "cash_open" %in% names(cash)) {
+        anchor <- suppressWarnings(as.numeric(cash$cash_open[[j]]))
+        prior <- is.finite(anchor)
+      }
     }
   }
-  if (!is.finite(open0)) open0 <- 0
+  if (!is.finite(anchor)) anchor <- 0
+  step <- ni$montant
+  if (!prior) step[[1]] <- 0
   data.frame(
     periode = ni$periode,
-    value = open0 + cumsum(ni$montant),
+    value = anchor + cumsum(step),
     derived = TRUE,
     stringsAsFactors = FALSE
   )

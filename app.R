@@ -24772,7 +24772,14 @@ server <- function(input, output, session) {
       bud_cash <- NULL
       show_b <- is.null(input$synth_show_budget) || isTRUE(input$synth_show_budget)
       if (show_b) {
-        bud_cash <- tryCatch(fpa_budget_cash_path(budget_view(), cash), error = function(e) NULL)
+        win_id <- as.character(input$synth_cash_window %||% "fy")
+        if (!win_id %in% c("fy", "prior")) win_id <- "fy"
+        win <- fpa_fy_window(m$context$fy_months %||% character(), win_id)
+        window_month <- if (length(win$months)) win$months[[1]] else NULL
+        bud_cash <- tryCatch(
+          fpa_budget_cash_path(budget_view(), cash, window_month),
+          error = function(e) NULL
+        )
         if (!is.null(bud_cash) && nrow(bud_cash)) {
           ix <- match(as.character(bud_cash$periode), as.character(cash$periode))
           ok <- !is.na(ix) & is.finite(bud_cash$value)
