@@ -405,6 +405,7 @@ fpa_driver_adopt_rows <- function(config, grades, saved) {
   formula_cols <- tryCatch(fpa_driver_forecast_columns(config, present), error = function(e) character())
   lines_ok <- c("REV", "OTHER_OP_INC", "COGS", "PAYROLL", "OPEX_OTHER", "D_A")
   rows <- list()
+  why <- character()
   for (item in saved) {
     if (!is.list(item) || !identical(as.character(item$verdict %||% ""), "Keep")) next
     sid <- as.character(item$series_id %||% "")
@@ -413,15 +414,62 @@ fpa_driver_adopt_rows <- function(config, grades, saved) {
     g <- grades[hit[[1]], , drop = FALSE]
     name <- as.character(g$series_name[[1]] %||% "")
     line <- as.character(g$target_line[[1]] %||% "")
-    if (!nzchar(name) || !nzchar(line)) next
+    if (!nzchar(name) || !nzchar(line)) { why[[sid]] <- "no_line"; next }
     if (name %in% formula_cols) next
-    if (!(line %in% lines_ok) || fpa_driver_adopt_line_blocked(config, line)) next
+    if (!(line %in% lines_ok)) { why[[sid]] <- paste0("line_other:", line); next }
+    if (fpa_driver_adopt_line_blocked(config, line)) { why[[sid]] <- paste0("line_built:", line); next }
     rel <- if ("relation" %in% names(g)) as.character(g$relation[[1]] %||% "") else ""
-    if (rel %in% c("part_whole", "derived")) next
+    if (rel %in% c("part_whole", "derived")) { why[[sid]] <- "formula_part"; next }
     rows[[length(rows) + 1L]] <- data.frame(series_id = sid, series_name = name, target_line = line, stringsAsFactors = FALSE)
   }
-  if (!length(rows)) return(empty)
-  do.call(rbind, rows)
+  out <- if (length(rows)) do.call(rbind, rows) else empty
+  attr(out, "why") <- why
+  out
+}
+
+#' Reason code for a closed-month pair that cannot be fitted.
+fpa_driver_adopt_xy_why <- function(aligned, series_id, actual) {
+  if (is.null(aligned) || !nrow(aligned)) return("short")
+  d <- aligned[as.character(aligned$series_id) == series_id & as.character(aligned$periode) %in% actual, , drop = FALSE]
+  x <- suppressWarnings(as.numeric(d$driver))
+  y <- suppressWarnings(as.numeric(d$target))
+  ok <- is.finite(x) & is.finite(y)
+  if (sum(ok) < 8L) return("short")
+  if (stats::sd(x[ok]) < 1e-8) return("flat")
+  ""
+}
+
+#' Kept series on the same line that move almost together on the closed months.
+#' Returns a data frame of the pairs with |r| at or above the threshold.
+fpa_driver_close_pairs <- function(aligned, ids, names_of, actual, threshold = 0.95) {
+  empty <- data.frame(a = character(), b = character(), r = numeric(), stringsAsFactors = FALSE)
+  ids <- unique(as.character(ids))
+  if (length(ids) < 2L || is.null(aligned) || !nrow(aligned)) return(empty)
+  series <- list()
+  for (sid in ids) {
+    d <- aligned[as.character(aligned$series_id) == sid & as.character(aligned$periode) %in% actual, , drop = FALSE]
+    x <- suppressWarnings(as.numeric(d$driver))
+    names(x) <- as.character(d$periode)
+    series[[sid]] <- x[is.finite(x)]
+  }
+  out <- list()
+  for (i in seq_along(ids)) for (j in seq_along(ids)) {
+    if (j <= i) next
+    a <- series[[ids[[i]]]]
+    b <- series[[ids[[j]]]]
+    keys <- intersect(names(a), names(b))
+    if (length(keys) < 8L || stats::sd(a[keys]) < 1e-8 || stats::sd(b[keys]) < 1e-8) next
+    r <- suppressWarnings(stats::cor(a[keys], b[keys]))
+    if (is.finite(r) && abs(r) >= threshold) {
+      out[[length(out) + 1L]] <- data.frame(
+        a = unname(names_of[[ids[[i]]]] %||% ids[[i]]),
+        b = unname(names_of[[ids[[j]]]] %||% ids[[j]]),
+        a_id = ids[[i]], b_id = ids[[j]], r = r, stringsAsFactors = FALSE
+      )
+    }
+  }
+  if (!length(out)) return(empty)
+  do.call(rbind, out)
 }
 
 #' Same calendar month from the closed history, otherwise the last closed value.
@@ -466,21 +514,29 @@ fpa_driver_adopt_plan <- function(config, grades, saved, aligned, actual, volume
   actual <- as.character(actual %||% character())
   forecast <- as.character(forecast %||% character())
   picked <- fpa_driver_adopt_rows(config, grades, saved)
-  out <- list(ids = character(), lines = list())
+  why <- attr(picked, "why") %||% character()
+  out <- list(ids = character(), lines = list(), why = why)
   if (!nrow(picked)) return(out)
+  names_of <- stats::setNames(as.character(picked$series_name), as.character(picked$series_id))
   for (line in unique(picked$target_line)) {
     part <- picked[picked$target_line == line, , drop = FALSE]
     cols <- list()
     y_by <- NULL
     for (i in seq_len(nrow(part))) {
       xy <- fpa_driver_adopt_xy(aligned, part$series_id[[i]], actual)
-      if (is.null(xy)) next
+      if (is.null(xy)) {
+        why[[part$series_id[[i]]]] <- fpa_driver_adopt_xy_why(aligned, part$series_id[[i]], actual)
+        next
+      }
       cols[[part$series_name[[i]]]] <- stats::setNames(xy$x, xy$periode)
       if (is.null(y_by)) y_by <- stats::setNames(xy$y, xy$periode)
     }
     if (!length(cols) || is.null(y_by)) next
     periods <- Reduce(intersect, c(list(names(y_by)), lapply(cols, names)))
-    if (length(periods) < 8L) next
+    if (length(periods) < 8L) {
+      for (nm in names(cols)) why[[part$series_id[part$series_name == nm][[1]]]] <- "short"
+      next
+    }
     use <- names(cols)
     fit_once <- function(use) {
       df <- data.frame(y = unname(y_by[periods]), stringsAsFactors = FALSE)
@@ -496,13 +552,30 @@ fpa_driver_adopt_plan <- function(config, grades, saved, aligned, actual, volume
       xv <- mean(cols[[nm]][periods])
       if (!is.finite(b) || !is.finite(xv) || !is.finite(level) || abs(b * xv) > 3 * level) drop <- c(drop, nm)
     }
+    if (length(drop)) {
+      fitted_ids <- part$series_id[part$series_name %in% names(cols)]
+      pairs <- fpa_driver_close_pairs(aligned, fitted_ids, names_of, actual)
+      for (nm in drop) {
+        sid <- part$series_id[part$series_name == nm][[1]]
+        hit <- pairs[pairs$a_id == sid | pairs$b_id == sid, , drop = FALSE]
+        why[[sid]] <- if (nrow(hit)) {
+          other <- if (identical(hit$a_id[[1]], sid)) hit$b[[1]] else hit$a[[1]]
+          paste0("close:", other)
+        } else {
+          "scale"
+        }
+      }
+    }
     use <- setdiff(use, drop)
     if (!length(use)) next
     if (length(drop)) {
       m <- fit_once(use)
       cf <- stats::coef(m)
     }
-    if (!is.finite(cf[["(Intercept)"]]) || any(!is.finite(cf[use]))) next
+    if (!is.finite(cf[["(Intercept)"]]) || any(!is.finite(cf[use]))) {
+      for (nm in use) why[[part$series_id[part$series_name == nm][[1]]]] <- "scale"
+      next
+    }
     forward <- list()
     ids <- character()
     for (nm in use) {
@@ -526,6 +599,7 @@ fpa_driver_adopt_plan <- function(config, grades, saved, aligned, actual, volume
     out$lines[[line]] <- list(ids = ids, intercept = unname(cf[["(Intercept)"]]), slope = cf[use], forward = forward)
   }
   out$ids <- unique(out$ids)
+  out$why <- why[setdiff(names(why), out$ids)]
   out
 }
 
@@ -615,9 +689,41 @@ fpa_pack_adopted_sources <- function(pack) {
 fpa_driver_mark_adopted <- function(grades, config, saved, aligned, actual) {
   if (is.null(grades) || !nrow(grades)) return(grades)
   if (!"state_used" %in% names(grades)) grades$state_used <- FALSE
+  if (!"adopt_why" %in% names(grades)) grades$adopt_why <- ""
   plan <- fpa_driver_adopt_plan(config, grades, saved, aligned, actual)
+  why <- plan$why %||% character()
+  if (length(why)) {
+    at <- match(names(why), as.character(grades$series_id))
+    ok <- !is.na(at)
+    grades$adopt_why[at[ok]] <- unname(as.character(why[ok]))
+  }
   if (!length(plan$ids)) return(grades)
   hit <- as.character(grades$series_id) %in% plan$ids
   grades$state_used[hit] <- TRUE
+  grades$adopt_why[hit] <- ""
   grades
+}
+
+#' One plain sentence for a kept series the calculation does not read.
+fpa_driver_adopt_why_text <- function(code) {
+  code <- as.character(code %||% "")
+  if (length(code) != 1L || is.na(code) || !nzchar(code)) return("")
+  kind <- sub(":.*$", "", code)
+  arg <- if (grepl(":", code, fixed = TRUE)) sub("^[^:]*:", "", code) else ""
+  line_name <- function(id) {
+    got <- tryCatch(fpa_line_fr(id), error = function(e) id)
+    if (!length(got) || !nzchar(got)) id else got
+  }
+  switch(kind,
+    line_built = fpa_txt("drv_out_line_built", line_name(arg)),
+    line_other = fpa_txt("drv_out_line_other", line_name(arg)),
+    formula_part = fpa_txt("drv_out_formula_part"),
+    short = fpa_txt("drv_out_short"),
+    flat = fpa_txt("drv_out_flat"),
+    close = fpa_txt("drv_out_close", arg),
+    scale = fpa_txt("drv_out_scale"),
+    book = fpa_txt("drv_out_book"),
+    no_line = fpa_txt("drv_out_no_line"),
+    ""
+  )
 }

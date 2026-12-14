@@ -2427,6 +2427,41 @@ fpa_shiny_apply_confirmations <- function(grades, saved) {
   grades
 }
 
+#' A kept series on the same line that moves almost like g on the closed months, or NULL.
+fpa_shiny_keep_close <- function(pack, g, saved, threshold = 0.95) {
+  line <- as.character(g$target_line[[1]] %||% "")
+  sid <- as.character(g$series_id[[1]] %||% "")
+  if (!nzchar(line) || !nzchar(sid) || !length(saved)) return(NULL)
+  grades <- pack$grades
+  probe <- c(list(list(series_id = sid, verdict = "Keep")), saved)
+  fitted <- as.character(fpa_driver_adopt_rows(pack$config, grades, probe)$series_id)
+  if (!(sid %in% fitted)) return(NULL)
+  kept <- character()
+  for (item in saved) {
+    if (!is.list(item) || !identical(as.character(item$verdict %||% ""), "Keep")) next
+    other <- as.character(item$series_id %||% "")
+    if (!nzchar(other) || identical(other, sid) || !(other %in% fitted)) next
+    at <- match(other, as.character(grades$series_id))
+    if (is.na(at) || !identical(as.character(grades$target_line[[at]]), line)) next
+    kept <- c(kept, other)
+  }
+  if (!length(kept)) return(NULL)
+  st <- if (is.list(pack$finance)) pack$finance$period_status else NULL
+  actual <- if (is.data.frame(st) && all(c("periode", "status") %in% names(st))) {
+    as.character(st$periode[as.character(st$status) == "actual"])
+  } else {
+    unique(as.character(pack$aligned$periode))
+  }
+  ids <- c(sid, kept)
+  names_of <- stats::setNames(as.character(grades$series_name[match(ids, as.character(grades$series_id))]), ids)
+  pairs <- fpa_driver_close_pairs(pack$aligned, ids, names_of, actual, threshold)
+  pairs <- pairs[pairs$a_id == sid | pairs$b_id == sid, , drop = FALSE]
+  if (!nrow(pairs)) return(NULL)
+  pairs <- pairs[order(-abs(pairs$r)), , drop = FALSE]
+  other <- if (identical(pairs$a_id[[1]], sid)) pairs$b[[1]] else pairs$a[[1]]
+  list(name = unname(names_of[[sid]]), other = other, r = pairs$r[[1]])
+}
+
 #' Grades plus the kept statistical series the forecast will read.
 fpa_shiny_grades_for_screen <- function(pack, saved) {
   g <- fpa_shiny_apply_confirmations(pack$grades, saved)
@@ -2469,6 +2504,7 @@ fpa_shiny_grades_for_screen <- function(pack, saved) {
     if (isTRUE(failed) && length(plan$ids)) {
       hit <- as.character(g2$series_id) %in% plan$ids
       g2$state_used[hit] <- FALSE
+      if ("adopt_why" %in% names(g2)) g2$adopt_why[hit] <- "book"
     }
   }
   g2
@@ -3411,15 +3447,18 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
       ),
       {
         use <- fpa_shiny_calc_pill(g)
+        why_code <- if ("adopt_why" %in% names(g)) as.character(g$adopt_why[[1]] %||% "") else ""
+        why_txt <- if (!identical(use$kind, "yes")) fpa_driver_adopt_why_text(why_code) else ""
         shiny::tags$td(
           class = "fpa-w-calc fpa-w-first",
           `data-label` = fpa_screen("drv_col_calc"),
           shiny::tags$span(
             class = paste0("fpa-calc is-", use$kind), tabindex = "0",
-            `data-tip` = use$tip, `aria-label` = use$label,
+            `data-tip` = if (nzchar(why_txt)) why_txt else use$tip, `aria-label` = use$label,
             if (identical(use$kind, "yes")) fpa_shiny_check_svg(14),
             use$label
-          )
+          ),
+          if (nzchar(why_txt)) shiny::tags$div(class = "fpa-w-sub fpa-w-why", why_txt)
         )
       },
       shiny::tags$td(
@@ -12911,6 +12950,8 @@ ui <- bslib::page_navbar(
       }
       .fpa-w-series { font-weight:700; color:#0f2f3a; }
       .fpa-w-sub { font-size:11.5px; color:#5c6b73; margin-top:2px; line-height:1.3; }
+      .fpa-work .fpa-w-calc .fpa-w-why { color:#8c3a3a; white-space:normal; margin-top:4px; }
+      @media (min-width: 521px) { .fpa-work .fpa-w-calc .fpa-w-why { max-width:8.2rem; } }
       .fpa-w-sub .fpa-w-tier { font-weight:700; margin-right:6px; }
       .fpa-w-tier.is-mechanism { color:#1f4e5f; }
       .fpa-w-tier.is-confirmed { color:#0f2f3a; }
@@ -32551,6 +32592,7 @@ server <- function(input, output, session) {
     shiny::tags$p(style = "color:#3d4c54;margin:0 0 8px;", fpa_screen("path_graphs"))
   })
 
+  drv_keep_pending <- shiny::reactiveVal("")
   shiny::observeEvent(input$drv_keep, {
     id <- as.character(input$drv_keep %||% "")
     p <- pack()
@@ -32558,6 +32600,50 @@ server <- function(input, output, session) {
     hit <- p$grades[gsub("[^A-Za-z0-9_-]", "", as.character(p$grades$series_id)) == id, , drop = FALSE]
     if (!nrow(hit)) return()
     g <- hit[1, , drop = FALSE]
+    close <- tryCatch(fpa_shiny_keep_close(p, g, confirmations()), error = function(e) NULL)
+    if (!is.null(close)) {
+      drv_keep_pending(id)
+      shiny::showModal(shiny::modalDialog(
+        title = fpa_screen("drv_keep_close_title"),
+        easyClose = TRUE,
+        shiny::tags$p(fpa_screen(
+          "drv_keep_close_body", close$name, close$other,
+          fpa_shiny_line_name(as.character(g$target_line)),
+          formatC(close$r, format = "f", digits = 2, decimal.mark = ",")
+        )),
+        footer = shiny::tagList(
+          shiny::actionButton(
+            "drv_keep_cancel", fpa_screen("drv_keep_close_cancel"),
+            style = "background:#fff;color:#1f4e5f;border:1px solid #1f4e5f;border-radius:8px;font-weight:600;"
+          ),
+          shiny::actionButton(
+            "drv_keep_force", fpa_screen("drv_keep_close_go"),
+            style = "background:#1f4e5f;color:#fff;border:0;border-radius:8px;font-weight:600;"
+          )
+        )
+      ))
+      return()
+    }
+    drv_keep_save(p, g)
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$drv_keep_cancel, {
+    drv_keep_pending("")
+    shiny::removeModal()
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$drv_keep_force, {
+    id <- shiny::isolate(drv_keep_pending())
+    drv_keep_pending("")
+    shiny::removeModal()
+    p <- pack()
+    if (!nzchar(id) || !isTRUE(p$drivers_ok)) return()
+    hit <- p$grades[gsub("[^A-Za-z0-9_-]", "", as.character(p$grades$series_id)) == id, , drop = FALSE]
+    if (!nrow(hit)) return()
+    drv_keep_save(p, hit[1, , drop = FALSE])
+  }, ignoreInit = TRUE)
+
+  drv_keep_save <- function(p, g) {
     dest <- file.path(dirname(p$config_path), "config", "driver-confirmations.json")
     dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
     existing <- list()
@@ -32586,8 +32672,8 @@ server <- function(input, output, session) {
     existing <- Filter(function(item) !identical(as.character(item$series_id), row$series_id), existing)
     existing[[length(existing) + 1]] <- row
     jsonlite::write_json(existing, dest, auto_unbox = TRUE, pretty = TRUE)
-    confirm_rev(confirm_rev() + 1L)
-  }, ignoreInit = TRUE)
+    confirm_rev(shiny::isolate(confirm_rev()) + 1L)
+  }
 
   shiny::observeEvent(input$drv_stat, {
     raw <- as.character(input$drv_stat %||% "")
@@ -32790,10 +32876,21 @@ server <- function(input, output, session) {
         for (item in confirmations()) {
           if (identical(as.character(item$series_id %||% ""), as.character(g$series_id))) saved <- item
         }
-        if (!is.null(saved)) shiny::tags$p(
-          style = "margin:0 0 8px;color:#1f4e5f;font-weight:700;",
-          shiny::HTML('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style="vertical-align:-2px;margin-right:6px;"><path d="M3.2 8.2 6.4 11.4 12.8 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
-          fpa_screen("drv_saved", fpa_shiny_when(saved$confirmed_at), fpa_shiny_verdict_state(saved$verdict %||% ""))
+        why_txt <- ""
+        if (!is.null(saved) && identical(as.character(saved$verdict %||% ""), "Keep")) {
+          sg <- tryCatch(fpa_shiny_grades_for_screen(pack(), confirmations()), error = function(e) NULL)
+          at <- if (is.data.frame(sg)) match(as.character(g$series_id), as.character(sg$series_id)) else NA_integer_
+          if (!is.na(at) && !isTRUE(as.logical(sg$state_used[[at]])) && "adopt_why" %in% names(sg)) {
+            why_txt <- fpa_driver_adopt_why_text(as.character(sg$adopt_why[[at]] %||% ""))
+          }
+        }
+        if (!is.null(saved)) shiny::tagList(
+          shiny::tags$p(
+            style = "margin:0 0 8px;color:#1f4e5f;font-weight:700;",
+            shiny::HTML('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style="vertical-align:-2px;margin-right:6px;"><path d="M3.2 8.2 6.4 11.4 12.8 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
+            fpa_screen("drv_saved", fpa_shiny_when(saved$confirmed_at), fpa_shiny_verdict_state(saved$verdict %||% ""))
+          ),
+          if (nzchar(why_txt)) shiny::tags$p(style = "margin:-4px 0 8px;color:#8c3a3a;font-size:13px;", why_txt)
         )
       },
       shiny::textInput("confirm_note", fpa_screen("drv_note")),
