@@ -329,6 +329,7 @@ fpa_history_span <- function(history) {
 #' The source file often stops at the last close. The forecast already stored in
 #' work/pnl-monthly.csv is the plan on screen. Copy a forecast month only when
 #' the fresh build left revenue empty and the stored month has revenue.
+#' A later year copies the same month of the year before from the P&L, not from disk.
 fpa_pnl_restore_stored_forecast <- function(pnl, paths, actual_periods) {
   if (is.null(pnl) || !nrow(pnl) || !("periode" %in% names(pnl))) return(pnl)
   fp <- file.path(paths$work %||% "", "pnl-monthly.csv")
@@ -343,14 +344,31 @@ fpa_pnl_restore_stored_forecast <- function(pnl, paths, actual_periods) {
   ids <- intersect(names(disk), names(pnl))
   ids <- setdiff(ids, "periode")
   actual_periods <- as.character(actual_periods %||% character(0))
-  changed <- FALSE
-  for (p in setdiff(as.character(disk$periode), actual_periods)) {
-    i <- match(p, as.character(pnl$periode))
-    j <- match(p, as.character(disk$periode))
-    if (is.na(i) || is.na(j)) next
+  open <- setdiff(as.character(pnl$periode), actual_periods)
+  year_before <- function(p) sprintf("%04d-%s", as.integer(substr(p, 1, 4)) - 1L, substr(p, 6, 7))
+  empty_rev <- function(i) {
     cur <- if ("REV" %in% names(pnl)) suppressWarnings(as.numeric(pnl$REV[[i]])) else NA_real_
+    !(is.finite(cur) && abs(cur) > 1)
+  }
+  changed <- FALSE
+  # Past the first open year, a month repeats the same month of the year before, as the
+  # seasonal fill does. A stored book from an older run must not stand in for it.
+  for (p in sort(open)) {
+    i <- match(p, as.character(pnl$periode))
+    if (is.na(i) || !empty_rev(i)) next
+    k <- match(year_before(p), as.character(pnl$periode))
+    if (!is.na(k) && year_before(p) %in% open) {
+      if (empty_rev(k)) next
+      for (id in ids) {
+        v <- suppressWarnings(as.numeric(pnl[[id]][[k]]))
+        if (is.finite(v)) pnl[[id]][[i]] <- v
+      }
+      changed <- TRUE
+      next
+    }
+    j <- match(p, as.character(disk$periode))
+    if (is.na(j)) next
     stored <- suppressWarnings(as.numeric(disk$REV[[j]]))
-    if (is.finite(cur) && abs(cur) > 1) next
     if (!is.finite(stored) || abs(stored) < 1) next
     for (id in ids) {
       v <- suppressWarnings(as.numeric(disk[[id]][[j]]))
