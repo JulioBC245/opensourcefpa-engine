@@ -81,7 +81,7 @@ check("hover tips stay on the clickable cells",
       count("data-tip=", page) >= 4L && grepl("button", page, fixed = TRUE))
 check("one series still draws four pillar marks", count("class=\"fpa-pil is-", page) == 4L)
 check("the legend says the formula cell and the tests open",
-      grepl("Cliquez un chiffre de la formule ou des trois tests", page, fixed = TRUE))
+      grepl("Cliquez une case de la formule ou des trois tests", page, fixed = TRUE))
 
 pop <- html(fpa_drv_stat_modal(row(0.57), "line"))
 check("line note has the three sections",

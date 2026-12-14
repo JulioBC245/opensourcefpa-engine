@@ -4135,7 +4135,11 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL, s
     line = fpa_screen("drv_col_line"),
     indep = fpa_screen("drv_col_indep"),
     result = fpa_screen("drv_col_result"),
-    bilan = fpa_screen("drv_col_bilan")
+    bilan = fpa_screen("drv_col_bilan"),
+    q_formula = fpa_screen("drv_q_formula"),
+    q_line = fpa_screen("drv_q_line"),
+    q_indep = fpa_screen("drv_q_indep"),
+    q_result = fpa_screen("drv_q_result")
   )
   body <- lapply(seq_len(nrow(grades)), function(i) {
     g <- grades[i, , drop = FALSE]
@@ -4221,10 +4225,10 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL, s
           tier_tag, shiny::tags$span(fpa_shiny_line_name(g$target_line))
         )
       ),
-      pil_cell(pil$formula, col_lab$formula, metric = "formula"),
-      pil_cell(pil$line, col_lab$line, first = TRUE, metric = "line"),
-      pil_cell(pil$indep, col_lab$indep, metric = "indep"),
-      pil_cell(pil$result, col_lab$result, metric = "result"),
+      pil_cell(pil$formula, col_lab$q_formula, metric = "formula"),
+      pil_cell(pil$line, col_lab$q_line, first = TRUE, metric = "line"),
+      pil_cell(pil$indep, col_lab$q_indep, metric = "indep"),
+      pil_cell(pil$result, col_lab$q_result, metric = "result"),
       shiny::tags$td(
         class = "fpa-w-bil fpa-w-first",
         `data-label` = col_lab$bilan,
@@ -4358,10 +4362,11 @@ fpa_shiny_driver_lead <- function(grades, formulas, source_names = NULL) {
   # A declared formula that misses the books does not count as a series the forecast uses.
   used <- grades[flag("state_used") & !failed, , drop = FALSE]
   s1 <- if (nrow(used)) {
-    fpa_screen("drv_lead_uses", paste(vapply(seq_len(nrow(used)), function(i) {
+    names_txt <- paste(vapply(seq_len(nrow(used)), function(i) {
       sid <- if ("source_id" %in% names(used)) used$source_id[[i]] else ""
       fpa_shiny_name_source(used$series_name[[i]], sid, source_names)
-    }, ""), collapse = ", "))
+    }, ""), collapse = ", ")
+    if (nrow(used) == 1L) fpa_screen("drv_lead_uses_one", names_txt) else fpa_screen("drv_lead_uses", nrow(used), names_txt)
   } else if (any(flag("state_used") & failed)) {
     fpa_screen("drv_lead_uses_failed")
   } else {

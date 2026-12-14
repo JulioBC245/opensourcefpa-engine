@@ -121,8 +121,8 @@ check("same name from two files shows each file under the name",
       grepl("fpa-w-src\">volumes.csv<", page, fixed = TRUE) && grepl("fpa-w-src\">volumes 2026.csv<", page, fixed = TRUE))
 check("a name that appears once gets no file line", lengths(regmatches(page, gregexpr("fpa-w-src", page, fixed = TRUE))) == 2L)
 check("the legend shows the three graded icons",
-      grepl("presque rien", page, fixed = TRUE) && grepl("un peu, trop faible", page, fixed = TRUE) &&
-        grepl("fort mais inversé", page, fixed = TRUE))
+      grepl("presque rien", page, fixed = TRUE) && grepl("un peu, trop peu pour compter", page, fixed = TRUE) &&
+        grepl("fort, mais à l", page, fixed = TRUE) && grepl("envers", page, fixed = TRUE))
 check("each new icon draws", all(vapply(c("faint", "weak", "reversed"), function(s) grepl("<path|<circle", as.character(fpa_drv_pil_icon(s))), logical(1))))
 
 tips <- unlist(lapply(list(faint, weak, rev, lagrev, res_cost, res_low, near), function(p) vapply(p, function(x) x$tip, "")))

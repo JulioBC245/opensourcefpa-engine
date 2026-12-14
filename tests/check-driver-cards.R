@@ -52,7 +52,7 @@ grades <- data.frame(
 )
 
 shown <- html(fpa_shiny_driver_work(grades, list(), "", NULL))
-check("the result cell carries its column name", grepl('data-label="Pèse sur le résultat"', shown, fixed = TRUE))
+check("the result cell carries its question", grepl('data-label="Pèse-t-elle sur le résultat ?"', shown, fixed = TRUE))
 check("the overall cell carries its column name", grepl('data-label="Bilan"', shown, fixed = TRUE))
 check("the row still offers Voir", grepl(">Voir<", shown, fixed = TRUE))
 
