@@ -43,6 +43,10 @@ check("a missing block leaves the flat budget untouched", {
 shaped <- fpa_budget_reshape(budget, monthly, on)
 info <- attr(shaped, "season")
 check("three years are kept and the switch is on", isTRUE(info$on) && identical(sort(info$years), c("2022", "2023", "2024")))
+check("the years on offer are recorded", identical(sort(info$offered), c("2022", "2023", "2024")))
+bare <- attr(fpa_budget_reshape(budget, monthly[0, ], on), "season")
+check("without a full past year nothing is on offer and the budget keeps its shape",
+      isTRUE(bare$on) && !length(bare$offered) && identical(bare$fallback, "none"))
 check(sprintf("voted total stays 12 000 (got %s)", sum(shaped$montant)), near(sum(shaped$montant), 12000, 0.01))
 check("August 2023 is set aside", "2023-08" %in% info$dropped)
 check("August is no longer the flat 1 000", abs(shaped$montant[8] - 1000) > 50)

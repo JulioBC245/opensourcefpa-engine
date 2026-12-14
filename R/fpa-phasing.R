@@ -181,7 +181,7 @@ fpa_season_year_rows <- function(monthly_mapped, budget_year, lookback = FPA_PHA
 #' A budget that already varies by month is returned unchanged: that shape was voted.
 #' The annual total of each line is preserved. A missing block does nothing.
 fpa_budget_reshape <- function(budget, monthly_mapped, config, keep_years = NULL) {
-  info <- list(on = FALSE, years = character(0), dropped = character(0), fallback = character(0), apart = character(0))
+  info <- list(on = FALSE, years = character(0), dropped = character(0), fallback = character(0), apart = character(0), offered = character(0))
   if (is.null(budget) || !nrow(budget)) {
     attr(budget, "season") <- info
     return(budget)
@@ -196,6 +196,7 @@ fpa_budget_reshape <- function(budget, monthly_mapped, config, keep_years = NULL
   byear <- max(substr(as.character(budget$periode), 1, 4))
   catalogue <- fpa_season_year_rows(monthly_mapped, byear, look)
   info$apart <- catalogue$year[catalogue$apart]
+  info$offered <- catalogue$year[catalogue$complete]
   if (is.null(keep_years)) keep_years <- catalogue$year[catalogue$complete]
   keep_years <- unique(as.character(keep_years))
   info$years <- keep_years

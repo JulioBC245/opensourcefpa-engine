@@ -15613,6 +15613,8 @@ ui <- bslib::page_navbar(
       }
       .fpa-years label:has(input:checked) { background:#1f4e5f; color:#fff; }
       .fpa-years input { position:static; margin:0; accent-color:#1f4e5f; }
+      .fpa-years-chart { margin:0 0 14px; }
+      .fpa-years-label { font-size:12px; font-weight:700; color:#0f2f3a; text-transform:uppercase; letter-spacing:.04em; margin-right:4px; }
       .fpa-season { margin:0 0 10px; padding:8px 12px; border:1px solid #d6e1e5; border-radius:8px; background:#f4f8f9; }
       .fpa-season p { margin:0 0 6px; font-size:13px; line-height:1.45; color:#1a2b32; }
       .fpa-season .fpa-season-title { font-weight:700; color:#0f2f3a; }
@@ -26857,6 +26859,9 @@ server <- function(input, output, session) {
     if (is.null(info) || !isTRUE(info$on)) {
       return(shiny::tags$p(class = "fpa-var-note", fpa_screen("sea_flat_echo")))
     }
+    if ("offered" %in% names(info) && !length(info$offered)) {
+      return(shiny::tags$p(class = "fpa-var-note", fpa_screen("sea_no_full_year")))
+    }
     if ("none" %in% info$fallback || "need_two" %in% info$fallback || !length(info$years)) {
       return(shiny::tags$p(class = "fpa-var-note", fpa_screen("sea_need")))
     }
@@ -27692,7 +27697,8 @@ server <- function(input, output, session) {
     past <- sort(unique(c(names(hist), names(pnl_closed_years()))))
     past <- setdiff(past, data_years)
     shiny::div(
-      class = "fpa-years",
+      class = "fpa-years fpa-years-chart",
+      shiny::tags$span(class = "fpa-years-label", fpa_screen("pnl_years_shown")),
       lapply(past, function(y) {
         shiny::checkboxInput(paste0("pnl_year_", y), y, value = FALSE)
       }),
@@ -27731,7 +27737,7 @@ server <- function(input, output, session) {
     shiny::tags$div(
       class = "fpa-season",
       shiny::tags$p(class = "fpa-season-title", fpa_screen("sea_title")),
-      shiny::tags$p(fpa_screen("sea_lead")),
+      shiny::tags$p(fpa_screen(if (any(catalogue$complete)) "sea_lead" else "sea_no_full_year")),
       if (any(catalogue$complete)) shiny::tags$div(
         class = "fpa-years",
         lapply(which(catalogue$complete), function(i) {
@@ -27752,6 +27758,7 @@ server <- function(input, output, session) {
     b <- budget_view()
     info <- attr(b, "season")
     if (is.null(info) || !isTRUE(info$on)) return(NULL)
+    if ("offered" %in% names(info) && !length(info$offered)) return(NULL)
     fpa_shiny_season_note(b)
   })
 

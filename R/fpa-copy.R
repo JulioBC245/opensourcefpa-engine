@@ -558,6 +558,11 @@ fpa_copy <- list(
   sea_dropped = c(fr = "Mois laissés de côté, trop différents des autres années : %s.", en = "Months set aside, too different from the other years: %s."),
   sea_dropped_none = c(fr = "Aucun mois n'est assez différent des autres pour être laissé de côté.", en = "No month is different enough from the others to be set aside."),
   sea_need = c(fr = "Aucun exercice coché. Le budget reste plat.", en = "No year ticked. The budget stays flat."),
+  sea_no_full_year = c(
+    fr = "Aucun exercice passé n'a ses 12 mois dans les sources : il n'y a rien à cocher. Le budget garde la forme saisie, mois par mois.",
+    en = "No past year has its 12 months in the sources, so there is nothing to tick. The budget keeps the shape it was entered with, month by month."
+  ),
+  pnl_years_shown = c(fr = "Années affichées sur le graphique", en = "Years shown on the chart"),
   sea_one = c(
     fr = "Un seul exercice : le budget reprend sa forme, mois par mois. Sans une autre année, aucun mois ne peut être écarté.",
     en = "One year only: the budget takes that year's shape, month by month. With no other year, no month can be set aside."
