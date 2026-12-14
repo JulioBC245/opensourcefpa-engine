@@ -1652,13 +1652,40 @@ fpa_copy <- list(
     en = "The margins do not cover the same number of months: %s against %s. Customer and stock days read the month itself."
   ),
   anom_head = c(
-    fr = "%s points au-dessus de %s EUR. Prudent ou ambitieux n'en crée pas : ceci est le compte attendu.",
-    en = "%s points above %s EUR. Cautious or ambitious does not create one: this is the expected statement."
+    fr = "%s points à regarder, chacun au-dessus de %s EUR.",
+    en = "%s points to look at, each above %s EUR."
   ),
   anom_central = c(
-    fr = "Prudent ou ambitieux n'en crée pas : ceci est le compte attendu.",
-    en = "Cautious or ambitious does not create one: this is the expected statement."
+    fr = "Calculés sur la prévision centrale : passer en Prudent ou Ambitieux ne change pas cette liste.",
+    en = "Computed on the central forecast: switching to Cautious or Ambitious does not change this list."
   ),
+  anom_take_title = c(fr = "À retenir", en = "Key points"),
+  anom_take_act = c(
+    fr = "%s : écart de %s en %s.",
+    en = "%s: gap of %s in %s."
+  ),
+  anom_take_act_span = c(
+    fr = "%s : écart de %s sur %s mois, de %s à %s.",
+    en = "%s: gap of %s over %s months, from %s to %s."
+  ),
+  anom_head_none_open = c(
+    fr = "Aucun point ouvert au-dessus de %s EUR. Les autres écarts ont déjà reçu une décision.",
+    en = "No open point above %s EUR. The other gaps already have a decision."
+  ),
+  anom_take_act_ratio = c(
+    fr = "%s : liquidité immédiate de %s x en %s.",
+    en = "%s: cash ratio of %s x in %s."
+  ),
+  anom_take_more = c(fr = "Autres points : %s.", en = "Other points: %s."),
+  anom_head_one = c(
+    fr = "1 point à regarder, au-dessus de %s EUR.",
+    en = "1 point to look at, above %s EUR."
+  ),
+  anom_take_watch = c(fr = "%s écarts à suivre.", en = "%s gaps to follow."),
+  anom_take_watch_one = c(fr = "1 écart à suivre.", en = "1 gap to follow."),
+  anom_take_hold_one = c(fr = "1 contrôle passé.", en = "1 check passed."),
+  anom_take_watch_none = c(fr = "Rien à suivre.", en = "Nothing to follow."),
+  anom_take_hold = c(fr = "%s contrôles passés.", en = "%s checks passed."),
   anom_cat_act = c(fr = "À éclaircir", en = "To clear up"),
   anom_cat_act_line = c(
     fr = "Un chiffre qui peut faire lire le mois de travers : les livres qui ne se tiennent pas, ou un ratio énorme seulement parce que la base est presque nulle.",

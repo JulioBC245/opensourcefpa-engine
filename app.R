@@ -2521,6 +2521,27 @@ fpa_shiny_goal_table <- function(grades, selected_id = "", goal = c("oi", "line"
   )
 }
 
+#' À retenir chips on the Anomalies tab: scroll to the target, open its fold, flash it.
+fpa_shiny_anom_take_js <- function() {
+  "(function(){
+  if (window.fpaAnomTakeBound) return;
+  window.fpaAnomTakeBound = true;
+  document.addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-anom-go]');
+    if (!b) return;
+    var el = document.getElementById(b.getAttribute('data-anom-go'));
+    if (!el) return;
+    var d = el.closest('details');
+    if (d) d.open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('is-flash');
+    void el.offsetWidth;
+    el.classList.add('is-flash');
+    setTimeout(function(){ el.classList.remove('is-flash'); }, 1800);
+  });
+})();"
+}
+
 fpa_shiny_anom_status_lab <- function(status) {
   switch(as.character(status %||% ""),
     journal = fpa_screen("anom_st_journal"),
@@ -17250,6 +17271,23 @@ ui <- bslib::page_navbar(
       .fpa-anom-cat.is-hold h3 { color:#1f4e5f; }
       .fpa-anom-cat .fpa-anom-line { margin:0 0 8px; line-height:1.4; color:#1a2b32; font-size:13.5px; }
       .fpa-anom-cat .fpa-anom-none { margin:0 0 8px; color:#3d4c54; }
+      .fpa-anom-headline { margin:0.2rem 0 2px; font-size:17px; font-weight:700; color:#0f2f3a; line-height:1.35; }
+      .fpa-anom-central { margin:0 0 10px; font-size:12.5px; color:#6b7a80; line-height:1.4; }
+      .fpa-anom-takes { margin:0 0 14px; }
+      .fpa-anom-takes-h { display:block; margin:0 0 6px; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#1f4e5f; }
+      .fpa-anom-takes-row { display:flex; gap:10px; flex-wrap:wrap; align-items:stretch; }
+      .fpa-anom-take { flex:1 1 0; min-width:200px; text-align:left; border:1px solid #d6e1e5; border-radius:8px; background:#fff; padding:8px 12px; cursor:pointer; line-height:1.35; color:#1a2b32; font-size:13.5px; }
+      .fpa-anom-take:hover, .fpa-anom-take:focus-visible { outline:2px solid #1f4e5f; outline-offset:1px; }
+      .fpa-anom-take-k { display:block; font-size:12px; font-weight:700; margin:0 0 2px; }
+      .fpa-anom-take.is-act { border-color:#e0c4c4; background:#fdf8f8; }
+      .fpa-anom-take.is-act .fpa-anom-take-k { color:#8c3a3a; }
+      .fpa-anom-take.is-watch { border-color:#e0cba8; background:#fdf6ea; }
+      .fpa-anom-take.is-watch .fpa-anom-take-k { color:#5a4420; }
+      .fpa-anom-take.is-calm .fpa-anom-take-k, .fpa-anom-take.is-hold .fpa-anom-take-k { color:#5b6b72; }
+      .fpa-anom-take.is-hold, .fpa-anom-take.is-calm { background:#f5f7f8; color:#3d4c54; }
+      @keyframes fpaAnomFlash { 0% { box-shadow:0 0 0 0 rgba(31,78,95,.55); background-color:#e3eef1; } 100% { box-shadow:0 0 0 10px rgba(31,78,95,0); } }
+      .is-flash { animation:fpaAnomFlash 1.6s ease-out; border-radius:8px; }
+      @media (max-width:600px) { .fpa-anom-takes-row { flex-direction:column; } .fpa-anom-take { min-width:0; } }
       .fpa-health table { border-collapse:collapse; width:100%; max-width:920px; font-size:13px; background:#fff; }
       .fpa-health th { text-align:right; background:#1f4e5f; color:#fff; font-weight:600; padding:7px 10px; font-size:12px; }
       .fpa-health th:first-child, .fpa-health td:first-child { text-align:left; }
@@ -29687,6 +29725,7 @@ server <- function(input, output, session) {
       n_hit <- sum(vapply(groups, function(g) length(open_groups(g$id)), integer(1)))
       n_show <- if (identical(id, "hold")) length(groups) else n_hit
       shiny::tags$section(
+        id = paste0("fpa-anom-band-", id),
         class = paste("fpa-anom-cat", paste0("is-", id)),
         shiny::tags$h3(paste0(fpa_screen(title_key), " · ", n_show)),
         shiny::tags$p(class = "fpa-anom-line", line),
@@ -29698,6 +29737,64 @@ server <- function(input, output, session) {
       g$band <- if (sl_n == 0L) "hold" else if (g$id %in% c("books", "ratio")) "act" else "watch"
       g
     })
+    in_band <- function(b) Filter(function(g) identical(g$band, b), placed)
+    band_groups <- function(b) unlist(lapply(in_band(b), function(g) open_groups(g$id)), recursive = FALSE)
+    act_gr <- band_groups("act")
+    n_watch <- length(band_groups("watch"))
+    n_open <- sum(vapply(families, function(g) length(open_groups(g$id)), integer(1)))
+    n_hold <- length(in_band("hold"))
+    chip <- function(kind, label, txt, target) {
+      shiny::tags$button(
+        type = "button", class = paste("fpa-anom-take", paste0("is-", kind)),
+        `data-anom-go` = target,
+        shiny::tags$span(class = "fpa-anom-take-k", label),
+        shiny::tags$span(class = "fpa-anom-take-t", txt)
+      )
+    }
+    act_chip <- if (length(act_gr)) {
+      top_gr <- act_gr[[which.max(vapply(act_gr, function(gr) max(abs(gr$rows$gap), na.rm = TRUE), numeric(1)))]]
+      top <- top_gr$rows[1, , drop = FALSE]
+      fam_title <- fpa_screen(Filter(function(g) identical(g$id, top$family[[1]]), families)[[1]]$title)
+      txt <- if (identical(top$family[[1]], "ratio")) {
+        ratio_txt <- if (abs(top$value[[1]]) >= 100) {
+          format(round(top$value[[1]]), big.mark = " ", scientific = FALSE, trim = TRUE)
+        } else {
+          formatC(top$value[[1]], format = "f", digits = 1, decimal.mark = ",")
+        }
+        fpa_screen("anom_take_act_ratio", fam_title, ratio_txt, when(top$periode[[1]]))
+      } else if (top_gr$n > 1L) {
+        fpa_screen("anom_take_act_span", fam_title, signed(top$gap[[1]]), top_gr$n, when(top_gr$first), when(top_gr$last))
+      } else {
+        fpa_screen("anom_take_act", fam_title, signed(top$gap[[1]]), when(top$periode[[1]]))
+      }
+      if (length(act_gr) > 1L) txt <- paste(txt, fpa_screen("anom_take_more", length(act_gr) - 1L))
+      chip("act", fpa_screen("anom_cat_act"), txt, fpa_anom_row_dom_id(top$family[[1]], top$periode[[1]], top$line_id[[1]]))
+    }
+    watch_chip <- chip(
+      if (n_watch) "watch" else "calm", fpa_screen("anom_cat_watch"),
+      if (n_watch == 1L) fpa_screen("anom_take_watch_one")
+      else if (n_watch) fpa_screen("anom_take_watch", n_watch) else fpa_screen("anom_take_watch_none"),
+      "fpa-anom-band-watch"
+    )
+    hold_chip <- if (n_hold) {
+      chip("hold", fpa_screen("anom_cat_hold"),
+           if (n_hold == 1L) fpa_screen("anom_take_hold_one") else fpa_screen("anom_take_hold", n_hold), "fpa-anom-band-hold")
+    }
+    takeaways <- shiny::div(
+      class = "fpa-anom-takes",
+      role = "group", `aria-label` = fpa_screen("anom_take_title"),
+      shiny::tags$span(class = "fpa-anom-takes-h", fpa_screen("anom_take_title")),
+      shiny::div(class = "fpa-anom-takes-row", act_chip, watch_chip, hold_chip)
+    )
+    headline <- if (n_open == 1L) {
+      fpa_screen("anom_head_one", floor_txt)
+    } else if (n_open) {
+      fpa_screen("anom_head", n_open, floor_txt)
+    } else if (nrow(hits)) {
+      fpa_screen("anom_head_none_open", floor_txt)
+    } else {
+      fpa_screen("anom_head_clear", floor_txt)
+    }
     n_pickable <- sum(vapply(families, function(g) length(fam_groups(g$id)), integer(1)))
     n_decided <- sum(vapply(families, function(g) length(fam_groups(g$id)) - length(open_groups(g$id)), integer(1)))
     act_btn <- function(act, key, icon) {
@@ -29735,9 +29832,12 @@ server <- function(input, output, session) {
     shiny::div(
       class = "fpa-health", id = "fpa-anom-page",
       shiny::tags$style(shiny::HTML(fpa_shiny_anom_css())),
-      shiny::tags$p(style = "margin:0.2rem 0 10px;line-height:1.45;color:#3d4c54;", fpa_screen("anom_central")),
+      shiny::tags$p(class = "fpa-anom-headline", headline),
+      shiny::tags$p(class = "fpa-anom-central", fpa_screen("anom_central")),
+      takeaways,
       bar,
       shiny::tags$script(shiny::HTML(fpa_shiny_anom_js())),
+      shiny::tags$script(shiny::HTML(fpa_shiny_anom_take_js())),
       shiny::div(
         id = "anomaly-folds",
         shiny::div(
