@@ -434,6 +434,17 @@ fpa_rep_html <- function(blocks, meta = list()) {
     ""
   }
   body_blocks <- paste0(vapply(blocks, function(b) fpa_rep_block_html(b, ai_label), ""), collapse = "\n")
+  assumptions <- trimws(as.character(unlist(meta$assumptions %||% character())))
+  assumptions <- unique(assumptions[nzchar(assumptions)])
+  if (length(assumptions)) {
+    body_blocks <- paste0(
+      body_blocks,
+      "\n<section class=\"fpa-rep-block\" data-id=\"assumptions\"><h2>",
+      fpa_rep_esc(as.character(meta$assumptions_title %||% "Hypothèses retenues")), "</h2><ul>",
+      paste0("<li>", vapply(assumptions, fpa_rep_esc, character(1)), "</li>", collapse = ""),
+      "</ul></section>"
+    )
+  }
   script_tag <- if (has_chart && nzchar(plotly_js)) {
     paste0("<script>", plotly_js, "</script>")
   } else {

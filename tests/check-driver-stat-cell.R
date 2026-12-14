@@ -136,7 +136,8 @@ check("a formula cell with no declared formula still explains the check",
       grepl("Ce que ce chiffre mesure", empty_form, fixed = TRUE) &&
         grepl("Quand le chiffre est solide", empty_form, fixed = TRUE) &&
         grepl("Aucune formule d", empty_form, fixed = TRUE) &&
-        grepl("2 %", empty_form, fixed = TRUE) &&
+        grepl("5 %", empty_form, fixed = TRUE) &&
+        grepl("40 %", empty_form, fixed = TRUE) &&
         grepl("Fermer", empty_form, fixed = TRUE))
 
 proved <- row(0.57)
