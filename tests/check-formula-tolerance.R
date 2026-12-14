@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
-# Formula tolerance: validée, utilisable recalée, indicative, à revoir; the
+# Formula tolerance: validée, utilisable, indicative, à revoir; the
 # analyst's choice; the constant-ratio unit hint; the report assumptions.
 # Run from the opensourcefpa-engine root: Rscript tests/check-formula-tolerance.R
 
@@ -45,7 +45,7 @@ f <- run(config)
 row <- function(id, df = f) df[df$id == id, , drop = FALSE]
 
 check("1 % gap is validée and drives", identical(row("f1")$tier, "validee") && isTRUE(row("f1")$verified) && isTRUE(row("f1")$auto))
-check("a stable 10 % gap is recalée and drives with its ratio",
+check("a stable 10 % gap is usable, drives, and keeps its ratio for display",
   identical(row("f2")$tier, "recalee") && isTRUE(row("f2")$stable) && isTRUE(row("f2")$verified) && abs(row("f2")$factor - 1.10) < 1e-9)
 check("an unstable 10 % gap does not drive",
   isFALSE(row("f3")$stable) && isFALSE(row("f3")$verified) && grepl("instable|moves", row("f3")$note))
@@ -99,6 +99,23 @@ tip <- fpa_shiny_formula_tier_sentence(row("f5"), "T5 = A × B")
 check("the à revoir tip says high gap and points at the unit", grepl("Écart élevé", tip) && grepl("4,43 fois", tip))
 check("the choice sentence matches the agreed wording",
   identical(sprintf(fpa_copy$drv_pil_form_choice[["fr"]], "30,0", 11), "Utilisée par choix, écart de 30,0 % sur 11 mois. Gardez-la à l'œil."))
+
+customer <- c(unlist(fpa_copy$drv_formula_switch_note_on), unlist(fpa_copy$drv_pil_form_recal),
+              unlist(fpa_copy$loc_formula_recalee), unlist(fpa_copy$drv_pil_form_unstable), unlist(fpa_copy$drv_ftier_recalee),
+              unlist(fpa_copy[names(fpa_copy) == "drv_stat_formula_bar"][[1]]))
+check("no customer text names the choices file", !any(grepl("formula-choices|config/", customer)))
+check("no customer text says the ratio corrects the formula",
+  !any(grepl("corrige|recalée|recalibrat|corrects", customer)) && grepl("affiché pour information", fpa_copy$drv_pil_form_recal[["fr"]], fixed = TRUE))
+check("the switch note keeps the choice in plain words",
+  grepl("Votre choix est gardé pour les prochains calculs.", fpa_copy$drv_formula_switch_note_on[["fr"]], fixed = TRUE))
+
+chosen_row <- data.frame(series_name = "t4", target_line = "OPEX_OTHER", state_choice = TRUE, state_proved = TRUE,
+                         state_failed = FALSE, state_used = TRUE, evidence_r = NA_real_, independence_r = NA_real_,
+                         independence_status = "not_available", relation = "part_whole", lag_status = "", stringsAsFactors = FALSE)
+pil <- fpa_drv_pillars(chosen_row, g)
+check("a switched-on formula cell shows its tier with the gap", identical(pil$formula$state, "choice") && grepl("^indicative · ", pil$formula$num))
+bil <- fpa_drv_bilan(chosen_row, pil)
+check("a series by choice reads Par choix, not Sans preuve", identical(bil$kind, "chosen") && identical(bil$label, "Par choix"))
 
 cat(sprintf("\n%d passed, %d failed\n", pass, fail))
 if (fail > 0L) quit(status = 1L)

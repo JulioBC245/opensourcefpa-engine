@@ -754,8 +754,9 @@ fpa_formula_tolerance <- function(config = NULL) {
   tol
 }
 
-#' validee (drives as is), recalee (drives with a correction factor when the
-#' gap is stable), indicative (shown only), a_revoir (high gap).
+#' validee (drives as is), recalee (drives when the gap is stable; the
+#' closed-month ratio is shown, not applied), indicative (shown only),
+#' a_revoir (high gap).
 fpa_formula_tier <- function(gap, tol = FPA_FORMULA_TOL) {
   gap <- suppressWarnings(as.numeric(gap))
   out <- rep(NA_character_, length(gap))
