@@ -3018,6 +3018,35 @@ fpa_shiny_calc_pill <- function(g) {
   )
 }
 
+#' Dans le calcul for every grade row: TRUE where the work table shows Oui.
+fpa_shiny_calc_used <- function(grades) {
+  if (is.null(grades) || !nrow(grades)) return(logical())
+  vapply(seq_len(nrow(grades)), function(i) {
+    identical(fpa_shiny_calc_pill(grades[i, , drop = FALSE])$kind, "yes")
+  }, logical(1))
+}
+
+#' One map card per series name. A row the forecast reads wins, then the stronger tier.
+fpa_shiny_map_pick <- function(grades) {
+  empty <- data.frame(series_id = character(), series_name = character(), used = logical(), label = character(), stringsAsFactors = FALSE)
+  if (is.null(grades) || !nrow(grades)) return(empty)
+  used <- fpa_shiny_calc_used(grades)
+  label <- vapply(seq_len(nrow(grades)), function(i) as.character(fpa_shiny_calc_pill(grades[i, , drop = FALSE])$label), character(1))
+  key <- vapply(as.character(grades$series_name), fpa_shiny_bottom_label, character(1))
+  tier <- if ("tier" %in% names(grades)) as.character(grades$tier) else rep("", nrow(grades))
+  rank <- match(tier, c("mechanism", "confirmed", "watch"))
+  rank[is.na(rank)] <- 4L
+  ord <- order(!used, rank, seq_len(nrow(grades)))
+  idx <- sort(ord[!duplicated(key[ord])])
+  data.frame(
+    series_id = as.character(grades$series_id[idx]),
+    series_name = as.character(grades$series_name[idx]),
+    used = used[idx],
+    label = label[idx],
+    stringsAsFactors = FALSE
+  )
+}
+
 fpa_drv_stat_fill <- function(key, ...) {
   args <- lapply(list(...), function(x) {
     x <- as.character(x %||% "")
@@ -4299,6 +4328,9 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
   heat_euro <- fpa_driver_map_heat(grades, "euro")
   flags <- fpa_driver_map_flags(grades)
   links <- fpa_driver_map_links(grades)
+  pick <- fpa_shiny_map_pick(grades)
+  links <- links[as.character(links$series_id) %in% pick$series_id, , drop = FALSE]
+  used_of <- stats::setNames(pick$used, pick$series_id)
   if ("tier" %in% names(grades)) {
     links$tier <- as.character(grades$tier)[match(as.character(links$series_id), as.character(grades$series_id))]
   }
@@ -4585,16 +4617,9 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     t <- unname(tier_of[[as.character(sid)]])
     if (length(t) != 1L || is.na(t)) "" else as.character(t)
   }
-  kept_n <- if (nrow(links)) {
-    sum(vapply(as.character(links$series_id), function(sid) sid_tier(sid) %in% c("mechanism", "confirmed"), logical(1)))
-  } else {
-    0L
-  }
-  watch_n <- if (nrow(links)) {
-    sum(vapply(as.character(links$series_id), function(sid) identical(sid_tier(sid), "watch"), logical(1)))
-  } else {
-    0L
-  }
+  link_used <- unname(used_of[as.character(links$series_id)]) %in% TRUE
+  kept_n <- sum(link_used)
+  watch_n <- sum(!link_used)
   pal_of <- function(tier) {
     if (identical(tier, "mechanism")) {
       return(list(fill = "#e6f1f4", stroke = "#1f4e5f", fg = "#0f2f3a", sub = "#1f4e5f"))
@@ -4653,7 +4678,7 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     n <- nrow(weight_rows(ln))
     if (n) 56 + 18 + 20 * n else 56
   }
-  is_idle <- function(g) weight_ok && !(as.character(g$series_name) %in% as.character(weight$summary$id))
+  is_idle <- function(g) !(unname(used_of[as.character(g$series_id)]) %in% TRUE)
   idle_cls <- function(g) if (is_idle(g)) " is-idle" else ""
   if (nrow(links)) {
     lns <- unique(as.character(links$target_line))
@@ -5081,13 +5106,17 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
       .fpa-graph-wrap {
         background:#f4f8f9; border:1px solid #d6e1e5; border-radius:12px; padding:10px 12px 8px;
       }
-      .fpa-graph-tools { display:flex; gap:8px; align-items:center; margin:0 0 4px; color:#5c6b73; font-size:12.5px; }
+      .fpa-graph-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 4px; color:#5c6b73; font-size:12.5px; }
+      @media (max-width: 520px) {
+        .fpa-graph-pan { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .fpa-graph-pan .fpa-drv-svg { width:900px; max-width:none; }
+      }
       .fpa-g-legend { display:flex; flex-wrap:wrap; gap:14px; margin:2px 2px 0; font-size:12.5px; color:#3d4c54; }
       .fpa-g-legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
       #fpaGraph.is-dim .fpa-g-edge, #fpaGraph.is-dim .fpa-g-card, #fpaGraph.is-dim .fpa-g-out, #fpaGraph.is-dim .fpa-g-final, #fpaGraph.is-dim .fpa-g-sink, #fpaGraph.is-dim .fpa-g-gate { opacity:0.16; }
       #fpaGraph.is-dim .is-on { opacity:1; }
-      #fpaGraph.is-kept .fpa-g-card[data-tier='watch']:not(.is-on),
-      #fpaGraph.is-kept .fpa-g-edge[data-tier='watch']:not(.is-on) { opacity:0.16; }
+      #fpaGraph.is-kept .fpa-g-card.is-idle:not(.is-on),
+      #fpaGraph.is-kept .fpa-g-edge.is-idle:not(.is-on) { opacity:0.12; }
       .fpa-g-card, .fpa-g-out, .fpa-g-gate, .fpa-g-sink { cursor:pointer; }
       .fpa-g-box { display:none; margin:8px 2px 4px; }
       .fpa-g-box.is-open { display:block; }
@@ -5216,20 +5245,23 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
                 shiny::tags$span(fpa_screen("drv_map_kept", kept_n))
               ),
               shiny::tags$span(fpa_screen("drv_map_click")),
-              if (watch_n > 0L) shiny::tags$span(id = "fpaGraphKeptNote", hidden = "hidden", fpa_screen("drv_map_kept_note"))
+              if (watch_n > 0L) shiny::tags$span(id = "fpaGraphKeptNote", hidden = "hidden", fpa_screen("drv_map_used_note"))
             ),
-            shiny::tags$svg(
-              id = "fpaGraph",
-              class = "fpa-drv-svg",
-              viewBox = sprintf("0 0 %d %d", as.integer(plot_w), as.integer(svg_h)),
-              role = "img",
-              `aria-label` = fpa_screen("loc_series_cards"),
-              shiny::tags$text(x = left_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("loc_series_col")),
-              shiny::tags$text(x = line_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("close_drift_lines")),
-              shiny::tags$text(x = mb_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("loc_subtotals")),
-              shiny::tags$text(x = oi_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("drv_h_result")),
-              svg_edges, final_edges, chain_edges, absorb_nodes, svg_euros, final_tags, chain_tags,
-              left_nodes, right_nodes, gate_nodes, oi_node
+            shiny::div(
+              class = "fpa-graph-pan",
+              shiny::tags$svg(
+                id = "fpaGraph",
+                class = "fpa-drv-svg",
+                viewBox = sprintf("0 0 %d %d", as.integer(plot_w), as.integer(svg_h)),
+                role = "img",
+                `aria-label` = fpa_screen("loc_series_cards"),
+                shiny::tags$text(x = left_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("loc_series_col")),
+                shiny::tags$text(x = line_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("close_drift_lines")),
+                shiny::tags$text(x = mb_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("loc_subtotals")),
+                shiny::tags$text(x = oi_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("drv_h_result")),
+                svg_edges, final_edges, chain_edges, absorb_nodes, svg_euros, final_tags, chain_tags,
+                left_nodes, right_nodes, gate_nodes, oi_node
+              )
             ),
             fpa_shiny_graph_box(grades),
             shiny::div(
@@ -5243,15 +5275,17 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
                 fpa_screen("drv_map_legend_absorb")
               )
             ),
-            if (weight_ok) {
-              idle <- unique(vapply(
-                as.character(links$series_name)[vapply(seq_len(nrow(links)), function(i) is_idle(links[i, , drop = FALSE]), logical(1))],
-                fpa_shiny_bottom_label, character(1)
-              ))
-              shiny::tags$p(
+            {
+              no_lab <- fpa_screen("drv_calc_no")
+              out <- pick[!pick$used & pick$series_id %in% as.character(links$series_id), , drop = FALSE]
+              idle <- vapply(seq_len(nrow(out)), function(i) {
+                nm <- fpa_shiny_bottom_label(out$series_name[[i]])
+                if (identical(out$label[[i]], no_lab)) nm else paste0(nm, " (", out$label[[i]], ")")
+              }, character(1))
+              if (weight_ok || length(idle)) shiny::tags$p(
                 class = "fpa-wt-note", style = "margin:6px 2px 0;",
-                fpa_screen("wt_map_lines"),
-                if (length(idle)) paste0(" ", fpa_screen("wt_map_idle", paste(idle, collapse = ", ")))
+                if (weight_ok) fpa_screen("wt_map_lines"),
+                if (length(idle)) paste0(if (weight_ok) " " else "", fpa_screen("drv_map_out", paste(idle, collapse = ", ")))
               )
             }
           ),

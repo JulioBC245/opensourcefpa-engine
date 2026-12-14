@@ -5103,6 +5103,14 @@ fpa_copy <- list(
     fr = "La veille passe au second plan. Mécanisme et confirmé restent nets.",
     en = "Watch series fade. Mechanism and confirmed stay sharp."
   ),
+  drv_map_used_note = c(
+    fr = "Seules les séries marquées Oui dans le calcul restent nettes.",
+    en = "Only the series marked Yes in the calculation stay sharp."
+  ),
+  drv_map_out = c(
+    fr = "Hors du calcul, cartes estompées : %s.",
+    en = "Out of the calculation, faded cards: %s."
+  ),
   wt_fold = c(fr = "Poids de chaque levier sur le résultat d'exploitation", en = "Weight of each lever on operating income"),
   wt_lead = c(
     fr = "Chaque levier bouge seul, de −30 %% à +30 %% par tranche de 10 %%, sur les %s mois ouverts (%s à %s). Les autres leviers restent à la prévision. Base : %s EUR de résultat d'exploitation sur ces mois. La règle est celle des colonnes prudent et ambitieux.",
