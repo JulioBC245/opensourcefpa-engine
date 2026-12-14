@@ -6637,10 +6637,144 @@ fpa_shiny_hist_rev <- function(config, paths) {
   out
 }
 
-fpa_shiny_year_on <- function(year, current, input) {
+fpa_shiny_year_on <- function(year, current, input, default = NULL) {
   val <- input[[paste0("pnl_year_", year)]]
-  if (is.null(val)) return(identical(as.character(year), as.character(current)))
+  if (is.null(val)) {
+    if (!is.null(default)) return(isTRUE(default))
+    return(identical(as.character(year), as.character(current)))
+  }
   isTRUE(val)
+}
+
+#' Revenue of each closed year before the monthly books start: one annual
+#' column, or the sum of twelve months. Years with fewer months are left out.
+fpa_pnl_closed_year_rev <- function(pnl, before) {
+  if (is.null(pnl) || !nrow(pnl) || !all(c("periode", "REV") %in% names(pnl))) return(numeric(0))
+  per <- substr(as.character(pnl$periode), 1, 7)
+  rev <- suppressWarnings(as.numeric(pnl$REV))
+  keep <- grepl("^[0-9]{4}-[0-9]{2}$", per) & is.finite(rev) & substr(per, 1, 4) < as.character(before)
+  per <- per[keep]
+  rev <- rev[keep]
+  out <- numeric(0)
+  for (y in sort(unique(substr(per, 1, 4)))) {
+    hit <- startsWith(per, y)
+    months <- unique(per[hit])
+    if (length(months) == 1L && identical(months, paste0(y, "-12"))) {
+      out[[y]] <- sum(rev[hit])
+    } else if (length(months) == 12L) {
+      out[[y]] <- sum(rev[hit])
+    }
+  }
+  out
+}
+
+#' Cumulative revenue per calendar year, restarting each January.
+#' Closed months are banked; open months carry the low-to-high ribbon; the
+#' budget is drawn only on months that have one.
+fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = character(), today = Sys.Date()) {
+  months <- as.character(months)
+  month_end <- function(p) {
+    d <- as.Date(paste0(p, "-01"))
+    seq(d, by = "month", length.out = 2L)[[2]] - 1
+  }
+  out <- list()
+  for (y in sort(unique(substr(months, 1, 4)))) {
+    idx <- which(startsWith(months, y))
+    year_start <- as.Date(paste0(y, "-01-01"))
+    cum_b <- 0
+    cum_lo <- 0
+    cum_hi <- 0
+    cum_bud <- 0
+    bank_x <- as.Date(character())
+    bank_y <- numeric()
+    fan_x <- as.Date(character())
+    fan_c <- numeric()
+    fan_lo <- numeric()
+    fan_hi <- numeric()
+    bud_x <- as.Date(character())
+    bud_y <- numeric()
+    for (i in idx) {
+      end_i <- month_end(months[[i]])
+      b <- if (is.finite(path_m[[i]])) path_m[[i]] else 0
+      lo <- if (is.finite(low_m[[i]])) low_m[[i]] else b
+      hi <- if (is.finite(high_m[[i]])) high_m[[i]] else b
+      role <- fpa_cone_month_role(months[[i]], open, today)
+      if (identical(role, "bank")) {
+        cum_b <- cum_b + b
+        cum_lo <- cum_b
+        cum_hi <- cum_b
+        bank_x <- c(bank_x, end_i)
+        bank_y <- c(bank_y, cum_b)
+      } else {
+        if (identical(role, "split")) {
+          start_i <- as.Date(paste0(months[[i]], "-01"))
+          span <- as.numeric(end_i - start_i) + 1
+          done <- max(0, as.numeric(today - start_i))
+          u <- if (span > 0) (span - done) / span else 0
+          cum_b <- cum_b + b * (1 - u)
+          cum_lo <- cum_b
+          cum_hi <- cum_b
+          bank_x <- c(bank_x, today)
+          bank_y <- c(bank_y, cum_b)
+          fan_x <- c(fan_x, today)
+          fan_c <- c(fan_c, cum_b)
+          fan_lo <- c(fan_lo, cum_b)
+          fan_hi <- c(fan_hi, cum_b)
+          cum_b <- cum_b + b * u
+          cum_lo <- cum_lo + lo * u
+          cum_hi <- cum_hi + hi * u
+        } else {
+          if (!length(fan_x)) {
+            fan_x <- if (length(bank_x)) bank_x[[length(bank_x)]] else as.Date(paste0(months[[i]], "-01"))
+            fan_c <- cum_b
+            fan_lo <- cum_lo
+            fan_hi <- cum_hi
+          }
+          cum_b <- cum_b + b
+          cum_lo <- cum_lo + lo
+          cum_hi <- cum_hi + hi
+        }
+        fan_x <- c(fan_x, end_i)
+        fan_c <- c(fan_c, cum_b)
+        fan_lo <- c(fan_lo, cum_lo)
+        fan_hi <- c(fan_hi, cum_hi)
+      }
+      if (is.finite(bud_m[[i]])) {
+        cum_bud <- cum_bud + bud_m[[i]]
+        bud_x <- c(bud_x, end_i)
+        bud_y <- c(bud_y, cum_bud)
+      }
+    }
+    first_jan <- identical(substr(months[[idx[[1]]]], 6, 7), "01")
+    if (first_jan && length(bank_x) && bank_x[[1]] > year_start) {
+      bank_x <- c(year_start, bank_x)
+      bank_y <- c(0, bank_y)
+    }
+    if (length(bud_x) && identical(format(bud_x[[1]], "%m"), "01")) {
+      bud_x <- c(year_start, bud_x)
+      bud_y <- c(0, bud_y)
+    }
+    out[[y]] <- list(
+      bank_x = bank_x, bank_y = bank_y, fan_x = fan_x, fan_c = fan_c, fan_lo = fan_lo, fan_hi = fan_hi,
+      bud_x = bud_x, bud_y = bud_y, last = months[[idx[[length(idx)]]]]
+    )
+  }
+  out
+}
+
+#' Month ticks for a window: every month up to a year, then every second,
+#' third or sixth month. January carries its year once the window spans two.
+fpa_pnl_cone_ticks <- function(months) {
+  months <- as.character(months)
+  n <- length(months)
+  if (!n) return(list(at = character(), text = character()))
+  every <- if (n <= 13L) 1L else if (n <= 25L) 2L else if (n <= 37L) 3L else 6L
+  m <- as.integer(substr(months, 6, 7))
+  keep <- ((m - 1L) %% every) == 0L
+  multi <- length(unique(substr(months, 1, 4))) > 1L
+  text <- vapply(months, fpa_shiny_month_short, character(1), USE.NAMES = FALSE)
+  if (multi) text[m == 1L] <- paste(text[m == 1L], substr(months[m == 1L], 1, 4))
+  list(at = months[keep], text = text[keep])
 }
 
 #' Question and menu under the budget bar when that file does not cover the open exercise.
@@ -27547,11 +27681,19 @@ server <- function(input, output, session) {
     year <- fpa_pnl_cone_year(fin$pnl, open)
     if (!nzchar(year)) return(NULL)
     hist <- fpa_shiny_hist_rev(p$config, p$paths)
-    years <- sort(unique(c(names(hist), year)))
+    pers <- as.character(fin$pnl$periode)
+    data_years <- sort(unique(substr(pers, 1, 4)))
+    past <- sort(unique(c(names(hist), names(pnl_closed_years()))))
+    past <- setdiff(past, data_years)
     shiny::div(
       class = "fpa-years",
-      lapply(years, function(y) {
-        shiny::checkboxInput(paste0("pnl_year_", y), y, value = identical(y, year))
+      lapply(past, function(y) {
+        shiny::checkboxInput(paste0("pnl_year_", y), y, value = FALSE)
+      }),
+      lapply(data_years, function(y) {
+        last <- max(pers[startsWith(pers, y)])
+        lab <- if (substr(last, 6, 7) != "12") fpa_screen("pnl_year_to", y, fpa_shiny_month_short(last)) else y
+        shiny::checkboxInput(paste0("pnl_year_", y), lab, value = TRUE)
       }),
       shiny::checkboxInput("pnl_show_budget", fpa_screen("pnl_budget_toggle"), value = TRUE)
     )
@@ -27647,10 +27789,28 @@ server <- function(input, output, session) {
         )
       }
     }
+    all_months <- as.character(v$base$periode %||% character())
+    span_in <- as.character(input$pnl_span %||% "12")
+    start_in <- input$pnl_start
+    if (is.null(start_in) || !nzchar(as.character(start_in)[1])) {
+      start_in <- fpa_pnl_window_start(all_months, pack()$config, v$status, span_in)
+    }
+    win <- fpa_shiny_pnl_window(all_months, span_in, start_in)
+    win_txt <- if (length(win)) {
+      fpa_screen("pnl_cone_window", fpa_ym_fr(win[[1]]), fpa_ym_fr(win[[length(win)]]))
+    } else {
+      ""
+    }
+    closed <- names(pnl_closed_years())
+    closed_txt <- if (length(closed)) {
+      fpa_screen("pnl_cone_closed_note", paste(closed, collapse = ", "))
+    } else {
+      ""
+    }
     shiny::tagList(
       shiny::tags$p(
         style = "margin:4px 0 10px;line-height:1.4;color:#3d4c54;font-size:13px;",
-        caption
+        paste(c(win_txt, caption, closed_txt)[nzchar(c(win_txt, caption, closed_txt))], collapse = " ")
       ),
       local({
         p <- pack()
@@ -27687,6 +27847,17 @@ server <- function(input, output, session) {
     )
   })
 
+  pnl_closed_years <- shiny::reactive({
+    p <- pack()
+    pers <- as.character(p$finance$pnl$periode %||% character())
+    if (!length(pers)) return(numeric(0))
+    pnl <- tryCatch({
+      rd <- fpa_read_financial_source(p$config, "pnl_actuals")
+      if (!isTRUE(rd$ok) || is.null(rd$mapped) || !nrow(rd$mapped)) NULL else fpa_build_pnl(rd$mapped)
+    }, error = function(e) NULL)
+    fpa_pnl_closed_year_rev(pnl, min(substr(pers, 1, 4)))
+  })
+
   if (FPA_HAS_PLOTLY) {
     fig_pnl_cone <- shiny::reactive({
       v <- pnl_view()
@@ -27694,177 +27865,130 @@ server <- function(input, output, session) {
       today <- Sys.Date()
       year <- fpa_pnl_cone_year(v$base, v$open)
       if (!nzchar(year)) return(plotly::plotly_empty())
-      months <- as.character(v$base$periode[startsWith(as.character(v$base$periode), year)])
-      if (!length(months)) return(plotly::plotly_empty())
+      all_months <- as.character(v$base$periode)
+      span_in <- as.character(input$pnl_span %||% "12")
+      start_in <- input$pnl_start
+      if (is.null(start_in) || !nzchar(as.character(start_in)[1])) {
+        start_in <- fpa_pnl_window_start(all_months, pack()$config, v$status, span_in)
+      }
+      win <- fpa_shiny_pnl_window(all_months, span_in, start_in)
+      if (!length(win)) return(plotly::plotly_empty())
       month_end <- function(p) {
         d <- as.Date(paste0(p, "-01"))
         seq(d, by = "month", length.out = 2L)[[2]] - 1
       }
-      ends <- as.Date(vapply(months, function(p) as.character(month_end(p)), character(1)))
-      year_start <- as.Date(paste0(year, "-01-01"))
-      year_end <- seq(year_start, by = "year", length.out = 2L)[[2]]
-      grid_starts <- seq(year_start, by = "month", length.out = 12L)
-      grid_next <- c(grid_starts[-1], year_end)
-      grid_mids <- grid_starts + as.numeric(grid_next - grid_starts) / 2
-      grid_bounds <- c(grid_starts, year_end)
-      rev_of <- function(df) suppressWarnings(as.numeric(df$REV[match(months, df$periode)]))
-      path_m <- rev_of(v$pnl)
-      low_m <- rev_of(v$low)
-      high_m <- rev_of(v$high)
-      bud_m <- rep(NA_real_, length(months))
+      win_start <- as.Date(paste0(win[[1]], "-01"))
+      win_end <- month_end(win[[length(win)]])
+      grid_starts <- as.Date(paste0(win, "-01"))
+      grid_bounds <- c(grid_starts, win_end + 1)
+      rev_of <- function(df) suppressWarnings(as.numeric(df$REV[match(all_months, df$periode)]))
+      bud_m <- rep(NA_real_, length(all_months))
       if (!is.null(v$budget) && nrow(v$budget) && "functional_label" %in% names(v$budget)) {
         sl <- v$budget[as.character(v$budget$functional_label) == "REV", , drop = FALSE]
-        bud_m <- suppressWarnings(as.numeric(sl$montant[match(months, as.character(sl$periode))]))
+        bud_m <- suppressWarnings(as.numeric(sl$montant[match(all_months, as.character(sl$periode))]))
       }
       # A closed month is banked. An open month stays in the ribbon,
       # even when its last calendar day is already past.
-      cum_b <- 0
-      cum_lo <- 0
-      cum_hi <- 0
-      cum_bud <- 0
-      bank_x <- as.Date(character())
-      bank_y <- numeric()
-      fan_x <- as.Date(character())
-      fan_c <- numeric()
-      fan_lo <- numeric()
-      fan_hi <- numeric()
-      bud_x <- as.Date(character())
-      bud_y <- numeric()
-      for (i in seq_along(months)) {
-        end_i <- ends[[i]]
-        b <- if (is.finite(path_m[[i]])) path_m[[i]] else 0
-        lo <- if (is.finite(low_m[[i]])) low_m[[i]] else b
-        hi <- if (is.finite(high_m[[i]])) high_m[[i]] else b
-        role <- fpa_cone_month_role(months[[i]], v$open, today)
-        if (identical(role, "bank")) {
-          cum_b <- cum_b + b
-          cum_lo <- cum_b
-          cum_hi <- cum_b
-          bank_x <- c(bank_x, end_i)
-          bank_y <- c(bank_y, cum_b)
-        } else if (identical(role, "split")) {
-          start_i <- as.Date(paste0(months[[i]], "-01"))
-          span <- as.numeric(end_i - start_i) + 1
-          done <- max(0, as.numeric(today - start_i))
-          u <- if (span > 0) (span - done) / span else 0
-          banked_bit <- b * (1 - u)
-          cum_b <- cum_b + banked_bit
-          cum_lo <- cum_b
-          cum_hi <- cum_b
-          bank_x <- c(bank_x, today)
-          bank_y <- c(bank_y, cum_b)
-          fan_x <- c(fan_x, today)
-          fan_c <- c(fan_c, cum_b)
-          fan_lo <- c(fan_lo, cum_b)
-          fan_hi <- c(fan_hi, cum_b)
-          cum_b <- cum_b + b * u
-          cum_lo <- cum_lo + lo * u
-          cum_hi <- cum_hi + hi * u
-          fan_x <- c(fan_x, end_i)
-          fan_c <- c(fan_c, cum_b)
-          fan_lo <- c(fan_lo, cum_lo)
-          fan_hi <- c(fan_hi, cum_hi)
-        } else {
-          cum_b <- cum_b + b
-          cum_lo <- cum_lo + lo
-          cum_hi <- cum_hi + hi
-          fan_x <- c(fan_x, end_i)
-          fan_c <- c(fan_c, cum_b)
-          fan_lo <- c(fan_lo, cum_lo)
-          fan_hi <- c(fan_hi, cum_hi)
-        }
-        if (is.finite(bud_m[[i]])) {
-          cum_bud <- cum_bud + bud_m[[i]]
-          bud_x <- c(bud_x, end_i)
-          bud_y <- c(bud_y, cum_bud)
-        }
+      cones <- fpa_pnl_cone_years(all_months, rev_of(v$pnl), rev_of(v$low), rev_of(v$high), bud_m, v$open, today)
+      inside <- function(x) !is.na(x) & x >= win_start & x <= win_end + 1
+      clip <- function(x, ...) {
+        keep <- inside(x)
+        c(list(x = x[keep]), lapply(list(...), function(y) y[keep]))
       }
-      if (length(bank_x) && bank_x[[1]] > year_start && identical(format(bank_x[[1]], "%m"), "01")) {
-        bank_x <- c(year_start, bank_x)
-        bank_y <- c(0, bank_y)
-      }
-      if (length(bud_x) && bud_x[[1]] > year_start && identical(format(bud_x[[1]], "%m"), "01")) {
-        bud_x <- c(year_start, bud_x)
-        bud_y <- c(0, bud_y)
-      }
-      if (!length(fan_x)) {
-        fan_x <- bank_x
-        fan_c <- bank_y
-        fan_lo <- bank_y
-        fan_hi <- bank_y
-      }
-      mid_lo <- fan_c - 0.5 * (fan_c - fan_lo)
-      mid_hi <- fan_c + 0.5 * (fan_hi - fan_c)
       eur <- function(x) format(round(x), big.mark = " ", scientific = FALSE, trim = TRUE)
-      hover <- paste0(
-        "<b>", format(fan_x, "%d %b %Y"), "</b><br>",
-        vapply(seq_along(fan_c), function(i) {
-          paste(
-            fpa_screen("cone_hover_line", eur(fan_c[[i]])),
-            fpa_screen("cone_hover_band", eur(fan_lo[[i]]), eur(fan_hi[[i]])),
-            sep = "<br>"
-          )
-        }, character(1))
-      )
       chart <- plotly::plot_ly()
-      show_year <- fpa_shiny_year_on(year, year, input)
-      if (show_year) {
-        chart <- plotly::add_ribbons(
-          chart, x = fan_x, ymin = fan_lo, ymax = fan_hi,
-          name = fpa_screen("cone_legend_band"), line = list(width = 0),
-          fillcolor = "rgba(31,78,95,0.12)", hoverinfo = "skip"
-        )
-        chart <- plotly::add_ribbons(
-          chart, x = fan_x, ymin = mid_lo, ymax = mid_hi,
-          name = fpa_screen("cone_legend_mid"), line = list(width = 0),
-          fillcolor = "rgba(31,78,95,0.28)", hoverinfo = "skip"
-        )
-        chart <- plotly::add_trace(
-          chart, x = fan_x, y = fan_c, type = "scatter", mode = "lines",
-          name = fpa_screen("cone_legend_line", year), line = list(color = "#1f4e5f", width = 2, dash = "dot"),
-          text = hover, hoverinfo = "text"
-        )
-        if (length(bank_x)) {
+      win_years <- unique(substr(win, 1, 4))
+      band_shown <- FALSE
+      bud_shown <- FALSE
+      show_budget <- input[["pnl_show_budget"]]
+      if (is.null(show_budget)) show_budget <- TRUE
+      cone_fan <- list(x = as.Date(character()), c = numeric())
+      for (y in intersect(names(cones), win_years)) {
+        if (!fpa_shiny_year_on(y, year, input, default = TRUE)) next
+        s <- cones[[y]]
+        f <- clip(s$fan_x, s$fan_c, s$fan_lo, s$fan_hi)
+        if (identical(y, year)) cone_fan <- list(x = s$fan_x, c = s$fan_c)
+        if (length(f$x)) {
+          fc <- f[[2]]
+          flo <- f[[3]]
+          fhi <- f[[4]]
+          mid_lo <- fc - 0.5 * (fc - flo)
+          mid_hi <- fc + 0.5 * (fhi - fc)
+          hover <- paste0(
+            "<b>", format(f$x, "%d %b %Y"), "</b><br>",
+            vapply(seq_along(fc), function(i) {
+              paste(
+                fpa_screen("cone_hover_line", eur(fc[[i]])),
+                fpa_screen("cone_hover_band", eur(flo[[i]]), eur(fhi[[i]])),
+                sep = "<br>"
+              )
+            }, character(1))
+          )
+          chart <- plotly::add_ribbons(
+            chart, x = f$x, ymin = flo, ymax = fhi,
+            name = fpa_screen("cone_legend_band"), legendgroup = "band", showlegend = !band_shown,
+            line = list(width = 0), fillcolor = "rgba(31,78,95,0.12)", hoverinfo = "skip"
+          )
+          chart <- plotly::add_ribbons(
+            chart, x = f$x, ymin = mid_lo, ymax = mid_hi,
+            name = fpa_screen("cone_legend_mid"), legendgroup = "mid", showlegend = !band_shown,
+            line = list(width = 0), fillcolor = "rgba(31,78,95,0.28)", hoverinfo = "skip"
+          )
+          band_shown <- TRUE
           chart <- plotly::add_trace(
-            chart, x = bank_x, y = bank_y, type = "scatter", mode = "lines",
-            name = paste("Réalisé", year), line = list(color = "#16302b", width = 3),
+            chart, x = f$x, y = fc, type = "scatter", mode = "lines",
+            name = fpa_screen("cone_legend_line", y), legendgroup = y,
+            line = list(color = "#1f4e5f", width = 2, dash = "dot"),
+            text = hover, hoverinfo = "text"
+          )
+        }
+        bk <- clip(s$bank_x, s$bank_y)
+        if (length(bk$x)) {
+          chart <- plotly::add_trace(
+            chart, x = bk$x, y = bk[[2]], type = "scatter", mode = "lines",
+            name = paste("Réalisé", y), legendgroup = y,
+            line = list(color = "#0f2f3a", width = 3),
             hoverinfo = "x+y"
           )
         }
-      }
-      show_budget <- input[["pnl_show_budget"]]
-      if (is.null(show_budget)) show_budget <- TRUE
-      if (isTRUE(show_budget) && length(bud_x) && any(is.finite(bud_y))) {
-        chart <- plotly::add_trace(
-          chart, x = bud_x, y = bud_y, type = "scatter", mode = "lines",
-          name = "Budget voté", line = list(color = "#e67e22", width = 2, dash = "dash")
-        )
+        bd <- clip(s$bud_x, s$bud_y)
+        if (isTRUE(show_budget) && length(bd$x) && any(is.finite(bd[[2]]))) {
+          chart <- plotly::add_trace(
+            chart, x = bd$x, y = bd[[2]], type = "scatter", mode = "lines",
+            name = "Budget voté", legendgroup = "budget", showlegend = !bud_shown,
+            line = list(color = "#e67e22", width = 2, dash = "dash")
+          )
+          bud_shown <- TRUE
+        }
       }
       hist_years <- fpa_shiny_hist_rev(pack()$config, pack()$paths)
+      cone_months <- all_months[startsWith(all_months, year)]
+      cone_ends <- as.Date(vapply(cone_months, function(p) as.character(month_end(p)), character(1)))
+      cone_start <- as.Date(paste0(year, "-01-01"))
       prior <- sort(setdiff(names(hist_years), year))
-      for (k in seq_along(prior)) {
-        y <- prior[[k]]
-        if (!fpa_shiny_year_on(y, year, input)) next
+      for (y in prior) {
+        if (!fpa_shiny_year_on(y, year, input, default = FALSE)) next
         monthly <- hist_years[[y]]
         x <- as.Date(character())
         yv <- numeric()
         cum <- 0
-        started <- FALSE
         first_m <- ""
-        for (i in seq_along(months)) {
-          key <- sprintf("%s-%s", y, substr(months[[i]], 6, 7))
+        for (i in seq_along(cone_months)) {
+          key <- sprintf("%s-%s", y, substr(cone_months[[i]], 6, 7))
           val <- unname(monthly[key])
           if (!length(val) || is.na(val) || !is.finite(val)) next
-          if (!started) first_m <- substr(key, 6, 7)
-          started <- TRUE
+          if (!nzchar(first_m)) first_m <- substr(key, 6, 7)
           cum <- cum + val
-          x <- c(x, ends[[i]])
+          x <- c(x, cone_ends[[i]])
           yv <- c(yv, cum)
         }
-        if (identical(first_m, "01") && length(x) && x[[1]] > year_start) {
-          x <- c(year_start, x)
+        if (identical(first_m, "01") && length(x) && x[[1]] > cone_start) {
+          x <- c(cone_start, x)
           yv <- c(0, yv)
         }
+        keep <- inside(x)
+        x <- x[keep]
+        yv <- yv[keep]
         if (length(x) < 2L) next
         label <- y
         if (!identical(first_m, "01")) label <- paste0(y, " (dès ", fpa_chain_month_fr(as.integer(first_m)), ")")
@@ -27875,17 +27999,31 @@ server <- function(input, output, session) {
           hoverinfo = "x+y"
         )
       }
+      closed <- pnl_closed_years()
+      for (y in setdiff(names(closed), names(hist_years))) {
+        if (!fpa_shiny_year_on(y, year, input, default = FALSE)) next
+        total <- closed[[y]]
+        tip <- fpa_screen("pnl_cone_closed_ref_tip", y, eur(total))
+        chart <- plotly::add_trace(
+          chart, x = c(win_start, win_end), y = c(total, total), type = "scatter", mode = "lines",
+          name = fpa_screen("pnl_cone_closed_ref", y),
+          line = list(color = fpa_shiny_year_color(y), width = 1.6, dash = "dot"),
+          text = c(tip, tip), hoverinfo = "text"
+        )
+      }
       if (isTRUE(manual_show())) {
         cur <- tryCatch(fpa_manual_read(pack()$config), error = function(e) NULL)
         dfm <- if (is.null(cur)) NULL else fpa_manual_active(cur$data)
         if (!is.null(dfm) && nrow(dfm)) {
+          fan_x <- cone_fan$x
+          fan_c <- cone_fan$c
           xs <- as.Date(character())
           ys <- numeric()
           tips <- character()
           syms <- character()
           for (i in seq_len(nrow(dfm))) {
             d <- fpa_manual_parse_date(dfm$date_effet[[i]])
-            if (!is.finite(d) || format(d, "%Y") != year) next
+            if (!is.finite(d) || format(d, "%Y") != year || !inside(d)) next
             per <- format(d, "%Y-%m")
             me <- month_end(per)
             j <- if (length(fan_x)) match(as.character(me), as.character(fan_x)) else NA_integer_
@@ -27918,16 +28056,31 @@ server <- function(input, output, session) {
           }
         }
       }
-      today_in <- today >= year_start && today < year_end
       month_end_today <- month_end(format(today, "%Y-%m"))
+      today_in <- today >= win_start && today <= win_end
+      jan <- grid_starts[format(grid_starts, "%m") == "01" & grid_starts > win_start]
       shapes <- lapply(grid_bounds, function(b) {
         list(
           type = "line", x0 = b, x1 = b, y0 = 0, y1 = 1, yref = "paper",
           line = list(color = "#e6edef", width = 1), layer = "below"
         )
       })
+      shapes <- c(shapes, lapply(jan, function(b) {
+        list(
+          type = "line", x0 = b, x1 = b, y0 = 0, y1 = 1, yref = "paper",
+          line = list(color = "#9fb3ba", width = 1.4), layer = "below"
+        )
+      }))
       short_d <- function(d) paste(as.integer(format(d, "%d")), fpa_shiny_month_short(format(d, "%Y-%m")))
-      ann <- list()
+      ann <- lapply(jan, function(b) {
+        near <- today_in && abs(as.numeric(b - month_end_today)) < 60
+        list(
+          name = "yr",
+          x = b, y = if (near) 0.82 else 1, yref = "paper", xanchor = "left", yanchor = "top",
+          text = fpa_screen("pnl_cone_year_restart", format(b, "%Y")),
+          showarrow = FALSE, font = list(size = 11, color = "#3d4c54")
+        )
+      })
       if (today_in) {
         shapes <- c(shapes, list(
           list(
@@ -27943,7 +28096,7 @@ server <- function(input, output, session) {
             line = list(color = "#1a2b32", width = 1.6, dash = "dot")
           )
         ))
-        ann <- list(
+        ann <- c(ann, list(
           list(
             x = today, y = 0.90, yref = "paper",
             xanchor = "right", yanchor = "top",
@@ -27952,31 +28105,36 @@ server <- function(input, output, session) {
           ),
           list(
             x = month_end_today, y = 0.97, yref = "paper",
-            xanchor = "left", yanchor = "top",
+            xanchor = if (as.numeric(win_end - month_end_today) < 20) "right" else "left", yanchor = "top",
             text = paste0("<b>", fpa_screen("pnl_cone_eom", short_d(month_end_today)), "</b>"),
             showarrow = FALSE, font = list(size = 11, color = "#1a2b32")
           )
-        )
+        ))
       }
-      ticks <- vapply(format(grid_starts, "%Y-%m"), fpa_shiny_month_short, character(1))
+      tk <- fpa_pnl_cone_ticks(win)
+      tick_mid <- vapply(tk$at, function(p) {
+        a <- as.Date(paste0(p, "-01"))
+        as.character(a + as.numeric(month_end(p) + 1 - a) / 2)
+      }, character(1), USE.NAMES = FALSE)
+      win_key <- paste(win[[1]], win[[length(win)]], sep = "/")
       chart <- plotly::layout(
         chart,
-        uirevision = "pnl-cone",
+        uirevision = win_key,
         shapes = shapes,
         annotations = ann,
         hovermode = "x",
         yaxis = list(
           title = fpa_screen("loc_rev_cum_fy"), gridcolor = "#e6edef", tickformat = ",d",
-          uirevision = "pnl-cone"
+          uirevision = win_key
         ),
         xaxis = list(
           title = "", type = "date",
-          range = c(as.character(year_start), as.character(year_end)),
+          range = c(as.character(win_start), as.character(win_end + 1)),
           autorange = FALSE,
-          uirevision = "pnl-cone",
+          uirevision = win_key,
           tickmode = "array",
-          tickvals = as.character(grid_mids),
-          ticktext = ticks,
+          tickvals = tick_mid,
+          ticktext = tk$text,
           showgrid = FALSE,
           rangeslider = list(
             visible = TRUE, thickness = 0.08,
@@ -27991,10 +28149,27 @@ server <- function(input, output, session) {
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
-        function(el) {
+        function(el, x, key) {
           function fit() {
             var w = el.parentElement ? el.parentElement.clientWidth : 0;
-            if (w > 80 && window.Plotly) Plotly.relayout(el, {width: w, height: 480});
+            if (!(w > 80 && window.Plotly)) return;
+            var narrow = w < 600;
+            var lay = el.layout || {};
+            var ax = lay.xaxis || {};
+            if (!el._fpaTicks || el._fpaTickKey !== key) {
+              el._fpaTicks = {v: (ax.tickvals || []).slice(), t: (ax.ticktext || []).slice()};
+              el._fpaTickKey = key;
+            }
+            var tv = el._fpaTicks.v, tt = el._fpaTicks.t;
+            if (narrow && tv.length > 6) {
+              tv = tv.filter(function(_, i) { return i % 2 === 0; });
+              tt = tt.filter(function(_, i) { return i % 2 === 0; });
+            }
+            var upd = {width: w, height: 480, 'xaxis.tickvals': tv, 'xaxis.ticktext': tt, 'legend.font.size': narrow ? 10 : 12};
+            (lay.annotations || []).forEach(function(a, i) {
+              if (a.name === 'yr') upd['annotations[' + i + '].visible'] = !narrow;
+            });
+            Plotly.relayout(el, upd);
           }
           function inWindow(t, x0, x1) {
             if (!isFinite(x0) || !isFinite(x1)) return true;
@@ -28079,6 +28254,10 @@ server <- function(input, output, session) {
             window.addEventListener('resize', fit);
           }
           fit();
+          if (window.fpaConeWin !== key) {
+            window.fpaConeX = null;
+            window.fpaConeWin = key;
+          }
           var saved = window.fpaConeX;
           if (saved && window.Plotly) {
             el._fpaRestoring = true;
@@ -28090,7 +28269,7 @@ server <- function(input, output, session) {
             fitY(false);
           }
         }
-      ")
+      ", data = win_key)
     })
     output$pnl_cone <- plotly::renderPlotly({
       fig <- fig_pnl_cone()

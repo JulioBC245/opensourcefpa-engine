@@ -1904,6 +1904,21 @@ fpa_copy <- list(
     fr = "Exercice %s clos. La courbe est le chiffre d'affaires cumulé réalisé. Le budget voté est en orange.",
     en = "Fiscal year %s is closed. The line is cumulative actual revenue. The voted budget is in orange."
   ),
+  pnl_cone_window = c(
+    fr = "Le graphique suit la période du tableau : de %s à %s. Chaque année repart de zéro en janvier. Le budget n'est tracé que sur les mois qui en ont un.",
+    en = "The chart follows the table period: from %s to %s. Each year starts again from zero in January. The budget is drawn only on months that have one."
+  ),
+  pnl_cone_closed_note = c(
+    fr = "Les exercices clos %s ne sont connus qu'en total annuel. Cochez-en un pour voir, en pointillés, où l'année s'était terminée.",
+    en = "The closed years %s are known only as annual totals. Tick one to see, dotted, where that year ended."
+  ),
+  pnl_cone_closed_ref = c(fr = "Total %s (exercice clos)", en = "Total %s (closed year)"),
+  pnl_cone_closed_ref_tip = c(
+    fr = "Chiffre d'affaires %s : %s EUR, total de l'exercice clos.",
+    en = "Revenue %s: %s EUR, total of the closed year."
+  ),
+  pnl_cone_year_restart = c(fr = "%s : repart de zéro", en = "%s: starts again from zero"),
+  pnl_year_to = c(fr = "%s (à %s)", en = "%s (to %s)"),
   pnl_cone_budget_gap = c(
     fr = "Le fichier %s s'arrête en %s. Ce graphique est l'exercice %s, donc la ligne orange n'a aucun mois à tracer.",
     en = "The file %s stops in %s. This chart is fiscal year %s, so the orange line has no month to plot."
