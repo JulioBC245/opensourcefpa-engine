@@ -2436,10 +2436,42 @@ fpa_shiny_grades_for_screen <- function(pack, saved) {
   if (is.data.frame(st) && all(c("periode", "status") %in% names(st))) {
     actual <- as.character(st$periode[as.character(st$status) == "actual"])
   }
-  tryCatch(
+  g2 <- tryCatch(
     fpa_driver_mark_adopted(g, pack$config, saved, pack$aligned, actual),
     error = function(e) g
   )
+  fin <- if (is.list(pack$finance)) pack$finance$pnl else NULL
+  if (is.data.frame(fin) && nrow(fin) && "periode" %in% names(fin) && "state_used" %in% names(g2)) {
+    forecast <- setdiff(as.character(fin$periode), actual)
+    plan <- tryCatch(
+      fpa_driver_adopt_plan(
+        pack$config, g, saved, pack$aligned, actual, forecast = forecast
+      ),
+      error = function(e) NULL
+    )
+    volumes <- NULL
+    if (exists("fpa_shiny_volumes", mode = "function")) {
+      vol <- tryCatch(fpa_shiny_volumes(pack$config, pack$paths), error = function(e) NULL)
+      if (is.list(vol) && is.data.frame(vol$data)) volumes <- vol$data
+    }
+    applied <- if (is.null(plan) || !length(plan$lines)) NULL else tryCatch(
+      fpa_pnl_apply_kept_series(
+        fin, pack$config, pack$config_path %||% "", actual, forecast,
+        aligned = pack$aligned, grades = g, saved = saved, volumes = volumes
+      ),
+      error = function(e) NULL
+    )
+    failed <- !is.null(plan) && length(plan$lines) && (
+      is.null(applied) || !fpa_driver_book_matches_plan(
+        fin, applied, lines = names(plan$lines), months = forecast
+      )
+    )
+    if (isTRUE(failed) && length(plan$ids)) {
+      hit <- as.character(g2$series_id) %in% plan$ids
+      g2$state_used[hit] <- FALSE
+    }
+  }
+  g2
 }
 
 fpa_shiny_progress_path <- function(config_path) {
@@ -32540,6 +32572,7 @@ server <- function(input, output, session) {
       (in_formula && !is.finite(fpa_shiny_num(g$bottom_r)))
     keep_v <- as.character(g$verdict)
     if (proved && identical(keep_v, "Reject")) keep_v <- "Optional"
+    if (!inconclusive) keep_v <- "Keep"
     row <- list(
       series_id = as.character(g$series_id),
       target_line = as.character(g$target_line),

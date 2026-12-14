@@ -122,9 +122,38 @@ fpa_chain_has_import <- function(evidence) {
   any(as.character(evidence$evidence_label) == "imported_actual")
 }
 
+#' A source that feeds a kept series is in the calculation. It is not an unused file.
+fpa_chain_mark_kept <- function(nodes, source_ids) {
+  if (is.null(nodes) || !nrow(nodes) || !length(source_ids)) return(nodes)
+  if (!all(c("id", "col", "status") %in% names(nodes))) return(nodes)
+  source_ids <- as.character(source_ids)
+  for (i in seq_len(nrow(nodes))) {
+    if (!identical(as.character(nodes$col[[i]]), "source")) next
+    sid <- sub("^src:", "", as.character(nodes$id[[i]]))
+    if (!(sid %in% source_ids)) next
+    if (!identical(as.character(nodes$status[[i]]), "sans suite")) next
+    file <- basename(as.character(nodes$path[[i]] %||% ""))
+    if (!nzchar(file) || identical(file, ".")) file <- as.character(nodes$title[[i]])
+    nodes$status[[i]] <- "lu"
+    nodes$detail[[i]] <- fpa_txt("todo_file_kept", file)
+  }
+  titles <- unique(as.character(nodes$title[as.character(nodes$status) == "lu"]))
+  if (!length(titles)) return(nodes)
+  for (i in seq_len(nrow(nodes))) {
+    if (!identical(as.character(nodes$col[[i]]), "source")) next
+    if (!identical(as.character(nodes$status[[i]]), "sans suite")) next
+    if (!(as.character(nodes$title[[i]]) %in% titles)) next
+    file <- basename(as.character(nodes$path[[i]] %||% ""))
+    if (!nzchar(file) || identical(file, ".")) file <- as.character(nodes$title[[i]])
+    nodes$status[[i]] <- "doublon"
+    nodes$detail[[i]] <- fpa_txt("todo_file_kept_other", file)
+  }
+  nodes
+}
+
 #' Nodes and edges for the configuration map.
 #' evidence is pnl-monthly-long, or NULL when the last run was not read.
-fpa_chain_build <- function(config, evidence = NULL) {
+fpa_chain_build <- function(config, evidence = NULL, adopted_sources = character()) {
   empty_nodes <- data.frame(
     id = character(), col = character(), title = character(), sub = character(),
     frame = character(), status = character(), detail = character(), path = character(),
@@ -301,6 +330,16 @@ fpa_chain_build <- function(config, evidence = NULL) {
   }
 
   node_df <- if (length(nodes)) do.call(rbind, nodes) else empty_nodes
+  node_df <- fpa_chain_mark_kept(node_df, adopted_sources)
+  if (nrow(node_df) && "status" %in% names(node_df) && length(gaps)) {
+    kept_titles <- as.character(node_df$title[as.character(node_df$status) %in% c("lu", "doublon")])
+    if (length(kept_titles)) {
+      drop <- vapply(gaps, function(g) {
+        any(startsWith(as.character(g), paste0(kept_titles, " ")))
+      }, logical(1))
+      gaps <- gaps[!drop]
+    }
+  }
   edge_df <- if (length(edges)) do.call(rbind, edges) else empty_edges
   if (nrow(edge_df)) edge_df <- unique(edge_df)
   list(nodes = node_df, edges = edge_df, gaps = unique(gaps), read = read)

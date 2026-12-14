@@ -191,7 +191,7 @@ fpa_todo_flat <- function(tg) {
 }
 
 #' Pieces of the À faire queue that come from the files and the last calculation.
-fpa_todo_parts <- function(config, paths, finance) {
+fpa_todo_parts <- function(config, paths, finance, adopted_sources = character()) {
   empty <- list(absent = NULL, scan = NULL, nodes = NULL, gaps = character())
   if (is.null(config)) return(empty)
   scan <- tryCatch({
@@ -205,7 +205,7 @@ fpa_todo_parts <- function(config, paths, finance) {
   }, error = function(e) NULL)
   long <- finance$pnl_long
   if (is.null(long) || !nrow(long)) long <- NULL
-  chain <- tryCatch(fpa_chain_build(config, long), error = function(e) NULL)
+  chain <- tryCatch(fpa_chain_build(config, long, adopted_sources), error = function(e) NULL)
   list(
     absent = tryCatch(fpa_chain_absent_sources(config), error = function(e) NULL),
     scan = scan,
@@ -275,7 +275,12 @@ fpa_todo_queue <- function(pack, entries = list()) {
   )
   actions <- fpa_todo_action_items(pack, entries)
   items <- c(actions, items)
-  st <- fpa_todo_parts(pack$config, pack$paths, pack$finance)
+  adopted <- if (exists("fpa_pack_adopted_sources", mode = "function")) {
+    tryCatch(fpa_pack_adopted_sources(pack), error = function(e) character())
+  } else {
+    character()
+  }
+  st <- fpa_todo_parts(pack$config, pack$paths, pack$finance, adopted)
   fpa_todo_groups(items, st$absent, st$scan, st$nodes, st$gaps)
 }
 

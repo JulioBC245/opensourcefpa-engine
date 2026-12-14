@@ -570,6 +570,47 @@ fpa_pnl_apply_kept_series <- function(pnl, config, config_path, actual_periods, 
   pnl
 }
 
+#' TRUE when the saved book already holds the kept-series forecast.
+#' Rows are matched on the month, and only the lines the plan writes are compared.
+fpa_driver_book_matches_plan <- function(pnl, applied, lines = NULL, months = NULL) {
+  if (is.null(pnl) || is.null(applied) || !nrow(pnl) || !nrow(applied)) return(TRUE)
+  if (!("periode" %in% names(pnl)) || !("periode" %in% names(applied))) return(TRUE)
+  keys <- intersect(as.character(pnl$periode), as.character(applied$periode))
+  if (!is.null(months)) keys <- intersect(keys, as.character(months))
+  if (!length(keys)) return(TRUE)
+  cols <- setdiff(intersect(names(pnl), names(applied)), "periode")
+  if (!is.null(lines)) cols <- intersect(cols, as.character(lines))
+  for (col in cols) {
+    a <- suppressWarnings(as.numeric(pnl[[col]]))
+    b <- suppressWarnings(as.numeric(applied[[col]]))
+    names(a) <- as.character(pnl$periode)
+    names(b) <- as.character(applied$periode)
+    av <- a[keys]
+    bv <- b[keys]
+    if (any(is.finite(av) != is.finite(bv))) return(FALSE)
+    both <- is.finite(av) & is.finite(bv)
+    if (any(both) && any(abs(av[both] - bv[both]) > 1)) return(FALSE)
+  }
+  TRUE
+}
+
+#' Source ids whose kept series the forecast will read.
+fpa_pack_adopted_sources <- function(pack) {
+  if (!is.list(pack) || !is.data.frame(pack$grades) || !nrow(pack$grades)) return(character())
+  saved <- tryCatch(fpa_driver_confirmations(pack$config_path %||% ""), error = function(e) list())
+  st <- if (is.list(pack$finance)) pack$finance$period_status else NULL
+  actual <- character()
+  if (is.data.frame(st) && all(c("periode", "status") %in% names(st))) {
+    actual <- as.character(st$periode[as.character(st$status) == "actual"])
+  }
+  plan <- tryCatch(
+    fpa_driver_adopt_plan(pack$config, pack$grades, saved, pack$aligned, actual),
+    error = function(e) NULL
+  )
+  if (is.null(plan) || !length(plan$ids)) return(character())
+  unique(sub("__.*$", "", as.character(plan$ids)))
+}
+
 #' Dans le calcul follows the same plan the forecast uses.
 fpa_driver_mark_adopted <- function(grades, config, saved, aligned, actual) {
   if (is.null(grades) || !nrow(grades)) return(grades)
