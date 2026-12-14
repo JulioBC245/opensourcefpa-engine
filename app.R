@@ -2826,8 +2826,24 @@ fpa_shiny_euro_move <- function(g) {
   }
   reason <- if (!is.null(g) && "impact_reason" %in% names(g)) trimws(as.character(g$impact_reason[[1]] %||% "")) else ""
   if (length(reason) != 1L || is.na(reason)) reason <- ""
-  if (nzchar(reason)) return(list(ok = FALSE, num = reason, tip = reason))
+  if (nzchar(reason)) return(list(ok = FALSE, num = fpa_shiny_eur_label(reason), tip = reason))
   list(ok = FALSE, num = fpa_screen("drv_eur_none"), tip = fpa_screen("drv_eur_none_tip"))
+}
+
+#' Short cell word for a known engine reason. The full sentence stays in the tooltip and the fiche.
+fpa_shiny_eur_label <- function(reason) {
+  reason <- trimws(as.character(reason %||% ""))
+  if (length(reason) != 1L || is.na(reason) || !nzchar(reason)) return("")
+  norm <- function(s) sub("[.!?]+$", "", trimws(s))
+  short <- c(
+    drv_eur_flat = "drv_eur_flat_lbl", drv_eur_short = "drv_eur_short_lbl",
+    drv_eur_unstable = "drv_eur_unstable_lbl", drv_eur_noline = "drv_eur_noline_lbl"
+  )
+  for (k in names(short)) {
+    item <- fpa_copy[[k]]
+    if (!is.null(item) && norm(reason) %in% norm(unname(item))) return(fpa_screen(short[[k]]))
+  }
+  reason
 }
 
 fpa_shiny_impact_text <- function(g) {
@@ -3370,14 +3386,14 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
           `aria-haspopup` = "dialog",
           `aria-label` = paste(p$word, fpa_screen("drv_stat_open")),
           fpa_drv_pil_icon(p$state),
-          shiny::tags$span(class = "fpa-pil-num", p$num)
+          shiny::tags$span(class = paste0("fpa-pil-num", if (nchar(p$num) > 18L) " is-text"), p$num)
         )
       } else {
         shiny::tags$span(
           class = paste0("fpa-pil is-", p$state), tabindex = "0",
           `data-tip` = p$tip, `aria-label` = p$word,
           fpa_drv_pil_icon(p$state),
-          shiny::tags$span(class = "fpa-pil-num", p$num)
+          shiny::tags$span(class = paste0("fpa-pil-num", if (nchar(p$num) > 18L) " is-text"), p$num)
         )
       }
       shiny::tags$td(
@@ -12919,6 +12935,7 @@ ui <- bslib::page_navbar(
       .fpa-pil:focus-visible .fpa-pil-ico { filter:drop-shadow(0 0 0 2px #1f4e5f); }
       .fpa-pil-num { font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; white-space:nowrap; min-height:1em; }
       .fpa-pil.is-na .fpa-pil-num { color:#3d4c54; }
+      .fpa-pil-num.is-text { white-space:normal; display:inline-block; max-width:11rem; line-height:1.3; text-align:center; }
       button.fpa-pil-open {
         border:0; background:transparent; font:inherit; color:inherit;
         padding:2px 6px; border-radius:8px; cursor:pointer;

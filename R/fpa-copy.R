@@ -3575,6 +3575,10 @@ fpa_copy <- list(
     fr = "La ligne visée n'entre pas dans le résultat d'exploitation, donc aucun euro n'est calculé.",
     en = "The target line does not enter operating income, so no euro is computed."
   ),
+  drv_eur_flat_lbl = c(fr = "Ne varie pas", en = "Does not vary"),
+  drv_eur_short_lbl = c(fr = "Moins de 8 mois", en = "Under 8 months"),
+  drv_eur_unstable_lbl = c(fr = "Droite instable", en = "Unstable line"),
+  drv_eur_noline_lbl = c(fr = "Hors résultat", en = "Outside income"),
   drv_lag_label = c(fr = "Décalage en mois, réglage d’écran", en = "Lag in months, a screen setting"),
   drv_lag_screen = c(
     fr = "Ce curseur décale le graphique. Il ne change pas les comptes.",
