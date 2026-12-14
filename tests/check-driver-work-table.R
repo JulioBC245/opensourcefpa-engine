@@ -10,6 +10,7 @@ suppressPackageStartupMessages(library(shiny))
 source(file.path(root, "R", "fpa-copy.R"), encoding = "UTF-8")
 source(file.path(root, "R", "fpa-driver-map.R"), encoding = "UTF-8")
 source(file.path(root, "R", "fpa-driver-grade.R"), encoding = "UTF-8")
+source(file.path(root, "R", "fpa-forecast.R"), encoding = "UTF-8")
 
 exprs <- parse(file.path(root, "app.R"), encoding = "UTF-8")
 for (e in exprs) {

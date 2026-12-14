@@ -4916,6 +4916,49 @@ fpa_copy <- list(
     fr = "Le fichier %s est lu par la prévision. Une série gardée de ce fichier entre dans le calcul de sa ligne, donc le compte de résultat change si vous la modifiez.",
     en = "The file %s is read by the forecast. A kept series from this file is in the calculation of its line, so the income statement changes if you edit it."
   ),
+  drv_out_line_built = c(
+    fr = "Gardé, mais retiré du calcul : %s est déjà calculé par une formule.",
+    en = "Kept, but left out of the calculation: %s is already built by a formula."
+  ),
+  drv_out_line_other = c(
+    fr = "Gardé, mais retiré du calcul : la ligne %s ne lit pas de série.",
+    en = "Kept, but left out of the calculation: the line %s does not read a series."
+  ),
+  drv_out_formula_part = c(
+    fr = "Gardé, mais retiré du calcul : la série fait partie d'une formule.",
+    en = "Kept, but left out of the calculation: the series is part of a formula."
+  ),
+  drv_out_short = c(
+    fr = "Gardé, mais retiré du calcul : moins de 8 mois clos.",
+    en = "Kept, but left out of the calculation: fewer than 8 closed months."
+  ),
+  drv_out_flat = c(
+    fr = "Gardé, mais retiré du calcul : la série ne varie pas.",
+    en = "Kept, but left out of the calculation: the series does not move."
+  ),
+  drv_out_close = c(
+    fr = "Gardé, mais retiré du calcul : trop proche de %s.",
+    en = "Kept, but left out of the calculation: too close to %s."
+  ),
+  drv_out_scale = c(
+    fr = "Gardé, mais retiré du calcul : coefficient hors d'échelle.",
+    en = "Kept, but left out of the calculation: coefficient out of scale."
+  ),
+  drv_out_book = c(
+    fr = "Gardé, pas encore dans les chiffres : relancez le calcul.",
+    en = "Kept, not in the figures yet: run the calculation again."
+  ),
+  drv_out_no_line = c(
+    fr = "Gardé, mais retiré du calcul : aucune ligne n'est rattachée à la série.",
+    en = "Kept, but left out of the calculation: no line is attached to the series."
+  ),
+  drv_keep_close_title = c(fr = "Deux séries presque identiques", en = "Two series that move almost alike"),
+  drv_keep_close_body = c(
+    fr = "%s bouge presque comme %s, déjà gardée sur %s (r %s). Gardées ensemble, l'une des deux sera retirée du calcul.",
+    en = "%s moves almost like %s, already kept on %s (r %s). Kept together, one of the two will be left out of the calculation."
+  ),
+  drv_keep_close_go = c(fr = "Garder quand même", en = "Keep anyway"),
+  drv_keep_close_cancel = c(fr = "Annuler", en = "Cancel"),
   todo_file_kept_other = c(
     fr = "Le fichier %s porte le même nom qu'une série déjà gardée. C'est l'autre fichier qui entre dans le calcul.",
     en = "The file %s has the same name as a series already kept. The other file is the one in the calculation."
