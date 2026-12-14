@@ -3714,6 +3714,11 @@ fpa_copy <- list(
     fr = "Oui : la prévision s'en sert. Non : elle ne s'en sert pas. Possible, Pas assez d'historique, À trancher et Encore lue ne sont ni l'un ni l'autre. L'avis enregistré prime sur la proposition du moteur. Une formule vérifiée reste dans la prévision.",
     en = "Yes: the forecast uses it. No: it does not. Possible, Needs more history, Your call and Still read are neither. A saved call wins over the engine proposal. A verified formula stays in the forecast."
   ),
+  drv_bil_chosen = c(fr = "Par choix", en = "By choice"),
+  drv_bil_chosen_tip = c(
+    fr = "Vous avez activé la formule de cette série sans preuve suffisante. La prévision s'en sert par votre choix ; les tests restent affichés pour information.",
+    en = "You switched on this series' formula without enough proof. The forecast uses it by your choice; the tests stay on screen for information."
+  ),
   drv_bil_proved = c(fr = "Prouvée", en = "Proved"),
   drv_bil_proved_tip = c(
     fr = "Une formule vérifiée sur les comptes relie la série à sa ligne. La prévision s'en sert.",
@@ -3772,15 +3777,15 @@ fpa_copy <- list(
   drv_pil_gap = c(fr = "écart %s %%", en = "gap %s%%"),
   drv_pil_tier_gap = c(fr = "%s · %s %%", en = "%s · %s%%"),
   drv_ftier_validee = c(fr = "validée", en = "validated"),
-  drv_ftier_recalee = c(fr = "utilisable, recalée", en = "usable, recalibrated"),
+  drv_ftier_recalee = c(fr = "utilisable", en = "usable"),
   drv_ftier_indicative = c(fr = "indicative", en = "indicative"),
   drv_ftier_a_revoir = c(fr = "à revoir", en = "to review"),
   drv_formula_tier_head = c(fr = "%s : %s", en = "%s: %s"),
   drv_formula_switch_on = c(fr = "Utiliser quand même", en = "Use it anyway"),
   drv_formula_switch_off = c(fr = "Ne plus l'utiliser", en = "Stop using it"),
   drv_formula_switch_note_on = c(
-    fr = "Si vous l'activez, ses séries comptent comme prouvées et le calcul est relancé. Le choix est gardé dans config/formula-choices.json.",
-    en = "If you switch it on, its series count as proven and the calculation runs again. The choice is kept in config/formula-choices.json."
+    fr = "Si vous l'activez, ses séries comptent comme prouvées et le calcul est relancé. Votre choix est gardé pour les prochains calculs.",
+    en = "If you switch it on, its series count as proven and the calculation runs again. Your choice is kept for the next calculations."
   ),
   drv_formula_switch_note_off = c(
     fr = "Vous l'avez activée. La désactiver relance le calcul sans elle.",
@@ -3813,16 +3818,16 @@ fpa_copy <- list(
     en = "Used by choice, gap of %s%% over %s months. Keep an eye on it."
   ),
   drv_pil_form_recal = c(
-    fr = "Formule utilisable, recalée : %s. Sur %s mois clos, l'écart médian est de %s %% et reste stable ; le rapport des mois clos (×%s) la corrige.",
-    en = "Usable formula, recalibrated: %s. Over %s closed months, the median gap is %s%% and stays stable; the closed-month ratio (×%s) corrects it."
+    fr = "Formule utilisable : %s. Sur %s mois clos, l'écart médian est de %s %% et reste stable. Rapport des mois clos ×%s, affiché pour information : la prévision ne l'applique pas.",
+    en = "Usable formula: %s. Over %s closed months, the median gap is %s%% and stays stable. Closed-month ratio ×%s, shown for information: the forecast does not apply it."
   ),
   drv_pil_form_indic = c(
     fr = "Formule indicative : %s. Le calcul s'écarte des comptes de %s %% en médiane sur %s mois. Elle est affichée ; elle ne sert que si vous l'activez dans la fenêtre Formule.",
     en = "Indicative formula: %s. The calculation misses the books by %s%% at the median over %s months. It is shown; it is used only if you switch it on in the Formula window."
   ),
   drv_pil_form_unstable = c(
-    fr = "Formule indicative : %s. L'écart médian est de %s %% sur %s mois, mais il change d'un mois sur l'autre, donc un seul rapport ne peut pas la corriger.",
-    en = "Indicative formula: %s. The median gap is %s%% over %s months, but it moves from month to month, so a single ratio cannot correct it."
+    fr = "Formule indicative : %s. L'écart médian est de %s %% sur %s mois, mais il change d'un mois sur l'autre, donc le rapport des mois clos n'est pas stable.",
+    en = "Indicative formula: %s. The median gap is %s%% over %s months, but it moves from month to month, so the closed-month ratio is not stable."
   ),
   drv_pil_form_review = c(
     fr = "Formule à revoir : %s. Écart élevé, %s %% en médiane sur %s mois. Vous pouvez quand même l'activer dans la fenêtre Formule.",
@@ -7311,8 +7316,8 @@ fpa_copy <- list(
     en = "Formula checked on the closed months."
   ),
   loc_formula_recalee = c(
-    fr = "Formule utilisable, recalée : l'écart est stable d'un mois sur l'autre, le rapport des mois clos la corrige.",
-    en = "Usable formula, recalibrated: the gap is stable month to month, and the closed-month ratio corrects it."
+    fr = "Formule utilisable : l'écart est stable d'un mois sur l'autre. Le rapport des mois clos est affiché pour information.",
+    en = "Usable formula: the gap is stable month to month. The closed-month ratio is shown for information."
   ),
   loc_formula_unstable = c(
     fr = "Écart modéré mais instable d'un mois sur l'autre : formule indicative.",
@@ -9114,8 +9119,8 @@ fpa_copy <- list(
     en = "This gap says whether the formula declared for this series gives the accounts back. The factors are multiplied, that product is compared with the line, and the median gap over the closed months is kept."
   ),
   drv_stat_formula_bar = c(
-    fr = "Sur au moins 8 mois clos : jusqu'à 5 % d'écart médian, la formule est validée et sert telle quelle. De 5 à 15 %, elle est utilisable et recalée par le rapport des mois clos, si l'écart reste stable d'un mois sur l'autre. De 15 à 40 %, elle est indicative : affichée, utilisée seulement si vous l'activez. Au-delà de 40 %, elle est à revoir, et vous pouvez quand même l'activer. En dessous de 8 mois, l'historique ne suffit pas pour trancher. Sans formule déclarée, la cellule affiche un tiret.",
-    en = "On at least 8 closed months: up to a 5% median gap, the formula is validated and used as is. From 5 to 15%, it is usable and recalibrated by the closed-month ratio, if the gap stays stable month to month. From 15 to 40%, it is indicative: shown, used only if you switch it on. Above 40%, it needs a review, and you can still switch it on. Below 8 months, the history is too short to decide. With no declared formula, the cell shows a dash."
+    fr = "Sur au moins 8 mois clos : jusqu'à 5 % d'écart médian, la formule est validée et sert telle quelle. De 5 à 15 %, elle est utilisable si l'écart reste stable d'un mois sur l'autre ; le rapport des mois clos est affiché pour information. De 15 à 40 %, elle est indicative : affichée, utilisée seulement si vous l'activez. Au-delà de 40 %, elle est à revoir, et vous pouvez quand même l'activer. En dessous de 8 mois, l'historique ne suffit pas pour trancher. Sans formule déclarée, la cellule affiche un tiret.",
+    en = "On at least 8 closed months: up to a 5% median gap, the formula is validated and used as is. From 5 to 15%, it is usable if the gap stays stable month to month; the closed-month ratio is shown for information. From 15 to 40%, it is indicative: shown, used only if you switch it on. Above 40%, it needs a review, and you can still switch it on. Below 8 months, the history is too short to decide. With no declared formula, the cell shows a dash."
   ),
   drv_stat_formula_tested = c(
     fr = "Formule testée : %s.",

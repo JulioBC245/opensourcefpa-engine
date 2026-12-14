@@ -3311,7 +3311,13 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
     ch <- if (is.null(hit)) NULL else hit[as.logical(col_of(hit, "analyst_choice")) %in% TRUE, , drop = FALSE]
     gap <- if (is.null(ch) || !nrow(ch)) NA_real_ else max(suppressWarnings(as.numeric(ch$median_gap)), na.rm = TRUE)
     n_mo <- if (is.null(ch) || !nrow(ch)) NA_integer_ else as.integer(min(suppressWarnings(as.numeric(ch$n)), na.rm = TRUE))
-    out("choice", fpa_screen("drv_pil_gap", pct(gap)), fpa_screen("drv_pil_form_choice", pct(gap), n_mo))
+    tier <- if (is.null(ch) || !nrow(ch)) NA_character_ else as.character(col_of(ch, "tier"))[[1]]
+    num <- if (!is.na(tier) && nzchar(tier)) {
+      fpa_screen("drv_pil_tier_gap", fpa_shiny_formula_tier_word(tier), pct(gap))
+    } else {
+      fpa_screen("drv_pil_gap", pct(gap))
+    }
+    out("choice", num, fpa_screen("drv_pil_form_choice", pct(gap), n_mo))
   } else if (fpa_shiny_state_flag(g, "state_proved")) {
     ok <- if (is.null(hit)) NULL else hit[as.logical(hit$verified) %in% TRUE, , drop = FALSE]
     if (is.null(ok) || !nrow(ok)) {
@@ -3414,7 +3420,9 @@ fpa_drv_bilan <- function(g, pil) {
   } else {
     fpa_screen("drv_bil_score", np, run)
   }
-  kind <- if (identical(pil$formula$state, "pass")) {
+  kind <- if (identical(pil$formula$state, "choice")) {
+    "chosen"
+  } else if (identical(pil$formula$state, "pass")) {
     "proved"
   } else if (identical(pil$formula$state, "fail")) {
     "decide"
@@ -3427,6 +3435,7 @@ fpa_drv_bilan <- function(g, pil) {
   }
   tip <- switch(
     kind,
+    chosen = fpa_screen("drv_bil_chosen_tip"),
     proved = fpa_screen("drv_bil_proved_tip"),
     decide = if (fpa_shiny_state_flag(g, "state_used")) fpa_screen("drv_bil_decide_tip_used") else fpa_screen("drv_bil_decide_tip"),
     solid = fpa_screen("drv_bil_solid_tip"),
@@ -13477,6 +13486,7 @@ ui <- bslib::page_navbar(
         line-height:1.5; cursor:help; border:1px solid transparent;
       }
       .fpa-bil.is-proved { background:#1f4e5f; color:#fff; }
+      .fpa-bil.is-chosen { background:#e3eef7; color:#2b5d86; border-color:#2b5d86; }
       .fpa-bil.is-solid { background:#e3eef1; color:#1f4e5f; border-color:#1f4e5f; }
       .fpa-bil.is-decide { background:#fbf3e3; color:#8a5a00; border-color:#d9b56a; }
       .fpa-bil.is-called { background:#1f4e5f; color:#fff; }
