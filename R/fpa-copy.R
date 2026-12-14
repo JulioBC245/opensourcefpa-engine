@@ -9172,6 +9172,172 @@ fpa_copy <- list(
   sheet_role_budget = c(fr = "Budget", en = "Budget"),
   sheet_role_monthly = c(fr = "Compte de résultat mensuel", en = "Monthly income statement"),
   drv_stat_close = c(fr = "Fermer", en = "Close"),
+  drv_months = c(
+    fr = "janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre",
+    en = "January,February,March,April,May,June,July,August,September,October,November,December"
+  ),
+  drv_stat_how = c(fr = "Comment c'est calculé", en = "How it is calculated"),
+  drv_q_formula = c(fr = "La formule tient-elle ?", en = "Does the formula hold?"),
+  drv_q_line = c(fr = "La série suit-elle sa ligne ?", en = "Does the series follow its line?"),
+  drv_q_indep = c(fr = "Apporte-t-elle plus que le volume ?", en = "Does it add more than volume?"),
+  drv_q_result = c(fr = "Pèse-t-elle sur le résultat ?", en = "Does it weigh on the result?"),
+  drv_a_form_none = c(fr = "Aucune formule n'est déclarée pour cette série.", en = "No formula is declared for this series."),
+  drv_v_form_none = c(fr = "Il n'y a rien à vérifier ici.", en = "There is nothing to check here."),
+  drv_a_form_short = c(
+    fr = "Pas encore : il faut au moins 8 mois clos pour la juger, il y en a %s.",
+    en = "Not yet: it takes at least 8 closed months to judge it, there are %s."
+  ),
+  drv_a_form_ok = c(
+    fr = "Oui. Sur vos %s mois clos, le calcul redonne vos comptes à %s %% près sur un mois typique.",
+    en = "Yes. Over your %s closed months, the calculation gives back your books within %s%% in a typical month."
+  ),
+  drv_a_form_no = c(
+    fr = "Non. Sur vos %s mois clos, le calcul s'éloigne de vos comptes de %s %% sur un mois typique : pour 100 € réels sur %s, la formule en trouve environ %s €.",
+    en = "No. Over your %s closed months, the calculation is %s%% away from your books in a typical month: for 100 EUR actually booked on %s, the formula finds about %s EUR."
+  ),
+  drv_line_of = c(fr = "la ligne %s", en = "the %s line"),
+  drv_x_line_flat = c(
+    fr = "Exemple, entre %s et %s : %s reste à %s, et %s passe de %s à %s €.",
+    en = "Example, between %s and %s: %s stays at %s, and %s goes from %s to %s EUR."
+  ),
+  drv_a_form_part = c(
+    fr = "En partie. Sur vos %s mois clos, le calcul s'éloigne de vos comptes de %s %% sur un mois typique : pour 100 € réels sur %s, la formule en trouve environ %s €.",
+    en = "Partly. Over your %s closed months, the calculation is %s%% away from your books in a typical month: for 100 EUR actually booked on %s, the formula finds about %s EUR."
+  ),
+  drv_a_form_part_short = c(
+    fr = "En partie. Sur vos %s mois clos, le calcul s'éloigne de vos comptes de %s %% sur un mois typique.",
+    en = "Partly. Over your %s closed months, the calculation is %s%% away from your books in a typical month."
+  ),
+  drv_v_form_part = c(
+    fr = "Le moteur ne s'en sert pas pour la prévision, sauf si vous l'activez ci-dessous.",
+    en = "The engine does not use it for the forecast, unless you switch it on below."
+  ),
+  drv_a_form_no_short = c(
+    fr = "Non. Sur vos %s mois clos, le calcul s'éloigne de vos comptes de %s %% sur un mois typique.",
+    en = "No. Over your %s closed months, the calculation is %s%% away from your books in a typical month."
+  ),
+  drv_x_form = c(
+    fr = "Exemple, %s : %s donne %s ; vos comptes disent %s.",
+    en = "Example, %s: %s gives %s; your books say %s."
+  ),
+  drv_v_form_ok = c(
+    fr = "La prévision s'en sert : ses séries entrent dans le calcul.",
+    en = "The forecast uses it: its series enter the calculation."
+  ),
+  drv_v_form_choice = c(
+    fr = "Vous l'avez activée : la prévision s'en sert par votre choix.",
+    en = "You switched it on: the forecast uses it by your choice."
+  ),
+  drv_v_form_no = c(
+    fr = "Elle ne décrit donc pas votre activité telle qu'elle est aujourd'hui, et le moteur ne s'en sert pas pour la prévision tant qu'elle n'est pas corrigée.",
+    en = "So it does not describe your business as it is today, and the engine does not use it for the forecast until it is fixed."
+  ),
+  drv_a_line_expected = c(
+    fr = "Oui, par construction : %s entre dans le calcul de %s (r %s).",
+    en = "Yes, by construction: %s is part of the calculation of %s (r %s)."
+  ),
+  drv_v_line_expected = c(
+    fr = "Ce n'est pas une preuve de plus : c'est la formule qui compte.",
+    en = "This is no extra proof: the formula is what counts."
+  ),
+  drv_a_line_pass = c(
+    fr = "Oui. Quand %s monte, %s monte aussi, mois après mois (r %s sur %s mois).",
+    en = "Yes. When %s rises, %s rises too, month after month (r %s over %s months)."
+  ),
+  drv_a_line_reversed = c(
+    fr = "À vérifier : le lien est fort mais à l'envers. Quand %s monte, %s baisse (r %s).",
+    en = "To check: the link is strong but reversed. When %s rises, %s falls (r %s)."
+  ),
+  drv_a_line_faint = c(
+    fr = "Presque pas : %s et %s ne bougent pas ensemble (r %s).",
+    en = "Hardly: %s and %s do not move together (r %s)."
+  ),
+  drv_a_line_weak = c(
+    fr = "Un peu, trop peu pour compter : %s et %s bougent parfois ensemble (r %s).",
+    en = "A little, too little to count: %s and %s sometimes move together (r %s)."
+  ),
+  drv_a_line_fail = c(
+    fr = "Pas de façon sûre : %s et %s semblent liés (r %s), mais sur %s mois le hasard peut donner le même chiffre.",
+    en = "Not reliably: %s and %s look linked (r %s), but over %s months chance can give the same figure."
+  ),
+  drv_a_line_lag = c(
+    fr = "C'est plutôt l'inverse : %s bouge avant %s, donc c'est la ligne qui entraîne la série (r %s).",
+    en = "Rather the reverse: %s moves before %s, so the line drives the series (r %s)."
+  ),
+  drv_a_flat = c(
+    fr = "Pas mesurable : la série ne varie pas assez sur les mois clos.",
+    en = "Cannot be measured: the series does not move enough over the closed months."
+  ),
+  drv_x_line = c(
+    fr = "Exemple, entre %s et %s : %s passe de %s à %s, et %s de %s à %s €.",
+    en = "Example, between %s and %s: %s goes from %s to %s, and %s from %s to %s EUR."
+  ),
+  drv_v_line_pass = c(
+    fr = "La série peut servir à prévoir cette ligne.",
+    en = "The series can help forecast this line."
+  ),
+  drv_v_line_no = c(
+    fr = "Ce test seul ne la fait pas entrer dans la prévision.",
+    en = "This test alone does not bring it into the forecast."
+  ),
+  drv_a_indep_pass = c(
+    fr = "Oui. Même une fois le volume pris en compte, %s apporte une information à elle (r %s).",
+    en = "Yes. Even once volume is taken into account, %s brings information of its own (r %s)."
+  ),
+  drv_a_indep_faint = c(
+    fr = "Presque rien : une fois le volume pris en compte, il ne reste que r %s.",
+    en = "Almost nothing: once volume is taken into account, only r %s is left."
+  ),
+  drv_a_indep_weak = c(
+    fr = "Un peu, trop peu pour compter : une fois le volume pris en compte, il reste r %s.",
+    en = "A little, too little to count: once volume is taken into account, r %s is left."
+  ),
+  drv_a_indep_reversed = c(
+    fr = "À vérifier : une fois le volume pris en compte, le lien reste fort mais à l'envers (r %s).",
+    en = "To check: once volume is taken into account, the link stays strong but reversed (r %s)."
+  ),
+  drv_a_indep_fail = c(
+    fr = "Pas de façon sûre : une fois le volume pris en compte, le reste du lien (r %s) peut venir du hasard sur %s mois.",
+    en = "Not reliably: once volume is taken into account, what is left of the link (r %s) can come from chance over %s months."
+  ),
+  drv_a_indep_na = c(
+    fr = "Pas mesurable ici : il manque le volume de référence ou assez de mois.",
+    en = "Cannot be measured here: the reference volume or enough months are missing."
+  ),
+  drv_x_indep = c(
+    fr = "Exemple, %s : par rapport à ce que le volume laisse attendre, %s est %s de %s, et %s %s de %s €.",
+    en = "Example, %s: against what volume would lead you to expect, %s is %s by %s, and %s %s by %s EUR."
+  ),
+  drv_above = c(fr = "au-dessus", en = "above"),
+  drv_below = c(fr = "en dessous", en = "below"),
+  drv_v_indep_pass = c(
+    fr = "Elle peut s'ajouter au volume dans la prévision.",
+    en = "It can be added to volume in the forecast."
+  ),
+  drv_v_indep_no = c(
+    fr = "Le volume suffit : elle n'ajoute rien de sûr à la prévision.",
+    en = "Volume is enough: it adds nothing reliable to the forecast."
+  ),
+  drv_a_res_eur = c(
+    fr = "D'après le calcul, %s € par mois : c'est l'écart de résultat d'exploitation entre %s 10 %% plus bas et 10 %% plus haut.",
+    en = "By the calculation, %s EUR a month: that is the operating income gap between %s 10%% lower and 10%% higher."
+  ),
+  drv_a_res_none = c(
+    fr = "Pas chiffré : %s.",
+    en = "Not priced: %s."
+  ),
+  drv_x_res = c(
+    fr = "Exemple, %s : %s à %s au lieu de %s (+10 %%) changerait le résultat d'environ %s €.",
+    en = "Example, %s: %s at %s instead of %s (+10%%) would change the result by about %s EUR."
+  ),
+  drv_v_res_pass = c(
+    fr = "Le lien direct avec le résultat est aussi mesuré sur les mois clos.",
+    en = "The direct link with the result is also measured on the closed months."
+  ),
+  drv_v_res_calc = c(
+    fr = "Ce chiffre vient du calcul ; le lien direct avec le résultat n'est pas prouvé sur les mois clos.",
+    en = "This figure comes from the calculation; the direct link with the result is not proven on the closed months."
+  ),
   drv_stat_open = c(fr = "Ouvrir le détail de ce chiffre.", en = "Open the detail for this figure."),
   drv_stat_sec_what = c(fr = "Ce que ce chiffre mesure", en = "What this figure measures"),
   drv_stat_sec_bar = c(fr = "Quand le chiffre est solide", en = "When the figure is solid"),
