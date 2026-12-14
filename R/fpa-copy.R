@@ -3874,6 +3874,57 @@ fpa_copy <- list(
   drv_leg_fail = c(fr = "échoué", en = "fail"),
   drv_leg_expected = c(fr = "attendu par construction", en = "expected by construction"),
   drv_leg_na = c(fr = "non mesuré", en = "not measured"),
+  drv_leg_faint = c(fr = "presque rien", en = "almost nothing"),
+  drv_leg_weak = c(fr = "un peu, trop faible", en = "a little, too weak"),
+  drv_leg_reversed = c(fr = "fort mais inversé", en = "strong but reversed"),
+  drv_pil_line_faint = c(
+    fr = "r %s avec %s : la série ne suit presque pas cette ligne. Elle n'aide pas à la prévoir.",
+    en = "r %s with %s: the series barely follows this line. It does not help forecast it."
+  ),
+  drv_pil_line_weak = c(
+    fr = "r %s avec %s : la série suit un peu cette ligne, trop faiblement pour compter.",
+    en = "r %s with %s: the series follows this line a little, too weakly to count."
+  ),
+  drv_pil_indep_faint = c(
+    fr = "Une fois le volume retiré, il reste r %s avec %s : la série n'apporte presque rien de plus que le volume.",
+    en = "Once volume is removed, r %s with %s remains: the series adds almost nothing beyond volume."
+  ),
+  drv_pil_indep_weak = c(
+    fr = "Une fois le volume retiré, il reste r %s avec %s : la série apporte un peu, trop faible pour compter.",
+    en = "Once volume is removed, r %s with %s remains: the series adds a little, too weak to count."
+  ),
+  drv_pil_res_faint = c(
+    fr = "r %s avec %s : la série ne pèse presque pas sur le résultat.",
+    en = "r %s with %s: the series barely weighs on the result."
+  ),
+  drv_pil_res_weak = c(
+    fr = "r %s avec %s : la série pèse un peu sur le résultat, trop faiblement pour compter.",
+    en = "r %s with %s: the series weighs a little on the result, too weakly to count."
+  ),
+  drv_pil_reversed = c(
+    fr = "r %s avec %s : lien fort mais inversé, à vérifier. Le signe contredit la règle : %s",
+    en = "r %s with %s: a strong but reversed link, to check. The sign contradicts the rule: %s"
+  ),
+  drv_pil_rule_line = c(
+    fr = "quand la série monte, sa ligne devrait monter aussi.",
+    en = "when the series rises, its line should rise too."
+  ),
+  drv_pil_rule_res_up = c(
+    fr = "quand la série monte, le résultat devrait monter aussi.",
+    en = "when the series rises, the result should rise too."
+  ),
+  drv_pil_rule_res_down = c(
+    fr = "la série pèse sur une charge, donc quand elle monte le résultat devrait baisser.",
+    en = "the series weighs on a cost, so when it rises the result should fall."
+  ),
+  drv_pil_reverse_lag = c(
+    fr = "La ligne bouge aussi avant la série : c'est plutôt la ligne qui entraîne la série.",
+    en = "The line also moves before the series: the line rather drives the series."
+  ),
+  drv_pil_form_near = c(
+    fr = "Formule non retenue : %s. Le calcul approche les comptes sans les redonner : écart de %s %% en médiane.",
+    en = "Formula not kept: %s. The calculation comes close to the books without matching them: a %s%% median gap."
+  ),
   drv_leg_hover = c(
     fr = "Survolez une icône pour lire le chiffre.",
     en = "Hover over an icon to read the figure."
