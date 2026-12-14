@@ -108,6 +108,12 @@ fp <- row(0.9, sig = TRUE, rank = 0.001, line = "REV", name = "prix"); fp$state_
 far <- fpa_drv_pillars(fp, forms)
 check("formula gap 77,4 %: clear fail, red cross", identical(far$formula$state, "fail"))
 check("bilan still asks for a call on a near formula", identical(fpa_drv_bilan(fr, near)$kind, "decide"))
+tiered <- forms; tiered$tier <- c("indicative", "a_revoir")
+if (exists("fpa_shiny_formula_tier_sentence", mode = "function")) {
+  check("an indicative formula shows the half circle with its tier word",
+        identical(fpa_drv_pillars(fr, tiered)$formula$state, "weak") && grepl("indicative", fpa_drv_pillars(fr, tiered)$formula$num, fixed = TRUE))
+  check("a formula to review stays a red cross", identical(fpa_drv_pillars(fp, tiered)$formula$state, "fail"))
+}
 
 twins <- rbind(row(0.2, name = "effectif", src = "src-a"), row(0.45, name = "effectif", src = "src-b"), row(0.3, name = "kwh", src = "src-a"))
 page <- html(fpa_shiny_driver_work(twins, list(), "", NULL, c(`src-a` = "volumes.csv", `src-b` = "volumes 2026.csv")))

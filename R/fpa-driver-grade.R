@@ -741,15 +741,75 @@ fpa_driver_bottom_volume_name <- function(names_s) {
   if (length(pref)) names_s[[pref[[1]]]] else names_s[[hit[[1]]]]
 }
 
+FPA_FORMULA_TOL <- list(validated = 0.05, recalibrated = 0.15, indicative = 0.40, stable_cv = 0.05)
+
+#' Formula tolerance thresholds; config$driver_formula_tolerance overrides any of them.
+fpa_formula_tolerance <- function(config = NULL) {
+  tol <- FPA_FORMULA_TOL
+  over <- config$driver_formula_tolerance %||% list()
+  for (k in names(tol)) {
+    v <- suppressWarnings(as.numeric(over[[k]] %||% NA))
+    if (length(v) == 1L && is.finite(v) && v >= 0) tol[[k]] <- if (v > 1) v / 100 else v
+  }
+  tol
+}
+
+#' validee (drives as is), recalee (drives with a correction factor when the
+#' gap is stable), indicative (shown only), a_revoir (high gap).
+fpa_formula_tier <- function(gap, tol = FPA_FORMULA_TOL) {
+  gap <- suppressWarnings(as.numeric(gap))
+  out <- rep(NA_character_, length(gap))
+  ok <- is.finite(gap)
+  out[ok] <- ifelse(gap[ok] <= tol$validated, "validee",
+             ifelse(gap[ok] <= tol$recalibrated, "recalee",
+             ifelse(gap[ok] <= tol$indicative, "indicative", "a_revoir")))
+  out
+}
+
+fpa_formula_choices_path <- function(config_path) {
+  file.path(dirname(as.character(config_path %||% "")), "config", "formula-choices.json")
+}
+
+#' Formula ids the analyst switched on. A broken or missing file reads as none.
+fpa_formula_choices_read <- function(path) {
+  if (!nzchar(path %||% "") || !file.exists(path)) return(character())
+  raw <- tryCatch(jsonlite::fromJSON(path, simplifyVector = TRUE), error = function(e) NULL)
+  if (is.null(raw)) return(character())
+  ids <- if (is.list(raw) && !is.null(raw$chosen)) raw$chosen else raw
+  ids <- trimws(as.character(unlist(ids)))
+  unique(ids[!is.na(ids) & nzchar(ids)])
+}
+
+fpa_formula_choices_write <- function(path, ids) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  ids <- unique(as.character(ids[nzchar(ids)]))
+  tmp <- paste0(path, ".tmp")
+  writeLines(jsonlite::toJSON(list(version = 1L, chosen = I(ids)), pretty = TRUE, auto_unbox = TRUE), tmp, useBytes = TRUE)
+  ok <- file.copy(tmp, path, overwrite = TRUE)
+  unlink(tmp)
+  isTRUE(ok)
+}
+
+fpa_formula_choices_set <- function(ids, id, on) {
+  ids <- setdiff(as.character(ids), id)
+  if (isTRUE(on)) ids <- c(ids, id)
+  ids
+}
+
 #' Prove each declared formula on the closed months: the product of the factors
 #' against the target (a column, or LINE:<id>). A ratio factor may be in % or 0-1;
-#' both scales are tried. Proven when the median gap is 2 % or less on 8+ months.
+#' both scales are tried. On 8+ months, the formula drives when the median gap is
+#' validee, or recalee with a stable ratio, or when the analyst switched it on.
 fpa_driver_check_formulas <- function(config, monthly, names_of, lines, keys) {
   empty <- data.frame(
     id = character(), label = character(), target = character(), factors = character(),
     n = integer(), median_gap = numeric(), verified = logical(), note = character(),
+    tier = character(), factor = numeric(), cv = numeric(), stable = logical(),
+    auto = logical(), chosen = logical(), analyst_choice = logical(), unit_hint = logical(),
     stringsAsFactors = FALSE
   )
+  tol <- fpa_formula_tolerance(config)
+  chosen_ids <- as.character(unlist(config$formula_choices %||% character()))
   forms <- config$driver_formulas %||% list()
   if (!length(forms)) return(empty)
   by_name <- stats::setNames(names(names_of), unname(names_of))
@@ -765,7 +825,10 @@ fpa_driver_check_formulas <- function(config, monthly, names_of, lines, keys) {
     factors <- as.character(unlist(f$factors %||% list()))
     base <- data.frame(
       id = id, label = label, target = target, factors = paste(factors, collapse = " x "),
-      n = 0L, median_gap = NA_real_, verified = FALSE, note = "", stringsAsFactors = FALSE
+      n = 0L, median_gap = NA_real_, verified = FALSE, note = "",
+      tier = NA_character_, factor = NA_real_, cv = NA_real_, stable = FALSE,
+      auto = FALSE, chosen = id %in% chosen_ids, analyst_choice = FALSE, unit_hint = FALSE,
+      stringsAsFactors = FALSE
     )
     if (length(factors) < 2L || !nzchar(target)) {
       base$note <- "Formule incomplete."
@@ -785,7 +848,7 @@ fpa_driver_check_formulas <- function(config, monthly, names_of, lines, keys) {
     kinds <- vapply(factors, function(col) fpa_segment_kind(config, col), character(1))
     scaled <- kinds %in% c("ratio", "utilisation")
     options <- expand.grid(rep(list(c(1, 0.01)), sum(scaled)))
-    best <- list(gap = Inf, n = 0L)
+    best <- list(gap = Inf, n = 0L, ratio = numeric())
     for (o in seq_len(max(1L, nrow(options)))) {
       mult <- rep(1, length(factors))
       if (sum(scaled)) mult[scaled] <- unlist(options[o, ])
@@ -793,17 +856,37 @@ fpa_driver_check_formulas <- function(config, monthly, names_of, lines, keys) {
       ok <- is.finite(prod) & is.finite(y) & abs(y) > 1e-9
       if (sum(ok) < 1L) next
       gap <- stats::median(abs(prod[ok] - y[ok]) / abs(y[ok]))
-      if (gap < best$gap) best <- list(gap = gap, n = sum(ok))
+      rk <- ok & abs(prod) > 1e-9
+      if (gap < best$gap) best <- list(gap = gap, n = sum(ok), ratio = y[rk] / prod[rk])
     }
     base$n <- as.integer(best$n)
     base$median_gap <- if (is.finite(best$gap)) best$gap else NA_real_
-    base$verified <- is.finite(best$gap) && best$gap <= 0.02 && best$n >= 8L
-    base$note <- if (base$verified) {
-      fpa_txt("loc_formula_checked")
-    } else if (best$n < 8L) {
+    if (length(best$ratio) >= 2L) {
+      base$factor <- stats::median(best$ratio)
+      m <- mean(best$ratio)
+      base$cv <- if (abs(m) > 1e-12) stats::sd(best$ratio) / abs(m) else NA_real_
+    }
+    enough <- best$n >= 8L
+    base$tier <- fpa_formula_tier(base$median_gap, tol)
+    base$stable <- is.finite(base$cv) && base$cv <= tol$stable_cv
+    base$auto <- enough && (identical(base$tier, "validee") || (identical(base$tier, "recalee") && base$stable))
+    base$verified <- base$auto || (enough && base$chosen && !is.na(base$tier))
+    base$analyst_choice <- base$verified && !base$auto
+    base$unit_hint <- enough && base$stable && is.finite(base$median_gap) && base$median_gap > tol$recalibrated
+    base$note <- if (!enough) {
       fpa_txt("loc_formula_few_months")
+    } else if (base$analyst_choice) {
+      fpa_txt("loc_formula_choice")
+    } else if (base$auto && identical(base$tier, "recalee")) {
+      fpa_txt("loc_formula_recalee")
+    } else if (base$auto) {
+      fpa_txt("loc_formula_checked")
+    } else if (identical(base$tier, "indicative")) {
+      fpa_txt("loc_formula_indicative")
+    } else if (identical(base$tier, "recalee")) {
+      fpa_txt("loc_formula_unstable")
     } else {
-      "Le produit ne reproduit pas la cible : formule non retenue."
+      fpa_txt("loc_formula_high_gap")
     }
     base
   })
@@ -863,6 +946,13 @@ fpa_driver_state <- function(grades, formulas = NULL, config = NULL) {
   proved <- in_forms(TRUE)
   declared <- in_forms(c(TRUE, FALSE, NA))
   failed <- declared & !proved
+  choice <- rep(FALSE, length(name))
+  if (!is.null(formulas) && nrow(formulas) && all(c("auto", "analyst_choice") %in% names(formulas))) {
+    cols_of <- function(f) unique(c(unlist(strsplit(as.character(f$factors), " x ", fixed = TRUE)), as.character(f$target)))
+    auto_cols <- cols_of(formulas[as.logical(formulas$auto) %in% TRUE, , drop = FALSE])
+    pick_cols <- cols_of(formulas[as.logical(formulas$analyst_choice) %in% TRUE, , drop = FALSE])
+    choice <- name %in% pick_cols & !(name %in% auto_cols)
+  }
   rel <- as.character(grades$relation %||% rep("", length(name)))
   configured <- declared | rel %in% c("part_whole", "derived")
   ev <- as.character(grades$evidence_class %||% rep("", length(name)))
@@ -874,9 +964,11 @@ fpa_driver_state <- function(grades, formulas = NULL, config = NULL) {
   label[proved & !stat] <- fpa_txt("drv_state_proved_open")
   label[failed] <- fpa_txt("drv_state_failed")
   label[failed & used] <- fpa_txt("drv_state_failed_used")
+  label[choice] <- fpa_txt("drv_state_choice")
   grades$state_configured <- configured
   grades$state_proved <- proved
   grades$state_failed <- failed
+  grades$state_choice <- choice
   grades$state_stat <- stat
   grades$state_used <- used
   grades$state_label <- label
@@ -990,6 +1082,7 @@ fpa_driver_pass <- function(config_path, res = NULL, n_perm = 2000L,
                             write = TRUE, seed = 21L, window = c(-3L, 3L)) {
   config <- fpa_load_config(config_path)
   config$._config_path <- config_path
+  config$formula_choices <- fpa_formula_choices_read(fpa_formula_choices_path(config_path))
   paths <- fpa_paths(config)
   closed_through <- ""
   st <- if (is.null(res)) NULL else res$period_status
