@@ -3123,13 +3123,17 @@ fpa_shiny_structure_guide <- function(where, map_done, map_at, n_saved, n_all, m
   )
 }
 
-#' Four shapes, not four colours: filled tick, ringed cross, double bar, dashed dash.
+#' Shapes, not colours: filled tick, ringed cross, double bar, dashed dash,
+#' dashed dot (almost nothing), half circle (a little), triangle (reversed sign).
 fpa_drv_pil_icon <- function(state, size = 22L) {
   inner <- switch(
     as.character(state),
     pass = '<circle cx="11" cy="11" r="10" fill="#1f4e5f"/><path d="M6.6 11.3 9.6 14.2 15.4 8" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
     fail = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#8c3a3a" stroke-width="1.6"/><path d="M7.9 7.9 14.1 14.1 M14.1 7.9 7.9 14.1" stroke="#8c3a3a" stroke-width="1.9" stroke-linecap="round"/>',
     expected = '<circle cx="11" cy="11" r="9.2" fill="#e6edef" stroke="#1f4e5f" stroke-width="1.4"/><path d="M7.3 9.4h7.4 M7.3 12.6h7.4" stroke="#1f4e5f" stroke-width="1.7" stroke-linecap="round"/>',
+    faint = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#8a989e" stroke-width="1.4" stroke-dasharray="2.6 2.2"/><circle cx="11" cy="11" r="1.9" fill="#8a989e"/>',
+    weak = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#b5872f" stroke-width="1.5"/><path d="M11 1.8a9.2 9.2 0 0 0 0 18.4z" fill="#f1dcae"/><path d="M11 1.8v18.4" stroke="#b5872f" stroke-width="1.2"/>',
+    reversed = '<path d="M11 2.2 20.3 18.8H1.7z" fill="#fbecd0" stroke="#a8741c" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 8v5.2" stroke="#8a5a10" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="15.9" r="1.15" fill="#8a5a10"/>',
     choice = '<circle cx="11" cy="11" r="9.2" fill="#e3eef7" stroke="#2b5d86" stroke-width="1.4"/><circle cx="11" cy="7.2" r="1.3" fill="#2b5d86"/><path d="M11 10.2v5.4" stroke="#2b5d86" stroke-width="1.9" stroke-linecap="round"/>',
     '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#b9c6cb" stroke-width="1.4" stroke-dasharray="2.6 2.2"/><path d="M7.6 11h6.8" stroke="#8a989e" stroke-width="1.7" stroke-linecap="round"/>'
   )
@@ -3184,6 +3188,21 @@ fpa_shiny_impact_text <- function(g) {
   if (length(reason) == 1L && !is.na(reason) && nzchar(reason)) return(reason)
   "Pas chiffré"
 }
+
+#' Size and sign of a correlation. A strong link with the expected sign that the
+#' engine still fails stays a fail: these months do not rule out chance.
+fpa_drv_r_grade <- function(r, expect = 1) {
+  r <- suppressWarnings(as.numeric(r)[1])
+  if (!is.finite(r)) return("na")
+  a <- abs(r)
+  if (a >= 0.6 && length(expect) == 1L && is.finite(expect) && r * expect < 0) return("reversed")
+  if (a < 0.3) return("faint")
+  if (a < 0.6) return("weak")
+  "strong"
+}
+
+#' Cell states that count as measured but not passed.
+fpa_drv_short_states <- function() c("fail", "faint", "weak", "reversed")
 
 fpa_shiny_formula_tier_word <- function(tier) {
   switch(as.character(tier %||% ""),
@@ -3285,13 +3304,15 @@ fpa_shiny_formula_factor <- function(x) {
 }
 
 #' The accounting proof and the three history tests of one series, each as
-#' state (pass, fail, expected, na), a short figure, and a sentence for the tooltip.
+#' state (pass, fail, faint, weak, reversed, expected, na), a short figure,
+#' and a sentence for the tooltip.
 fpa_drv_pillars <- function(g, formulas = NULL) {
   pct <- function(x) fpa_shiny_fr_num(fpa_shiny_num(x) * 100, 1)
   rr <- function(x) fpa_shiny_fr_num(x, 2)
   words <- c(pass = fpa_screen("drv_leg_pass"), fail = fpa_screen("drv_leg_fail"),
              expected = fpa_screen("drv_leg_expected"), na = fpa_screen("drv_leg_na"),
-             choice = fpa_screen("drv_leg_choice"))
+             faint = fpa_screen("drv_leg_faint"), weak = fpa_screen("drv_leg_weak"),
+             reversed = fpa_screen("drv_leg_reversed"), choice = fpa_screen("drv_leg_choice"))
   out <- function(state, num, tip) list(state = state, num = num, tip = tip, word = unname(words[[state]]))
   line_of <- fpa_screen("drv_pil_line_of", tolower(fpa_shiny_line_name(g$target_line)))
   oi_of <- fpa_screen("drv_pil_oi")
@@ -3345,13 +3366,21 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
       one <- bad[k, , drop = FALSE]
       gap <- gaps[[k]]
       tier <- as.character(col_of(one, "tier"))[[1]]
-      tip <- fpa_shiny_formula_tier_sentence(one, eq_of(one))
-      num <- if (!is.na(tier) && nzchar(tier)) {
+      has_tier <- !is.na(tier) && nzchar(tier)
+      near <- if (has_tier) tier %in% c("indicative", "recalee") else is.finite(gap) && gap <= 0.40
+      tip <- if (has_tier) {
+        fpa_shiny_formula_tier_sentence(one, eq_of(one))
+      } else if (near) {
+        fpa_screen("drv_pil_form_near", eq_of(one), pct(gap))
+      } else {
+        fpa_screen("drv_pil_form_no", eq_of(one), pct(gap))
+      }
+      num <- if (has_tier) {
         fpa_screen("drv_pil_tier_gap", fpa_shiny_formula_tier_word(tier), pct(gap))
       } else {
         fpa_screen("drv_pil_gap", pct(gap))
       }
-      out("fail", num, tip)
+      out(if (near) "weak" else "fail", num, tip)
     }
   } else {
     out("na", "\u2014", fpa_screen("drv_pil_form_none"))
@@ -3360,14 +3389,23 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
   ev_mark <- fpa_shiny_axis_mark(g, "evidence")
   ev_r <- fpa_shiny_num(g$evidence_r)
   ev_rank <- fpa_shiny_num(g$permutation_rank)
+  lag_rev <- identical(as.character(g$lag_status[[1]] %||% ""), "refused_reverse_causality")
+  ev_grade <- fpa_drv_r_grade(ev_r, 1)
   line <- if (!is.finite(ev_r)) {
     out("na", "\u2014", fpa_screen("drv_pil_flat"))
   } else if (identical(ev_mark, fpa_screen("drv_mark_expected"))) {
     out("expected", paste("r", rr(ev_r)), fpa_screen("drv_pil_expected", line_of, rr(ev_r)))
+  } else if (identical(ev_grade, "reversed")) {
+    out("reversed", paste("r", rr(ev_r)), paste(c(
+      fpa_screen("drv_pil_reversed", rr(ev_r), line_of, fpa_screen("drv_pil_rule_line")),
+      if (lag_rev) fpa_screen("drv_pil_reverse_lag")
+    ), collapse = " "))
   } else if (identical(ev_mark, pass_txt)) {
     out("pass", paste("r", rr(ev_r)), fpa_screen("drv_pil_pass", rr(ev_r), line_of, pct(ev_rank)))
-  } else if (identical(as.character(g$lag_status[[1]] %||% ""), "refused_reverse_causality")) {
+  } else if (lag_rev) {
     out("fail", paste("r", rr(ev_r)), fpa_screen("drv_pil_reverse", rr(ev_r), line_of))
+  } else if (ev_grade %in% c("faint", "weak")) {
+    out(ev_grade, paste("r", rr(ev_r)), fpa_screen(paste0("drv_pil_line_", ev_grade), rr(ev_r), line_of))
   } else {
     key <- if (is.finite(ev_rank) && ev_rank > 0.05) "drv_pil_fail_chance" else "drv_pil_fail_bar"
     out("fail", paste("r", rr(ev_r)), fpa_screen(key, rr(ev_r), line_of, pct(ev_rank)))
@@ -3375,33 +3413,56 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
 
   ind_mark <- fpa_shiny_axis_mark(g, "independence")
   ind_r <- fpa_shiny_num(g$independence_r)
-  indep <- if (identical(ind_mark, pass_txt)) {
+  ind_grade <- fpa_drv_r_grade(ind_r, 1)
+  indep <- if (!(ind_mark %in% c(pass_txt, fail_txt)) || !is.finite(ind_r)) {
+    if (identical(ind_mark, pass_txt)) {
+      out("pass", paste("r", rr(ind_r)), fpa_screen("drv_pil_indep_pass", rr(ind_r), line_of))
+    } else if (identical(ind_mark, fail_txt)) {
+      out("fail", paste("r", rr(ind_r)), fpa_screen("drv_pil_indep_fail", rr(ind_r), line_of))
+    } else {
+      out("na", "\u2014", fpa_screen("drv_pil_na"))
+    }
+  } else if (identical(ind_grade, "reversed")) {
+    out("reversed", paste("r", rr(ind_r)), fpa_screen("drv_pil_reversed", rr(ind_r), line_of, fpa_screen("drv_pil_rule_line")))
+  } else if (identical(ind_mark, pass_txt)) {
     out("pass", paste("r", rr(ind_r)), fpa_screen("drv_pil_indep_pass", rr(ind_r), line_of))
-  } else if (identical(ind_mark, fail_txt)) {
-    out("fail", paste("r", rr(ind_r)), fpa_screen("drv_pil_indep_fail", rr(ind_r), line_of))
+  } else if (ind_grade %in% c("faint", "weak")) {
+    out(ind_grade, paste("r", rr(ind_r)), fpa_screen(paste0("drv_pil_indep_", ind_grade), rr(ind_r), line_of))
   } else {
-    out("na", "\u2014", fpa_screen("drv_pil_na"))
+    out("fail", paste("r", rr(ind_r)), fpa_screen("drv_pil_indep_fail", rr(ind_r), line_of))
   }
 
   res_mark <- fpa_shiny_axis_mark(g, "result")
   b_r <- fpa_shiny_num(g$bottom_r)
   b_rank <- fpa_shiny_num(g$bottom_rank)
+  b_sign <- if (exists("fpa_driver_oi_sign", mode = "function")) fpa_driver_oi_sign(as.character(g$target_line[[1]] %||% "")) else NA_real_
+  b_grade <- fpa_drv_r_grade(b_r, b_sign)
   euro <- fpa_shiny_euro_move(g)
   corr <- if (!is.finite(b_r)) {
     if ("bottom_r" %in% names(g)) fpa_screen("drv_pil_flat") else fpa_screen("drv_pil_na")
+  } else if (identical(b_grade, "reversed")) {
+    fpa_screen("drv_pil_reversed", rr(b_r), oi_of,
+               fpa_screen(if (b_sign > 0) "drv_pil_rule_res_up" else "drv_pil_rule_res_down"))
   } else if (identical(res_mark, pass_txt)) {
     fpa_screen("drv_pil_pass", rr(b_r), oi_of, pct(b_rank))
+  } else if (b_grade %in% c("faint", "weak")) {
+    fpa_screen(paste0("drv_pil_res_", b_grade), rr(b_r), oi_of)
   } else {
     key <- if (is.finite(b_rank) && b_rank > 0.05) "drv_pil_fail_chance" else "drv_pil_fail_bar"
     fpa_screen(key, rr(b_r), oi_of, pct(b_rank))
   }
-  result <- if (!is.finite(b_r)) {
-    out("na", euro$num, paste(euro$tip, corr))
+  b_state <- if (!is.finite(b_r)) {
+    "na"
+  } else if (identical(b_grade, "reversed")) {
+    "reversed"
   } else if (identical(res_mark, pass_txt)) {
-    out("pass", euro$num, paste(euro$tip, corr))
+    "pass"
+  } else if (b_grade %in% c("faint", "weak")) {
+    b_grade
   } else {
-    out("fail", euro$num, paste(euro$tip, corr))
+    "fail"
   }
+  result <- out(b_state, euro$num, paste(euro$tip, corr))
   list(formula = form, line = line, indep = indep, result = result)
 }
 
@@ -3409,7 +3470,7 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
 #' count only when they could be measured.
 fpa_drv_bilan <- function(g, pil) {
   states <- c(pil$line$state, pil$indep$state, pil$result$state)
-  run <- sum(states %in% c("pass", "fail"))
+  run <- sum(states %in% c("pass", fpa_drv_short_states()))
   np <- sum(states == "pass")
   score <- if (run == 0L) {
     fpa_screen("drv_bil_score_none")
@@ -3424,7 +3485,7 @@ fpa_drv_bilan <- function(g, pil) {
     "chosen"
   } else if (identical(pil$formula$state, "pass")) {
     "proved"
-  } else if (identical(pil$formula$state, "fail")) {
+  } else if (pil$formula$state %in% fpa_drv_short_states()) {
     "decide"
   } else if (run > 0L && np == run) {
     "solid"
@@ -3791,11 +3852,19 @@ fpa_drv_stat_modal <- function(g, metric, formulas = NULL) {
   )
 }
 
-fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
+fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL, source_names = NULL) {
   if (is.null(grades) || !nrow(grades)) {
     return(shiny::tags$p(fpa_screen("loc_no_series_run")))
   }
   grades <- grades[fpa_driver_rank_order(grades), , drop = FALSE]
+  shown_names <- tolower(vapply(as.character(grades$series_name), fpa_shiny_bottom_label, character(1)))
+  twin <- shown_names %in% shown_names[duplicated(shown_names)]
+  src_of <- function(g) {
+    sid <- if ("source_id" %in% names(g)) as.character(g$source_id[[1]] %||% "") else ""
+    if (length(sid) != 1L || is.na(sid)) sid <- ""
+    nm <- if (!is.null(source_names) && nzchar(sid) && sid %in% names(source_names)) as.character(source_names[[sid]]) else ""
+    if (nzchar(nm)) nm else sid
+  }
   saved_ids <- fpa_shiny_saved_ids(saved)
   header <- shiny::tagList(
     shiny::tags$tr(
@@ -3900,6 +3969,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
       shiny::tags$td(
         class = "fpa-w-name",
         shiny::tags$div(class = "fpa-w-series", paste0(i, ". ", fpa_shiny_bottom_label(g$series_name))),
+        if (twin[[i]] && nzchar(src_of(g))) shiny::tags$span(class = "fpa-w-src", src_of(g)),
         shiny::tags$div(
           class = "fpa-w-sub",
           if (fpa_shiny_state_flag(g, "state_choice")) shiny::tags$span(class = "fpa-w-choice", fpa_screen("drv_state_choice")),
@@ -3972,7 +4042,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL) {
     ),
     shiny::tags$div(
       class = "fpa-w-legend",
-      lapply(c("pass", "fail", "expected", "na", "choice"), function(s) {
+      lapply(c("pass", "reversed", "weak", "faint", "fail", "expected", "na", "choice"), function(s) {
         shiny::tags$span(class = "fpa-w-leg", fpa_drv_pil_icon(s, 15L), fpa_screen(paste0("drv_leg_", s)))
       }),
       shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_leg_hover")),
@@ -13445,6 +13515,8 @@ ui <- bslib::page_navbar(
       .fpa-pil:focus-visible .fpa-pil-ico { filter:drop-shadow(0 0 0 2px #1f4e5f); }
       .fpa-pil-num { font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; white-space:nowrap; min-height:1em; }
       .fpa-pil.is-na .fpa-pil-num { color:#3d4c54; }
+      .fpa-pil.is-reversed .fpa-pil-num { color:#8a5a10; }
+      .fpa-w-src { display:block; font-size:11px; color:#5c6b73; margin-top:1px; overflow-wrap:anywhere; }
       button.fpa-pil-open.is-choice .fpa-pil-num { color:#2b5d86; border-bottom-color:#2b5d86; }
       .fpa-w-choice { display:inline-block; margin-right:6px; padding:1px 7px; border-radius:8px; background:#e3eef7; color:#2b5d86; font-weight:700; }
       .fpa-formula-tier { margin:10px 0 0; padding:8px 10px; border-left:3px solid #1f4e5f; background:#f4f8f9; }
@@ -23752,7 +23824,12 @@ server <- function(input, output, session) {
     } else {
       p$grades$verdict
     }
-    labs <- paste0(p$grades$series_name, " — ", label_col)
+    nm_all <- as.character(p$grades$series_name)
+    twin_nm <- nm_all %in% nm_all[duplicated(nm_all)]
+    src_nm <- fpa_shiny_source_lookup(p$config)
+    sids <- if ("source_id" %in% names(p$grades)) as.character(p$grades$source_id) else rep("", length(nm_all))
+    shown <- ifelse(twin_nm, mapply(function(n, s) fpa_shiny_name_source(n, s, src_nm), nm_all, sids), nm_all)
+    labs <- paste0(shown, " — ", label_col)
     ids <- as.character(p$grades$series_id)
     pick <- as.character(focus_series() %||% "")
     if (!nzchar(pick) || !pick %in% ids) pick <- ids[[1]]
@@ -33545,7 +33622,7 @@ server <- function(input, output, session) {
     p <- pack()
     if (!isTRUE(p$drivers_ok)) return(shiny::tags$p(if (nzchar(p$message %||% "")) p$message else "Pas de drivers."))
     saved <- confirmations()
-    fpa_shiny_driver_work(fpa_shiny_grades_for_screen(p, saved), saved, input$series_id %||% "", p$formulas)
+    fpa_shiny_driver_work(fpa_shiny_grades_for_screen(p, saved), saved, input$series_id %||% "", p$formulas, fpa_shiny_source_lookup(p$config))
   })
 
   output$driver_graphs_note <- shiny::renderUI({
