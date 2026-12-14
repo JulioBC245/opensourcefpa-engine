@@ -45,7 +45,7 @@ only_failed <- mini
 only_failed$state_proved <- c(FALSE, FALSE)
 only_failed <- only_failed[1, , drop = FALSE]
 check("only failed formulas get their own sentence",
-      grepl("ne retrouve pas les comptes", html(fpa_shiny_driver_lead(only_failed, NULL)), fixed = TRUE))
+      grepl("Aucune série n’est à Oui dans la colonne", html(fpa_shiny_driver_lead(only_failed, NULL)), fixed = TRUE))
 
 pill_row <- function(used, proved, failed, verdict, saved = "") {
   data.frame(
