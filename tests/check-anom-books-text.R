@@ -19,7 +19,7 @@ check("a balance break never says no month exceeds 1 EUR", !grepl("1 EUR", bs_wh
 check("a cash break states its gap", grepl("12 EUR", fpa_txt("anom_books_cash_why", "12 EUR"), fixed = TRUE))
 
 src <- paste(readLines(file.path(root, "app.R"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
-story <- regmatches(src, regexpr("story <- function\\(row\\) \\{[\\s\\S]*?bit <- function", src, perl = TRUE))
+story <- regmatches(src, regexpr("story <- function\\(row[^)]*\\) \\{[\\s\\S]*?bit <- function", src, perl = TRUE))
 check("the card reads the break text, not the all-clear text",
   length(story) == 1L && grepl("anom_books_bs_why", story, fixed = TRUE) &&
     grepl("anom_books_cash_why", story, fixed = TRUE) && !grepl("\"anom_books_why\"", story, fixed = TRUE))
