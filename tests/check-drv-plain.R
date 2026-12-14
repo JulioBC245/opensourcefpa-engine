@@ -163,6 +163,38 @@ zl <- plain(html(fpa_drv_stat_modal(g, "line", NULL, zig, grades)))
 check("line example picks the latest month that moves the way the answer says",
       grepl("entre octobre 2026 et novembre 2026", above(zl), fixed = TRUE))
 
+weak <- g
+weak$evidence_r <- 0.45
+wl <- plain(html(fpa_drv_stat_modal(weak, "line", NULL, zig, grades)))
+check("a link under 0,6 shows the last month as it is, even when it moved the other way",
+      grepl("entre novembre 2026 et décembre 2026", above(wl), fixed = TRUE))
+
+uf_how <- sub("^.*<details", "", uf)
+check("the fold quotes the cell as it reads, tier word included",
+      grepl("La cellule affiche « indicative · 30,1 % »", uf_how, fixed = TRUE) &&
+        !grepl("est écart", uf, fixed = TRUE))
+check("the switch note says the series enter the calculation by choice",
+      grepl("entrent dans le calcul, par votre choix", uf, fixed = TRUE) && !grepl("comme prouv", uf, fixed = TRUE))
+chosen_g <- g
+chosen_g$state_choice <- TRUE
+chosen_g$state_proved <- TRUE
+chosen_g$state_failed <- FALSE
+chosen_f <- usable
+chosen_f$chosen <- TRUE
+chosen_f$verified <- TRUE
+cf <- plain(html(fpa_drv_stat_modal(chosen_g, "formula", chosen_f, aligned, grades)))
+check("switching the formula on keeps the same answer",
+      grepl("En partie. Sur vos 24 mois clos", above(cf), fixed = TRUE))
+proved_f <- forms
+proved_f$verified <- TRUE
+proved_f$median_gap <- 0.012
+proved_f$tier <- "validee"
+pg <- g
+pg$state_failed <- FALSE
+pg$state_proved <- TRUE
+check("a proved formula cell carries its tier too",
+      identical(fpa_drv_pillars(pg, proved_f)$formula$num, "validée · 1,2 %"))
+
 flat <- aligned
 flat$driver[flat$series_id == g$series_id] <- c(84, 84 + 1e-9, 84)
 flat$driver_resid[flat$series_id == g$series_id] <- c(1e-6, 2e-6, 1e-6)
