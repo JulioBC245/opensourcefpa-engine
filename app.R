@@ -15577,7 +15577,7 @@ ui <- bslib::page_navbar(
       }
       .fpa-pnl table {
         border-collapse:separate; border-spacing:0;
-        width:100%; table-layout:fixed; font-size:12px;
+        width:max-content; min-width:100%; table-layout:auto; font-size:12px;
       }
       .fpa-pnl th, .fpa-pnl td { padding:5px 4px; white-space:nowrap; }
       .fpa-pnl thead th {
