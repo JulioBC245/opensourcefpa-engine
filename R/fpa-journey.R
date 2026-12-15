@@ -86,7 +86,7 @@ fpa_journey_page <- function(status = list()) {
   join <- function() {
     shiny::tags$span(
       class = "fpa-j-join",
-      shiny::HTML('<svg viewBox="0 0 28 52" aria-hidden="true"><circle cx="14" cy="8" r="6" fill="#3d7a45"/><rect x="12" y="14" width="4" height="8" fill="#6b4f32"/><path d="M2 38 H18" stroke="#e0b13a" stroke-width="4" fill="none"/><path d="M14 32 L24 38 L14 44" fill="#e0b13a"/></svg>')
+      shiny::HTML('<svg viewBox="0 0 28 16" aria-hidden="true"><path d="M2 8 H18" stroke="#e0b13a" stroke-width="4" fill="none"/><path d="M14 2 L24 8 L14 14" fill="#e0b13a"/></svg>')
     )
   }
   steps <- shiny::tags$div(
