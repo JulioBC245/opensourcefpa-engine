@@ -60,4 +60,5 @@ fpa-ai.R
 fpa-ai-prompts.R
 fpa-ai-report.R
 fpa-report.R
+fpa-journey.R
 fpa-app-entry.R
