@@ -8346,6 +8346,15 @@ fpa_copy <- list(
   chart_name_now = c(fr = "Mois clos, tels quels", en = "Closed months, as they stand"),
   chart_name_path = c(fr = "Mois du dossier", en = "Months in the file"),
   chart_name_plane = c(fr = "Cycle nul", en = "Zero cycle"),
+  chart_terrain_moves_h = c(fr = "Écarts inhabituels d'un mois sur l'autre", en = "Unusual month-on-month changes"),
+  chart_terrain_moves_none = c(
+    fr = "Aucune ligne ne bouge d'un mois sur l'autre : il n'y a pas d'écart à comparer.",
+    en = "No line moves from one month to the next: there is no change to compare."
+  ),
+  chart_tip_land_move = c(
+    fr = "<b>%s, %s</b><br>%s EUR, contre %s EUR en %s, soit %s EUR.<br>C'est %s fois l'écart habituel de cette ligne d'un mois sur l'autre (%s EUR).",
+    en = "<b>%s, %s</b><br>%s EUR, against %s EUR in %s, a change of %s EUR.<br>That is %s times this line's usual month-on-month change (%s EUR)."
+  ),
   chart_cube_flat = c(
     fr = "Les jours clients, stocks et fournisseurs ne bougent pas d'un mois à l'autre : %s, %s et %s jours, soit un cycle de %s jours. En cube, les douze mois tomberaient sur un seul point. La courbe suit donc l'argent immobilisé, clients plus stocks moins fournisseurs, en euros.",
     en = "Customer, stock and supplier days do not move from one month to the next: %s, %s and %s days, a cycle of %s days. As a cube, the twelve months would sit on one point. The line therefore follows the cash tied up, customers plus stock minus suppliers, in euros."
