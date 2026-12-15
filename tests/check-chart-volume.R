@@ -128,7 +128,7 @@ cube_bs <- data.frame(
 )
 cube_math <- fpa_chart_math("cube", cube_pnl, cube_bs, NULL, NULL, "2026-01")
 cube_gloss <- paste(cube_math$gloss, collapse = " ")
-say(grepl("66,8 jours clients", cube_gloss, fixed = TRUE) && grepl("jours de stock", cube_gloss, fixed = TRUE) && grepl("jours fournisseurs", cube_gloss, fixed = TRUE) && !grepl("jours jours", cube_gloss, fixed = TRUE), "the day gloss prints jours once")
+say(grepl("31 jours dans le mois · 69,0 jours clients", cube_gloss, fixed = TRUE) && grepl("jours de stock", cube_gloss, fixed = TRUE) && grepl("jours fournisseurs", cube_gloss, fixed = TRUE) && !grepl("jours jours", cube_gloss, fixed = TRUE), "the day gloss prints jours once")
 cube_plot <- fpa_chart_plot_cube(cube_pnl, cube_bs, NULL, FALSE, FALSE)
 cube_built <- plotly::plotly_build(cube_plot)
 cube_text <- paste(unlist(lapply(cube_built$x$data, function(tr) tr$text)), collapse = "\n")

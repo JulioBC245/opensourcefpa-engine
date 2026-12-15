@@ -25476,9 +25476,12 @@ server <- function(input, output, session) {
     shiny::observeEvent(input$chart_expert_reset, {
       if (!FPA_HAS_PLOTLY) return()
       proxy <- plotly::plotlyProxy("plot_chart_expert", session)
-      plotly::plotlyProxyInvoke(proxy, "relayout", list(
-        "scene.camera.eye" = list(x = 1.65, y = 1.65, z = 0.95)
-      ))
+      p <- pack()
+      flat <- identical(input$chart_expert_which, "cube") && isTRUE(p$ok) &&
+        fpa_chart_cube_flat(fpa_chart_cube_days(p$finance$pnl, p$finance$bs, p$finance$period_status))
+      # A camera on the flat 2D cube would add an empty 3D scene over the line.
+      view <- if (flat) list("xaxis.autorange" = TRUE, "yaxis.autorange" = TRUE) else list("scene.camera.eye" = list(x = 1.65, y = 1.65, z = 0.95))
+      plotly::plotlyProxyInvoke(proxy, "relayout", view)
     })
     output$plot_trend <- plotly::renderPlotly({
       p <- pack()
