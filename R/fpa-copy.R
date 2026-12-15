@@ -400,8 +400,12 @@ fpa_copy <- list(
   var_bridge_closed = c(fr = "Écart des mois clos", en = "Closed-month variance"),
   var_bridge_fc = c(fr = "Écart de la prévision", en = "Forecast variance"),
   var_bridge_tie = c(
-    fr = "Budget de l'année %s EUR, atterrissage %s EUR : un écart de %s EUR pour le résultat. Les colonnes d'écart montent quand le montant de la ligne augmente ; leur couleur et leur signe disent si cela aide ou pénalise le résultat.",
-    en = "Year budget %s EUR, landing %s EUR: a variance of %s EUR for the result. Variance columns rise when the line amount grows; their colour and sign say whether that helps or hurts the result."
+    fr = "Budget de l'année %s EUR, atterrissage %s EUR : un écart de %s EUR sur la ligne %s. Les colonnes d'écart montent quand le montant de la ligne augmente ; leur couleur et leur signe disent si cela aide ou pénalise le résultat.",
+    en = "Year budget %s EUR, landing %s EUR: a variance of %s EUR on the line %s. Variance columns rise when the line amount grows; their colour and sign say whether that helps or hurts the result."
+  ),
+  var_bridge_axis_cut = c(
+    fr = "L'axe commence à %s EUR, pas à zéro, pour que les écarts restent lisibles.",
+    en = "The axis starts at %s EUR, not at zero, so the variances stay readable."
   ),
   var_parts_title = c(fr = "Ce qui explique l'écart", en = "What explains the variance"),
   var_parts_lead = c(
@@ -8073,6 +8077,8 @@ fpa_copy <- list(
   rep_seal = c(fr = "Sceller le PDF", en = "Seal the PDF"),
   rep_sealed = c(fr = "Scellé · sha256 %s", en = "Sealed · sha256 %s"),
   rep_drop_cols = c(fr = "Colonnes masquées (vides) : %s", en = "Hidden empty columns: %s"),
+  rep_wf_col_line = c(fr = "Ligne", en = "Line"),
+  rep_wf_col_eur = c(fr = "Montant, EUR", en = "Amount, EUR"),
   rep_chart_empty = c(
     fr = "Pas de données pour ce graphique sur la fenêtre disponible.",
     en = "No data for this chart on the available window."

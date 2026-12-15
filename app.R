@@ -8873,6 +8873,23 @@ fpa_var_main_fig <- function(sl, mode = "gap", sel = "") {
   fpa_var_tip_bind(fig, tip)
 }
 
+#' Where the bridge axis may start instead of zero, or NA to keep zero.
+#' Only when budget and landing are both positive and the variance steps span less than a quarter
+#' of the smaller total: then a zero axis leaves the steps a few pixels tall.
+fpa_var_bridge_cut <- function(bf) {
+  if (is.null(bf) || !nrow(bf)) return(NA_real_)
+  tot <- bf$raw[bf$kind == "total"]
+  st <- bf$kind == "step"
+  if (length(tot) < 2L || !any(st) || any(!is.finite(tot)) || any(tot <= 0)) return(NA_real_)
+  lo <- min(bf$start[st], bf$end[st], tot)
+  span <- max(bf$start[st], bf$end[st]) - min(bf$start[st], bf$end[st])
+  if (!is.finite(span) || span <= 0 || span >= 0.25 * min(tot)) return(NA_real_)
+  raw <- lo - 1.5 * span
+  if (raw <= 0) return(NA_real_)
+  step <- 10^floor(log10(raw))
+  floor(raw / step) * step
+}
+
 fpa_var_bridge_fig <- function(bf) {
   if (is.null(bf) || !nrow(bf)) return(plotly::plotly_empty())
   n <- nrow(bf)
@@ -8892,13 +8909,25 @@ fpa_var_bridge_fig <- function(bf) {
     textfont = list(size = 11, color = fpa_plotly_colors()$ink),
     hovertext = hover, hoverinfo = "text", showlegend = FALSE
   )
+  cut <- fpa_var_bridge_cut(bf)
   rng <- range(c(0, bf$start, bf$end), na.rm = TRUE)
   pad <- 0.12 * max(diff(rng), 1)
-  yr <- c(if (rng[[1]] < 0) rng[[1]] - pad else 0, if (rng[[2]] > 0) rng[[2]] + pad else 0)
+  yr <- if (is.finite(cut)) {
+    c(cut, max(bf$end, bf$start, na.rm = TRUE) + 0.35 * (max(bf$end, bf$start, na.rm = TRUE) - cut))
+  } else {
+    c(if (rng[[1]] < 0) rng[[1]] - pad else 0, if (rng[[2]] > 0) rng[[2]] + pad else 0)
+  }
+  if (is.finite(cut)) {
+    p <- plotly::add_annotations(
+      p, text = fpa_screen("var_bridge_axis_cut", fpa_var_eur(cut)), x = 0, y = 1.06,
+      xref = "paper", yref = "paper", xanchor = "left", yanchor = "bottom", showarrow = FALSE,
+      font = list(size = 11, color = fpa_plotly_colors()$muted)
+    )
+  }
   fpa_plotly_layout(
     p,
     bargap = 0.28,
-    margin = list(l = 64, r = 16, t = 20, b = 70),
+    margin = list(l = 64, r = 16, t = if (is.finite(cut)) 44 else 20, b = 70),
     xaxis = list(title = "", type = "category", categoryorder = "array", categoryarray = bf$label, tickfont = fpa_var_axis_font, tickangle = if (n > 5L) -25 else 0),
     yaxis = list(title = "EUR", tickfont = fpa_var_axis_font, tickformat = ",.0f", range = yr),
     separators = ", ",
@@ -21703,7 +21732,8 @@ server <- function(input, output, session) {
     if (is.null(sl) || !is.data.frame(sl) || !nrow(sl)) return("")
     s <- fpa_var_line_sum(sl)
     fmt <- function(x) format(round(x), big.mark = " ", scientific = FALSE, trim = TRUE)
-    tryCatch(fpa_screen("var_bridge_tie", fmt(s$budget), fmt(s$budget + s$year), fmt(s$year)), error = function(e) "")
+    line <- fpa_shiny_line_name(as.character(sl$line_id[[1]]))
+    tryCatch(fpa_screen("var_bridge_tie", fmt(s$budget), fmt(s$budget + s$year), fmt(s$year), line), error = function(e) "")
   })
   rep_txt_var_pv <- shiny::reactive({
     txt <- tryCatch(fpa_screen("var_pv_chart_cap"), error = function(e) "")
@@ -21793,6 +21823,12 @@ server <- function(input, output, session) {
           block$text <- fpa_screen("rep_chart_empty")
         } else {
           block$fig_json <- tryCatch(fpa_rep_fig_json(fig), error = function(e) NULL)
+          wf <- fpa_rep_wf_print(block$fig_json)
+          block$fig_json <- wf$fig
+          if (!is.null(wf$rows) && nrow(wf$rows)) {
+            df <- stats::setNames(data.frame(wf$rows$line, wf$rows$eur, stringsAsFactors = FALSE), c(fpa_screen("rep_wf_col_line"), fpa_screen("rep_wf_col_eur")))
+            block$html <- fpa_rep_table_html(df, total_rows = vapply(c("REV", "GP", "EBITDA", "OI", "NI"), fpa_shiny_line_name, character(1)))$html
+          }
           if (want_txt) block$text <- fpa_rep_one(shiny::isolate(rep_txt_wf()))
         }
       } else if (identical(id, "pnl_table")) {
@@ -21874,8 +21910,10 @@ server <- function(input, output, session) {
           ai = ""
         )
       })
+      if (!is.null(block$fig_json)) block$fig_json <- fpa_rep_fig_print(block$fig_json, drop = fpa_screen("pnl_cone_eom", ""))
       blocks[[length(blocks) + 1L]] <- block
     }
+    blocks <- fpa_rep_drop_empty_note(blocks)
     attr(blocks, "summary_ai") <- summary_ai
     blocks
   }
@@ -30960,7 +30998,8 @@ server <- function(input, output, session) {
     sl <- cur_sl()
     if (is.null(sl)) return(NULL)
     s <- fpa_var_line_sum(sl)
-    shiny::tags$p(class = "fpa-var-cap", fpa_screen("var_bridge_tie", fpa_var_eur(s$budget), fpa_var_eur(s$actual), fpa_var_eur_s(s$year)))
+    line <- fpa_shiny_line_name(as.character(sl$line_id[[1]]))
+    shiny::tags$p(class = "fpa-var-cap", fpa_screen("var_bridge_tie", fpa_var_eur(s$budget), fpa_var_eur(s$actual), fpa_var_eur_s(s$year), line))
   })
 
   output$var_parts <- shiny::renderUI({

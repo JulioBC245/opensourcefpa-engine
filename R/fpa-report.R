@@ -228,6 +228,76 @@ fpa_rep_fig_json <- function(fig, width = 660, height = 280) {
   )
 }
 
+fpa_rep_mio <- function(v) {
+  v <- suppressWarnings(as.numeric(v))
+  out <- paste0(ifelse(v < 0, "-", "+"), format(round(abs(v) / 1e6, 1), nsmall = 1, decimal.mark = ",", trim = TRUE), " M\u20ac")
+  out[!is.finite(v)] <- ""
+  out
+}
+
+fpa_rep_parse_amount <- function(s) {
+  s <- gsub("\u2212", "-", as.character(s), fixed = TRUE)
+  suppressWarnings(as.numeric(gsub("[^0-9.-]", "", s)))
+}
+
+#' Paper fixes for a figure payload: no range slider, no note hanging past the right edge, drop screen-only notes.
+fpa_rep_fig_print <- function(fj, drop = character(0)) {
+  if (is.null(fj) || !is.list(fj$layout)) return(fj)
+  lay <- fj$layout
+  for (nm in grep("^xaxis", names(lay), value = TRUE)) {
+    if (is.list(lay[[nm]]) && !is.null(lay[[nm]]$rangeslider)) lay[[nm]]$rangeslider <- list(visible = FALSE)
+  }
+  ann <- lay$annotations
+  if (length(ann)) {
+    drop <- drop[nzchar(trimws(drop))]
+    keep <- vapply(ann, function(a) {
+      txt <- gsub("<[^>]+>", "", as.character(a$text %||% ""))
+      !any(vapply(drop, function(d) grepl(trimws(d), txt, fixed = TRUE), logical(1)))
+    }, logical(1))
+    ann <- ann[keep]
+    rng <- lay$xaxis$range
+    if (length(rng) == 2L) {
+      as_pos <- function(v) {
+        v <- as.character(v)
+        if (grepl("^[0-9]{4}-[0-9]{2}", v)) as.numeric(as.Date(substr(v, 1, 10))) else suppressWarnings(as.numeric(v))
+      }
+      lo <- as_pos(rng[[1]]); hi <- as_pos(rng[[2]])
+      ann <- lapply(ann, function(a) {
+        if (!identical(as.character(a$xref %||% "x"), "x") || !identical(as.character(a$xanchor %||% ""), "left")) return(a)
+        at <- as_pos(a$x %||% NA)
+        if (is.finite(at) && is.finite(lo) && is.finite(hi) && hi > lo && (at - lo) / (hi - lo) > 0.85) a$xanchor <- "right"
+        a
+      })
+    }
+    lay$annotations <- ann
+  }
+  fj$layout <- lay
+  fj
+}
+
+#' Cascade on paper: labels in M€ with one decimal at a readable size, and the rows for a table under the chart.
+fpa_rep_wf_print <- function(fj) {
+  if (is.null(fj) || !length(fj$data)) return(list(fig = fj, rows = NULL))
+  hit <- which(vapply(fj$data, function(t) identical(as.character(t$type %||% ""), "bar") && length(t$text) > 0L, logical(1)))
+  if (!length(hit)) return(list(fig = fj, rows = NULL))
+  tr <- fj$data[[hit[[1]]]]
+  vals <- fpa_rep_parse_amount(unlist(tr$text, use.names = FALSE))
+  xs <- unlist(tr$x, use.names = FALSE)
+  tv <- unlist(fj$layout$xaxis$tickvals, use.names = FALSE)
+  tt <- unlist(fj$layout$xaxis$ticktext, use.names = FALSE)
+  labs <- if (length(tv) && length(tt) == length(tv)) tt[match(as.character(xs), as.character(tv))] else as.character(xs)
+  labs[is.na(labs)] <- as.character(xs)[is.na(labs)]
+  tr$text <- fpa_rep_mio(vals)
+  tr$textfont <- utils::modifyList(tr$textfont %||% list(), list(size = 12))
+  tr$constraintext <- "none"
+  fj$data[[hit[[1]]]] <- tr
+  for (ax in c("xaxis", "yaxis")) {
+    if (is.list(fj$layout[[ax]])) fj$layout[[ax]]$tickfont <- utils::modifyList(fj$layout[[ax]]$tickfont %||% list(), list(size = 11))
+  }
+  rows <- data.frame(line = labs, eur = vals, stringsAsFactors = FALSE)
+  list(fig = fj, rows = rows)
+}
+
 fpa_rep_one <- function(x, fallback = "") {
   x <- tryCatch(as.character(x), error = function(e) character(0))
   if (!length(x) || is.na(x[[1]]) || !nzchar(x[[1]])) return(fallback)
@@ -386,7 +456,8 @@ fpa_rep_block_html <- function(block, ai_label = "Commentaire de l'analyste") {
       "<script>(function(){var el=document.getElementById('", uid, "');",
       "var p=", payload, ";",
       "if(window.Plotly&&el){Plotly.newPlot(el,p.data,p.layout,p.config);}",
-      "})();</script>"
+      "})();</script>",
+      as.character(block$html %||% "")
     )
   } else if (identical(kind, "table") || identical(kind, "cards")) {
     body <- as.character(block$html %||% "")
@@ -777,7 +848,8 @@ fpa_rep_snapshot <- function(home, scenario = "", currency = "EUR", fresh = "") 
     scenario = as.character(scenario %||% ""), currency = as.character(currency %||% "EUR"),
     fresh = as.character(fresh %||% ""), horizon = character(0)
   )
-  path <- if (nzchar(home %||% "")) file.path(home, "work", "period-status.csv") else ""
+  books <- if (nzchar(home %||% "") && exists("fpa_output_home", mode = "function")) fpa_output_home(home) else home
+  path <- if (nzchar(books %||% "")) file.path(books, "work", "period-status.csv") else ""
   if (!nzchar(path) || !file.exists(path)) return(empty)
   st <- tryCatch(utils::read.csv(path, stringsAsFactors = FALSE, fileEncoding = "UTF-8"), error = function(e) NULL)
   if (is.null(st) || !all(c("periode", "status") %in% names(st)) || !nrow(st)) return(empty)
@@ -796,6 +868,15 @@ fpa_rep_snapshot <- function(home, scenario = "", currency = "EUR", fresh = "") 
     scenario = as.character(scenario %||% ""), currency = as.character(currency %||% "EUR"),
     fresh = as.character(fresh %||% ""), horizon = months_all
   )
+}
+
+#' An analyst note with no text is left out of the report rather than printed as an empty section.
+fpa_rep_drop_empty_note <- function(blocks) {
+  if (!length(blocks)) return(blocks)
+  keep <- vapply(blocks, function(b) {
+    !(identical(b$id, "ai_note") && !nzchar(trimws(as.character(b$md %||% ""))))
+  }, logical(1))
+  blocks[keep]
 }
 
 fpa_rep_presets <- function() {
