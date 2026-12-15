@@ -974,7 +974,64 @@ fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE) {
   fpa_chart_finish(p, scene, spin, narrow)
 }
 
-fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE) {
+#' Lighter red-cream-teal for the Relief, so marked months stand out on it.
+fpa_chart_scale_light <- function() {
+  list(
+    list(0, "#d9a3a3"),
+    list(0.42, "#efd6cc"),
+    list(0.5, "#f7f3ea"),
+    list(0.58, "#c9dde3"),
+    list(1, "#8fb8c4")
+  )
+}
+
+#' Short euro amount with sign, in millions with one decimal: "+11,7 M".
+fpa_chart_mio <- function(x) {
+  if (!is.finite(x)) return("n/a")
+  sign <- if (x > 0) "+" else if (x < 0) "\u2212" else ""
+  paste0(sign, fpa_chart_ratio(abs(x) / 1e6, 1), " M")
+}
+
+#' Month-on-month changes of the Relief lines, ranked against each line's usual swing.
+#' The usual swing is the median size of that line's monthly changes, so a line that always
+#' moves a lot does not crowd out a quiet line that suddenly jumps.
+fpa_chart_terrain_moves <- function(pnl, status, n = 5L) {
+  empty <- data.frame(id = character(), line = character(), key = character(), periode = character(),
+                      prev = character(), x = integer(), y = integer(), value = numeric(), before = numeric(),
+                      delta = numeric(), usual = numeric(), score = numeric(), stringsAsFactors = FALSE)
+  pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
+  ids <- c("REV", "GP", "EBITDA", "OI", "NI")
+  keys <- c("chart_line_rev", "chart_line_gp", "chart_line_ebitda", "chart_line_oi", "chart_line_ni")
+  if (is.null(pnl) || nrow(pnl) < 3L || !all(ids %in% names(pnl))) return(empty)
+  months <- as.character(pnl$periode)
+  rows <- list()
+  for (j in seq_along(ids)) {
+    v <- fpa_chart_col(pnl, ids[[j]])
+    d <- diff(v)
+    usual <- stats::median(abs(d[is.finite(d)]))
+    if (!is.finite(usual) || usual < 1) next
+    for (i in seq_along(d)) {
+      if (!is.finite(d[[i]]) || abs(d[[i]]) < 1) next
+      rows[[length(rows) + 1L]] <- data.frame(
+        id = paste(ids[[j]], months[[i + 1L]], sep = "@"), line = ids[[j]], key = keys[[j]],
+        periode = months[[i + 1L]], prev = months[[i]], x = i + 1L, y = j,
+        value = v[[i + 1L]], before = v[[i]], delta = d[[i]], usual = usual, score = abs(d[[i]]) / usual,
+        stringsAsFactors = FALSE
+      )
+    }
+  }
+  if (!length(rows)) return(empty)
+  out <- do.call(rbind, rows)
+  out <- out[order(-out$score, out$x, out$y), , drop = FALSE]
+  utils::head(out, n)
+}
+
+fpa_chart_terrain_move_label <- function(m) {
+  paste(fpa_screen(m$key), fpa_chart_mon(m$periode), fpa_chart_mio(m$delta), sep = " \u00b7 ")
+}
+
+fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE, moves = NULL) {
+  all_moves <- fpa_chart_terrain_moves(pnl, status)
   pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
   if (is.null(pnl) || !nrow(pnl)) return(NULL)
   ids <- c("REV", "GP", "EBITDA", "OI", "NI")
@@ -1018,26 +1075,50 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE) {
   p <- plotly::plot_ly()
   p <- plotly::add_surface(
     p, x = seq_along(months), y = seq_along(ids), z = surf,
-    hoverinfo = "skip", colorscale = fpa_chart_scale(), showscale = FALSE,
+    hoverinfo = "skip", colorscale = fpa_chart_scale_light(), showscale = FALSE, opacity = if (any(all_moves$id %in% as.character(moves %||% character()))) 0.55 else 0.92,
     name = fpa_screen("chart_line_oi")
   )
   p <- plotly::add_trace(
     p, x = xx, y = yy, z = zz, type = "scatter3d", mode = "markers",
-    marker = list(size = 4, color = zz, colorscale = fpa_chart_scale(), showscale = FALSE),
+    marker = list(size = 4, color = zz, colorscale = fpa_chart_scale_light(), showscale = FALSE),
     text = tips, hoverinfo = "text", name = fpa_screen("chart_name_path"),
     showlegend = FALSE
   )
+  picked <- all_moves[all_moves$id %in% as.character(moves %||% character()), , drop = FALSE]
+  if (nrow(picked)) {
+    rank <- match(picked$id, all_moves$id)
+    sentence <- vapply(seq_len(nrow(picked)), function(k) {
+      m <- picked[k, , drop = FALSE]
+      fpa_screen(
+        "chart_tip_land_move", fpa_screen(m$key), fpa_chart_mon(m$periode), fpa_chart_num(m$value),
+        fpa_chart_num(m$before), fpa_chart_mon(m$prev), fpa_chart_signed(m$delta),
+        fpa_chart_ratio(m$score, 1), fpa_chart_num(m$usual)
+      )
+    }, "")
+    p <- plotly::add_trace(
+      p, x = picked$x, y = picked$y, z = picked$value, type = "scatter3d", mode = "markers+text",
+      marker = list(size = if (isTRUE(narrow)) 7 else 9, color = "#c9a227", line = list(color = "#0f2f3a", width = 2)),
+      text = vapply(seq_len(nrow(picked)), function(k) fpa_chart_mio(picked$delta[[k]]), ""),
+      textposition = "top center", textfont = list(color = "#c9a227", size = 13, family = "Segoe UI, sans-serif"),
+      hovertext = sentence, hoverinfo = "text", name = "terrain-move", showlegend = FALSE,
+      customdata = rank
+    )
+  }
   mon <- fpa_chart_mon(months)
   tick <- fpa_chart_tick_idx(length(months), narrow)
   xax <- fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick])
   xax$range <- c(-0.3, length(months) + 1.3)
+  xax$showgrid <- FALSE
+  yax <- utils::modifyList(
+    fpa_chart_axis(fpa_screen("chart_ax_line"), seq_along(ids), vapply(keys, fpa_screen, "")),
+    list(range = c(0.3, length(ids) + 0.7), showgrid = FALSE)
+  )
+  zax <- fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)"))
+  zax$gridcolor <- "#5b7f8a"
   scene <- list(
     xaxis = xax,
-    yaxis = utils::modifyList(
-      fpa_chart_axis(fpa_screen("chart_ax_line"), seq_along(ids), vapply(keys, fpa_screen, "")),
-      list(range = c(0.3, length(ids) + 0.7))
-    ),
-    zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)")),
+    yaxis = yax,
+    zaxis = zax,
     camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
   )
@@ -1365,13 +1446,13 @@ fpa_chart_plot_cloud <- function(scenarios, spin, narrow = FALSE) {
   fpa_chart_finish(p, scene, spin, narrow)
 }
 
-fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL, narrow = FALSE) {
+fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL, narrow = FALSE, moves = NULL) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   which <- as.character(which %||% "be")
   fig <- if (identical(which, "dupont")) {
     fpa_chart_plot_dupont(pnl, bs, status, spin, narrow)
   } else if (identical(which, "terrain")) {
-    fpa_chart_plot_terrain(pnl, status, spin, narrow)
+    fpa_chart_plot_terrain(pnl, status, spin, narrow, moves = moves)
   } else if (identical(which, "cube")) {
     fpa_chart_plot_cube(pnl, bs, status, spin, narrow)
   } else if (identical(which, "sky")) {

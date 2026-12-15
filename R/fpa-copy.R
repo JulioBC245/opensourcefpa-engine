@@ -8345,6 +8345,15 @@ fpa_copy <- list(
   chart_name_now = c(fr = "Mois clos, tels quels", en = "Closed months, as they stand"),
   chart_name_path = c(fr = "Mois du dossier", en = "Months in the file"),
   chart_name_plane = c(fr = "Cycle nul", en = "Zero cycle"),
+  chart_terrain_moves_h = c(fr = "Écarts inhabituels d'un mois sur l'autre", en = "Unusual month-on-month changes"),
+  chart_terrain_moves_none = c(
+    fr = "Aucune ligne ne bouge d'un mois sur l'autre : il n'y a pas d'écart à comparer.",
+    en = "No line moves from one month to the next: there is no change to compare."
+  ),
+  chart_tip_land_move = c(
+    fr = "<b>%s, %s</b><br>%s EUR, contre %s EUR en %s, soit %s EUR.<br>C'est %s fois l'écart habituel de cette ligne d'un mois sur l'autre (%s EUR).",
+    en = "<b>%s, %s</b><br>%s EUR, against %s EUR in %s, a change of %s EUR.<br>That is %s times this line's usual month-on-month change (%s EUR)."
+  ),
   chart_tip_be = c(
     fr = "Prix %s · Volume %s<br><b>Résultat d'exploitation %s EUR</b><br>Chiffre d'affaires %s EUR · marge %s<br>Coût fixe %s EUR · variable %s du chiffre d'affaires<br>Écart au seuil : %s<br>%s",
     en = "Price %s · Volume %s<br><b>Operating income %s EUR</b><br>Revenue %s EUR · margin %s<br>Fixed cost %s EUR · variable %s of revenue<br>Distance to break-even: %s<br>%s"

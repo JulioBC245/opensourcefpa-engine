@@ -18177,12 +18177,14 @@ ui <- bslib::page_navbar(
       .fpa-chartx-be .btn:hover { background:#0f2f3a; color:#fff; }
       .fpa-chartx-be-h { color:#1f4e5f; font-size:11px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; }
       #chart_be_months .shiny-options-group { display:flex; flex-wrap:wrap; gap:6px; }
-      #chart_be_months label {
+      #chart_be_months label, #chart_terrain_moves label {
         border:1px solid #1f4e5f; border-radius:999px; padding:4px 10px; margin:0;
         color:#1f4e5f; font-weight:600; font-size:13px; cursor:pointer; background:#fff;
       }
-      #chart_be_months label:has(input:checked) { background:#1f4e5f; color:#fff; }
-      #chart_be_months input { margin-right:6px; }
+      #chart_be_months label:has(input:checked), #chart_terrain_moves label:has(input:checked) { background:#1f4e5f; color:#fff; }
+      #chart_terrain_moves label:has(input:checked) { box-shadow:inset 0 0 0 2px #c9a227; }
+      #chart_be_months input, #chart_terrain_moves input { margin-right:6px; }
+      #chart_terrain_moves .fpa-chartx-cluster { gap:6px; }
       #chart_be_months.fpa-chartx-has-split, #chart_math_period.fpa-chartx-has-split, #chart_math_period_b.fpa-chartx-has-split { width:100% !important; flex:1 0 100%; }
       #chart_be_months .fpa-chartx-months-split, #chart_math_period .fpa-chartx-months-split, #chart_math_period_b .fpa-chartx-months-split {
         display:flex; flex-direction:column; align-items:flex-start; flex-wrap:nowrap; gap:6px; width:100%;
@@ -18231,6 +18233,10 @@ ui <- bslib::page_navbar(
       shiny::conditionalPanel(
         condition = "input.chart_expert_which == 'be'",
         shiny::uiOutput("chart_be_tools")
+      ),
+      shiny::conditionalPanel(
+        condition = "input.chart_expert_which == 'terrain'",
+        shiny::uiOutput("chart_terrain_tools")
       ),
       shiny::tags$div(
         class = "fpa-chartx-stage",
@@ -25411,6 +25417,32 @@ server <- function(input, output, session) {
       be_show(character())
       shiny::updateCheckboxGroupInput(session, "chart_be_months", selected = character())
     })
+    terrain_pick <- shiny::reactiveVal(character())
+    terrain_moves <- shiny::reactive({
+      p <- pack()
+      fpa_lang_current()
+      if (!isTRUE(p$ok)) return(NULL)
+      fpa_chart_terrain_moves(p$finance$pnl, p$finance$period_status)
+    })
+    output$chart_terrain_tools <- shiny::renderUI({
+      m <- terrain_moves()
+      if (is.null(m)) return(NULL)
+      if (!nrow(m)) {
+        return(shiny::tags$div(class = "fpa-chartx-be", shiny::tags$span(class = "fpa-chartx-be-h", fpa_screen("chart_terrain_moves_none"))))
+      }
+      picked <- intersect(shiny::isolate(terrain_pick()), m$id)
+      labels <- vapply(seq_len(nrow(m)), function(k) fpa_chart_terrain_move_label(m[k, , drop = FALSE]), "")
+      shiny::tags$div(
+        class = "fpa-chartx-be",
+        shiny::tags$span(class = "fpa-chartx-be-h", fpa_screen("chart_terrain_moves_h")),
+        chart_month_pills("chart_terrain_moves", m$id, labels, NULL, picked, "check")
+      )
+    })
+    shiny::observeEvent(input$chart_terrain_moves, {
+      val <- input$chart_terrain_moves
+      if (is.null(val)) val <- character()
+      terrain_pick(as.character(val))
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
     sky_actif <- c("CASH", "AR", "INV", "PPE")
     sky_fund <- c("AP", "DEBT", "EQUITY")
     sky_ids <- c(sky_actif, sky_fund)
@@ -25468,7 +25500,8 @@ server <- function(input, output, session) {
         sky = if (identical(which, "sky")) picked else NULL,
         marks = marks,
         be = shown,
-        narrow = isTRUE(input$chart_narrow)
+        narrow = isTRUE(input$chart_narrow),
+        moves = if (identical(which, "terrain")) terrain_pick() else NULL
       )
       if (is.null(fig)) return(plotly::plotly_empty())
       fig

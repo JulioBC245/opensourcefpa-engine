@@ -84,7 +84,7 @@ say(grepl("querySelector\\('.fpa-chartx'\\)", css) && !grepl("window.innerWidth<
 say(grepl("plot.style.setProperty\\('height'", css) && grepl("tab-pane:has\\(\\.fpa-chartx\\)", css), "the cube height follows the column and the tab is not crushed")
 say(grepl("DOMContentLoaded", css) && grepl("window.addEventListener\\('load',boot\\)", css), "the column measure starts after the chart is on the page")
 say(grepl("setTimeout\\(boot,50\\)", css) && grepl("ResizeObserver", css) && grepl("e.detail", css), "the column is measured after it exists")
-say(grepl("fpa_chart_plot_terrain(pnl, status, spin, narrow)", chart, fixed = TRUE) && grepl("fpa_chart_tick_idx", chart, fixed = TRUE), "relief and skyline thin month ticks from the column width")
+say(grepl("fpa_chart_plot_terrain(pnl, status, spin, narrow, moves = moves)", chart, fixed = TRUE) && grepl("fpa_chart_tick_idx", chart, fixed = TRUE), "relief and skyline thin month ticks from the column width")
 say(grepl("yax$showticklabels <- FALSE", chart, fixed = TRUE), "skyline hides the line names on a narrow column")
 say(grepl('xax$tickmode <- "array"', chart, fixed = TRUE) && grepl("fpa_chart_tick_idx(length(present), narrow)", chart, fixed = TRUE), "the scenario cloud names its months")
 say(grepl("chart_expert_decide", css, fixed = TRUE) && !grepl("Pilotage · essai", css, fixed = TRUE), "a decision sentence sits above the chart")
