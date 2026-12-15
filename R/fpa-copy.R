@@ -2234,6 +2234,14 @@ fpa_copy <- list(
   cash_plus10_col_ap = c(fr = "Fournisseurs", en = "Payables"),
   cash_plus10_col_cash = c(fr = "Cumul", en = "Cumulative"),
   cash_plus10_total = c(fr = "Total", en = "Total"),
+  cash_plus10_loss = c(
+    fr = "Ces mois restent une perte, donc l'impôt supplémentaire y est nul : %s.",
+    en = "These months stay a loss, so the extra tax there is zero: %s."
+  ),
+  cash_plus10_loss_cell = c(
+    fr = "Ce mois reste une perte, donc l'impôt supplémentaire est nul.",
+    en = "This month stays a loss, so the extra tax is zero."
+  ),
   cash_read_ni = c(
     fr = "Même chiffre que le résultat net du compte de résultat.",
     en = "Same figure as net income on the income statement."

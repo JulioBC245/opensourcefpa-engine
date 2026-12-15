@@ -67,6 +67,24 @@ cfg_nodays$mechanisms$dso_dpo_dio <- FALSE
 nodays <- fpa_cash_plus10_trace(book(), assum, cfg_nodays, actual)
 check("with no day counts, cash is the profit gap alone",
       abs(nodays$ar_cash[[2]]) < 1e-8 && abs(nodays$month_cash[[2]] - nodays$ni_gap[[2]]) < 1e-8)
+check("a profitable month is not marked as an untaxed loss",
+      isFALSE(tr$tax_held[[2]]) && abs(tr$tax_gap[[2]] - 3) < 1e-8)
+
+loss <- book()
+loss <- rbind(loss, loss[3, ])
+loss$periode[[4]] <- "2027-07"
+loss$REV[[4]] <- 10
+loss$COGS[[4]] <- 80
+loss$FIN[[4]] <- 5
+loss$TAX[[4]] <- 0
+loss <- fpa_pnl_derive(loss)
+lt <- fpa_cash_plus10_trace(loss, assum, cfg, actual)
+july <- lt[lt$periode == "2027-07", ]
+check("a month that stays a loss has no extra tax",
+      abs(july$tax_gap[[1]]) < 1e-8 && abs(july$ni_gap[[1]]) >= 0.5 && isTRUE(july$tax_held[[1]]))
+check("the loss note names that month",
+      grepl("juil. 27", fpa_screen("cash_plus10_loss", "juil. 27"), fixed = TRUE) &&
+        nzchar(fpa_screen("cash_plus10_loss_cell")))
 
 cat(pass, "pass", fail, "fail\n")
 if (fail > 0) quit(status = 1)

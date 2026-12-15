@@ -19110,17 +19110,32 @@ fpa_shiny_cash_plus10 <- function(pnl, assum_wide, config, status) {
     "cash_plus10_col_rev", "cash_plus10_col_cogs", "cash_plus10_col_tax", "cash_plus10_col_ni",
     "cash_plus10_col_ar", "cash_plus10_col_inv", "cash_plus10_col_ap", "cash_plus10_col_cash"
   )
-  cell <- function(v) {
+  cell <- function(v, title = NULL) {
     v <- suppressWarnings(as.numeric(v)[[1]])
     lab <- if (!is.finite(v) || abs(v) < 0.5) "0" else fpa_shiny_eur(v)
-    shiny::tags$td(class = if (is.finite(v) && v < -0.5) "neg" else NULL, lab)
+    shiny::tags$td(
+      class = if (is.finite(v) && v < -0.5) "neg" else NULL,
+      title = if (is.character(title) && nzchar(title)) title else NULL,
+      lab
+    )
   }
+  loss_tip <- fpa_screen("cash_plus10_loss_cell")
   rows <- lapply(seq_len(nrow(shown)), function(i) {
+    held <- isTRUE(shown$tax_held[[i]])
     shiny::tags$tr(
       shiny::tags$td(fpa_var_month_abbr(shown$periode[[i]], with_year = TRUE)),
-      lapply(cols, function(id) cell(shown[[id]][[i]]))
+      lapply(cols, function(id) {
+        cell(shown[[id]][[i]], if (held && identical(id, "tax_gap")) loss_tip else NULL)
+      })
     )
   })
+  held_months <- shown$periode[shown$tax_held %in% TRUE]
+  loss_note <- if (length(held_months)) {
+    names_held <- vapply(held_months, function(p) fpa_var_month_abbr(p, with_year = TRUE), character(1))
+    shiny::tags$p(class = "lead", fpa_screen("cash_plus10_loss", paste(names_held, collapse = ", ")))
+  } else {
+    NULL
+  }
   totals <- vapply(cols, function(id) sum(shown[[id]], na.rm = TRUE), numeric(1))
   totals[["cash_gap"]] <- shown$cash_gap[[nrow(shown)]]
   shiny::tags$div(
@@ -19138,9 +19153,10 @@ fpa_shiny_cash_plus10 <- function(pnl, assum_wide, config, status) {
           class = "total",
           shiny::tags$td(fpa_screen("cash_plus10_total")),
           lapply(totals, cell)
-        ))))
+        )        )))
       )
-    )
+    ),
+    loss_note
   )
 }
 
