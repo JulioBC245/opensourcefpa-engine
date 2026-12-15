@@ -1125,44 +1125,125 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE, moves = NU
   fpa_chart_finish(p, scene, spin, narrow)
 }
 
-fpa_chart_plot_cube <- function(pnl, bs, status, spin, narrow = FALSE) {
+#' Days in each month of a periode vector ("2026-02" has 28).
+fpa_chart_month_days <- function(periode) {
+  first <- as.Date(paste0(substr(as.character(periode), 1L, 7L), "-01"))
+  nxt <- as.Date(vapply(first, function(d) {
+    y <- as.integer(format(d, "%Y"))
+    m <- as.integer(format(d, "%m"))
+    if (m == 12L) sprintf("%04d-01-01", y + 1L) else sprintf("%04d-%02d-01", y, m + 1L)
+  }, ""))
+  as.numeric(nxt - first)
+}
+
+#' Customer, stock and supplier days for the year on screen, on the real length of each month.
+#' The engine books receivables, stock and payables on calendar days, so a 30-day divisor
+#' splits one setting into three points (28, 30 and 31-day months).
+fpa_chart_cube_days <- function(pnl, bs, status) {
   pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
   bs <- fpa_chart_slice(bs, as.character(pnl$periode))
   if (is.null(bs) || !nrow(bs) || !nrow(pnl)) return(NULL)
   m <- match(as.character(pnl$periode), as.character(bs$periode))
   if (any(is.na(m))) return(NULL)
   bs <- bs[m, , drop = FALSE]
+  per <- as.character(pnl$periode)
   rev <- fpa_chart_col(pnl, "REV")
   cogs <- fpa_chart_col(pnl, "COGS")
   spend <- cogs + fpa_chart_col(pnl, "PAYROLL") + fpa_chart_col(pnl, "OPEX_OTHER")
-  dso <- ifelse(rev > 0, fpa_chart_col(bs, "AR") / rev * 30, NA_real_)
-  dio <- ifelse(cogs > 0, fpa_chart_col(bs, "INV") / cogs * 30, 0)
-  dpo <- ifelse(spend > 0, fpa_chart_col(bs, "AP") / spend * 30, NA_real_)
+  ar <- fpa_chart_col(bs, "AR")
+  inv <- fpa_chart_col(bs, "INV")
+  ap <- fpa_chart_col(bs, "AP")
+  dim <- fpa_chart_month_days(per)
+  dso <- ifelse(rev > 0, ar / rev * dim, NA_real_)
+  dio <- ifelse(cogs > 0, inv / cogs * dim, 0)
+  dpo <- ifelse(spend > 0, ap / spend * dim, NA_real_)
   ok <- is.finite(dso) & is.finite(dio) & is.finite(dpo)
-  if (sum(ok) < 3L) return(NULL)
-  act <- fpa_chart_actual(pnl, status)
+  key <- paste(round(dso, 1), round(dio, 1), round(dpo, 1))
+  list(
+    per = per, act = fpa_chart_actual(pnl, status), rev = rev, cogs = cogs, spend = spend,
+    ar = ar, inv = inv, ap = ap, dim = dim, dso = dso, dio = dio, dpo = dpo, ok = ok,
+    key = key, distinct = length(unique(key[ok])), ccc = dso + dio - dpo, tied = ar + inv - ap
+  )
+}
+
+#' The cube needs the days to move. Under four distinct points it shows the money instead.
+fpa_chart_cube_flat <- function(d) !is.null(d) && sum(d$ok) >= 1L && d$distinct < 4L
+
+fpa_chart_cube_tips <- function(d, idx) {
+  vapply(idx, function(i) {
+    read <- if (d$ccc[[i]] <= 0) fpa_screen("chart_tip_cube_short") else fpa_screen("chart_tip_cube_long")
+    fpa_screen(
+      "chart_tip_cube",
+      d$per[[i]],
+      if (isTRUE(d$act[[i]])) fpa_screen("chart_st_act") else fpa_screen("chart_st_fc"),
+      fpa_chart_num(d$ccc[[i]]),
+      fpa_chart_num(d$dso[[i]]), fpa_chart_num(d$dio[[i]]), fpa_chart_num(d$dpo[[i]]),
+      fpa_chart_num(d$tied[[i]]), read
+    )
+  }, "")
+}
+
+#' Flat days: one line per month for the cash held in customers plus stock minus suppliers.
+fpa_chart_plot_cube_flat <- function(d, narrow = FALSE) {
+  idx <- which(d$ok)
+  mon <- fpa_chart_mon(d$per[idx])
+  tips <- fpa_chart_cube_tips(d, idx)
+  act <- d$act[idx]
+  p <- plotly::plot_ly()
+  p <- plotly::add_trace(
+    p, x = seq_along(idx), y = d$tied[idx], type = "scatter", mode = "lines",
+    line = list(color = "#f7f1df", width = 2), hoverinfo = "skip", showlegend = FALSE, name = ""
+  )
+  for (grp in list(list(on = act, col = "#3ec4ff", key = "chart_st_act"), list(on = !act, col = "#ffffff", key = "chart_st_fc"))) {
+    if (!any(grp$on)) next
+    p <- plotly::add_trace(
+      p, x = seq_along(idx)[grp$on], y = d$tied[idx][grp$on], type = "scatter", mode = "markers",
+      marker = list(size = 9, color = grp$col, line = list(color = "#0f2f3a", width = 1.5)),
+      text = tips[grp$on], hoverinfo = "text", name = fpa_screen(grp$key)
+    )
+  }
+  every <- if (isTRUE(narrow) && length(idx) > 6L) 2L else 1L
+  tick <- seq(1L, length(idx), by = every)
+  plotly::layout(
+    p,
+    paper_bgcolor = "#0f2f3a", plot_bgcolor = "#0f2f3a",
+    font = list(color = "#e6edef", family = "Segoe UI, sans-serif"),
+    title = list(
+      text = fpa_screen("chart_cube_flat_title"), x = 0, xref = "paper", xanchor = "left",
+      y = 0.985, yref = "container", yanchor = "top", font = list(color = "#f7f1df", size = 16)
+    ),
+    margin = list(l = 70, r = 24, t = 78, b = 48),
+    legend = list(font = list(color = "#e6edef", size = 12), bgcolor = "rgba(15,47,58,0.85)", orientation = "h", x = 0, xanchor = "left", y = 1, yanchor = "bottom"),
+    hoverlabel = list(bgcolor = "#0f2f3a", bordercolor = "#c9a227", font = list(color = "#f7f1df", size = 13, family = "Segoe UI, sans-serif"), align = "left", namelength = 0),
+    xaxis = list(
+      tickvals = tick, ticktext = mon[tick], tickfont = list(color = "#d5e2e6", size = 11),
+      gridcolor = "#345864", zeroline = FALSE, title = list(text = fpa_screen("chart_ax_month"), font = list(color = "#d5e2e6", size = 13))
+    ),
+    yaxis = list(
+      tickfont = list(color = "#d5e2e6", size = 11), gridcolor = "#345864", zeroline = FALSE,
+      tickformat = "~s",
+      title = list(text = paste0(fpa_screen("chart_cube_flat_y"), " (EUR)"), font = list(color = "#d5e2e6", size = 13))
+    )
+  )
+}
+
+fpa_chart_plot_cube <- function(pnl, bs, status, spin, narrow = FALSE) {
+  d <- fpa_chart_cube_days(pnl, bs, status)
+  if (is.null(d) || !any(d$ok)) return(NULL)
+  if (fpa_chart_cube_flat(d)) return(fpa_chart_plot_cube_flat(d, narrow))
+  ok <- d$ok
+  dso <- d$dso
+  dio <- d$dio
+  dpo <- d$dpo
   xr <- fpa_chart_span(dso[ok], 0.35)
   yr <- fpa_chart_span(dio[ok], 0.45)
   zr <- fpa_chart_span(dpo[ok], 0.35)
   xs <- seq(xr[[1]], xr[[2]], length.out = 8L)
   ys <- seq(yr[[1]], yr[[2]], length.out = 8L)
   plane <- outer(ys, xs, function(a, b) a + b)
-  ar <- fpa_chart_col(bs, "AR")
-  inv <- fpa_chart_col(bs, "INV")
-  ap <- fpa_chart_col(bs, "AP")
-  tips <- vapply(which(ok), function(i) {
-    ccc <- dso[[i]] + dio[[i]] - dpo[[i]]
-    tied <- ar[[i]] + inv[[i]] - ap[[i]]
-    read <- if (ccc <= 0) fpa_screen("chart_tip_cube_short") else fpa_screen("chart_tip_cube_long")
-    fpa_screen(
-      "chart_tip_cube",
-      as.character(pnl$periode[[i]]),
-      if (isTRUE(act[[i]])) fpa_screen("chart_st_act") else fpa_screen("chart_st_fc"),
-      fpa_chart_num(ccc),
-      fpa_chart_num(dso[[i]]), fpa_chart_num(dio[[i]]), fpa_chart_num(dpo[[i]]),
-      fpa_chart_num(tied), read
-    )
-  }, "")
+  idx <- which(ok)
+  tips <- fpa_chart_cube_tips(d, idx)
+  ccc <- d$ccc[idx]
   p <- plotly::plot_ly()
   p <- plotly::add_surface(
     p, x = xs, y = ys, z = plane, hoverinfo = "skip", opacity = 0.28,
@@ -1170,21 +1251,42 @@ fpa_chart_plot_cube <- function(pnl, bs, status, spin, narrow = FALSE) {
     showscale = FALSE, name = fpa_screen("chart_name_plane"),
     cauto = FALSE, cmin = 0, cmax = 1
   )
+  # Drop lines from each month to the floor, so depth reads without turning the chart.
+  drop <- function(v, floor) as.vector(rbind(v, floor, NA_real_))
   p <- plotly::add_trace(
-    p, x = dso[ok], y = dio[ok], z = dpo[ok],
-    type = "scatter3d", mode = "lines+markers",
-    line = list(color = "#f7f1df", width = 4),
-    marker = list(size = 5, color = ifelse((dso + dio - dpo)[ok] <= 0, "#1f4e5f", "#8c3a3a")),
+    p, x = drop(dso[idx], dso[idx]), y = drop(dio[idx], dio[idx]), z = drop(dpo[idx], rep(zr[[1]], length(idx))),
+    type = "scatter3d", mode = "lines", line = list(color = "rgba(247,241,223,0.35)", width = 1),
+    connectgaps = FALSE, hoverinfo = "skip", showlegend = FALSE, name = ""
+  )
+  p <- plotly::add_trace(
+    p, x = dso[idx], y = dio[idx], z = dpo[idx],
+    type = "scatter3d", mode = "lines", line = list(color = "#f7f1df", width = 3),
+    hoverinfo = "skip", showlegend = FALSE, name = ""
+  )
+  p <- plotly::add_trace(
+    p, x = dso[idx], y = dio[idx], z = dpo[idx],
+    type = "scatter3d", mode = "markers",
+    marker = list(
+      size = 6, color = ccc, cmin = min(ccc), cmax = max(ccc) + 1e-9,
+      colorscale = list(list(0, "#1f4e5f"), list(0.5, "#f4f0e6"), list(1, "#8c3a3a")),
+      line = list(color = "#0f2f3a", width = 1),
+      showscale = !isTRUE(narrow),
+      colorbar = list(
+        title = fpa_screen("chart_cube_cycle_bar"),
+        tickfont = list(color = "#e6edef", size = 10), titlefont = list(color = "#e6edef", size = 11),
+        thickness = 12, len = 0.5, x = 0.92, xanchor = "left", bgcolor = "rgba(15,47,58,0)", outlinewidth = 0
+      )
+    ),
     text = tips, hoverinfo = "text",
     name = fpa_screen("chart_name_path")
   )
   if (!isTRUE(narrow)) {
-    lab_i <- fpa_chart_thin(dso[ok], dio[ok], dpo[ok], min_gap = 0.5)
-    months <- fpa_chart_mon(as.character(pnl$periode[ok]))
-    p <- fpa_chart_text(
-      p, dso[ok][lab_i], dio[ok][lab_i], dpo[ok][lab_i], months[lab_i],
-      position = "top right"
-    )
+    # Months on the same point share one label instead of printing over each other.
+    key <- d$key[idx]
+    first <- !duplicated(key)
+    mon <- fpa_chart_mon(d$per[idx])
+    merged <- vapply(key[first], function(k) paste(mon[key == k], collapse = ", "), "")
+    p <- fpa_chart_text(p, dso[idx][first], dio[idx][first], dpo[idx][first], merged, position = "top right")
   }
   ax <- function(title, range) {
     a <- fpa_chart_axis(title)
@@ -1196,7 +1298,8 @@ fpa_chart_plot_cube <- function(pnl, bs, status, spin, narrow = FALSE) {
     yaxis = ax(fpa_screen("chart_ax_dio"), yr),
     zaxis = ax(fpa_screen("chart_ax_dpo"), zr),
     camera = if (isTRUE(narrow)) list(eye = list(x = 1.55, y = -2.2, z = 1.05)) else list(eye = list(x = 1.15, y = -1.7, z = 0.72)),
-    aspectmode = "cube"
+    aspectmode = "cube",
+    domain = list(x = c(0, if (isTRUE(narrow)) 1 else 0.9), y = c(0, 1))
   )
   fpa_chart_finish(p, scene, spin, narrow)
 }
@@ -1493,7 +1596,15 @@ fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be", marks
     fpa_chart_year(pnl, status)
   }
   if (!length(window)) return(fpa_screen("chart_empty"))
-  fpa_screen("chart_sub_win", paste(window[[1]], window[[length(window)]], sep = " – "), length(unique(window)))
+  win <- fpa_screen("chart_sub_win", paste(window[[1]], window[[length(window)]], sep = " – "), length(unique(window)))
+  if (identical(which, "cube")) {
+    d <- fpa_chart_cube_days(pnl, bs, status)
+    if (fpa_chart_cube_flat(d)) {
+      mid <- function(v) fpa_chart_ratio(stats::median(v[d$ok]), 0)
+      win <- paste(win, fpa_screen("chart_cube_flat", mid(d$dso), mid(d$dio), mid(d$dpo), mid(d$ccc)))
+    }
+  }
+  win
 }
 
 fpa_chart_expert_blurb <- function(which = "be") {
@@ -1642,21 +1753,18 @@ fpa_chart_math_dupont <- function(pnl, bs, status) {
 }
 
 fpa_chart_math_cube <- function(pnl, bs, status) {
-  pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
-  bs <- fpa_chart_slice(bs, as.character(pnl$periode))
-  if (is.null(bs) || !nrow(bs) || !nrow(pnl)) return(NULL)
-  m <- match(as.character(pnl$periode), as.character(bs$periode))
-  if (any(is.na(m))) return(NULL)
-  bs <- bs[m, , drop = FALSE]
-  rev <- fpa_chart_col(pnl, "REV")
-  cogs <- fpa_chart_col(pnl, "COGS")
-  spend <- cogs + fpa_chart_col(pnl, "PAYROLL") + fpa_chart_col(pnl, "OPEX_OTHER")
-  dso <- ifelse(rev > 0, fpa_chart_col(bs, "AR") / rev * 30, NA_real_)
-  dio <- ifelse(cogs > 0, fpa_chart_col(bs, "INV") / cogs * 30, 0)
-  dpo <- ifelse(spend > 0, fpa_chart_col(bs, "AP") / spend * 30, NA_real_)
-  ok <- is.finite(dso) & is.finite(dio) & is.finite(dpo)
-  if (!any(ok)) return(NULL)
-  periods <- as.character(pnl$periode)[ok]
+  d <- fpa_chart_cube_days(pnl, bs, status)
+  if (is.null(d) || !any(d$ok)) return(NULL)
+  rev <- d$rev
+  cogs <- d$cogs
+  spend <- d$spend
+  dso <- d$dso
+  dio <- d$dio
+  dpo <- d$dpo
+  dim <- d$dim
+  bs <- data.frame(AR = d$ar, INV = d$inv, AP = d$ap)
+  pnl <- data.frame(periode = d$per, stringsAsFactors = FALSE)
+  periods <- d$per[d$ok]
   list(
     defs = c(
       fpa_screen("chart_def_dso"),
@@ -1671,17 +1779,17 @@ fpa_chart_math_cube <- function(pnl, bs, status) {
       c(
         fpa_chart_eq(
           fpa_screen("chart_ax_dso"),
-          paste(fpa_chart_num(fpa_chart_col(bs, "AR")[[i]]), "/", fpa_chart_num(rev[[i]]), "× 30"),
+          paste(fpa_chart_num(fpa_chart_col(bs, "AR")[[i]]), "/", fpa_chart_num(rev[[i]]), "×", dim[[i]]),
           days(dso[[i]])
         ),
         fpa_chart_eq(
           fpa_screen("chart_ax_dio"),
-          paste(fpa_chart_num(fpa_chart_col(bs, "INV")[[i]]), "/", fpa_chart_num(cogs[[i]]), "× 30"),
+          paste(fpa_chart_num(fpa_chart_col(bs, "INV")[[i]]), "/", fpa_chart_num(cogs[[i]]), "×", dim[[i]]),
           days(dio[[i]])
         ),
         fpa_chart_eq(
           fpa_screen("chart_ax_dpo"),
-          paste(fpa_chart_num(fpa_chart_col(bs, "AP")[[i]]), "/", fpa_chart_num(spend[[i]]), "× 30"),
+          paste(fpa_chart_num(fpa_chart_col(bs, "AP")[[i]]), "/", fpa_chart_num(spend[[i]]), "×", dim[[i]]),
           days(dpo[[i]])
         )
       )
@@ -1689,9 +1797,9 @@ fpa_chart_math_cube <- function(pnl, bs, status) {
     gloss = function(per) {
       i <- match(per, as.character(pnl$periode))
       c(
-        fpa_screen("chart_gloss_dso", fpa_chart_num(fpa_chart_col(bs, "AR")[[i]]), fpa_chart_num(rev[[i]]), fpa_chart_ratio(dso[[i]], 1)),
-        fpa_screen("chart_gloss_dio", fpa_chart_num(fpa_chart_col(bs, "INV")[[i]]), fpa_chart_num(cogs[[i]]), fpa_chart_ratio(dio[[i]], 1)),
-        fpa_screen("chart_gloss_dpo", fpa_chart_num(fpa_chart_col(bs, "AP")[[i]]), fpa_chart_num(spend[[i]]), fpa_chart_ratio(dpo[[i]], 1))
+        fpa_screen("chart_gloss_dso", fpa_chart_num(fpa_chart_col(bs, "AR")[[i]]), fpa_chart_num(rev[[i]]), dim[[i]], fpa_chart_ratio(dso[[i]], 1)),
+        fpa_screen("chart_gloss_dio", fpa_chart_num(fpa_chart_col(bs, "INV")[[i]]), fpa_chart_num(cogs[[i]]), dim[[i]], fpa_chart_ratio(dio[[i]], 1)),
+        fpa_screen("chart_gloss_dpo", fpa_chart_num(fpa_chart_col(bs, "AP")[[i]]), fpa_chart_num(spend[[i]]), dim[[i]], fpa_chart_ratio(dpo[[i]], 1))
       )
     }
   )
