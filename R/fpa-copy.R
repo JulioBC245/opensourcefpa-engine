@@ -8123,6 +8123,7 @@ fpa_copy <- list(
   chart_dupont = c(fr = "Trajectoire DuPont", en = "DuPont path"),
   chart_terrain = c(fr = "Relief du résultat", en = "P&L terrain"),
   chart_cube = c(fr = "Cube d'encaissement", en = "Cash conversion cube"),
+  chart_cube_flat_title = c(fr = "Argent immobilisé par mois", en = "Cash tied up by month"),
   chart_sky = c(fr = "Skyline du bilan", en = "Balance sheet skyline"),
   chart_cloud = c(fr = "Nuage des scénarios", en = "Scenario cloud"),
   chart_sky_all = c(fr = "Tout cocher", en = "Check all"),
@@ -8154,16 +8155,16 @@ fpa_copy <- list(
     en = "Return on equity: the month's net income divided by equity. The figure is a percent."
   ),
   chart_def_dso = c(
-    fr = "Clients (jours) : les créances divisées par le chiffre d'affaires du mois, fois 30.",
-    en = "Customers (days): receivables divided by the month's revenue, times 30."
+    fr = "Clients (jours) : les créances divisées par le chiffre d'affaires du mois, fois le nombre de jours du mois.",
+    en = "Customers (days): receivables divided by the month's revenue, times the days in the month."
   ),
   chart_def_dio = c(
-    fr = "Stocks (jours) : les stocks divisés par les achats du mois, fois 30.",
-    en = "Stock (days): inventory divided by the month's purchases, times 30."
+    fr = "Stocks (jours) : les stocks divisés par les achats du mois, fois le nombre de jours du mois.",
+    en = "Stock (days): inventory divided by the month's purchases, times the days in the month."
   ),
   chart_def_dpo = c(
-    fr = "Fournisseurs (jours) : les dettes fournisseurs divisées par les achats, les salaires et les autres charges, fois 30.",
-    en = "Suppliers (days): payables divided by purchases, payroll and other operating costs, times 30."
+    fr = "Fournisseurs (jours) : les dettes fournisseurs divisées par les achats, les salaires et les autres charges, fois le nombre de jours du mois.",
+    en = "Suppliers (days): payables divided by purchases, payroll and other operating costs, times the days in the month."
   ),
   chart_def_month = c(fr = "Mois : le mois du point ou de la barre.", en = "Month: the month of the point or the bar."),
   chart_def_line = c(
@@ -8255,16 +8256,16 @@ fpa_copy <- list(
     en = "%s net income · %s equity · %s return on equity"
   ),
   chart_gloss_dso = c(
-    fr = "%s clients · %s chiffre d'affaires · 30 jours dans le mois · %s jours clients",
-    en = "%s receivables · %s revenue · 30 days in the month · %s customer days"
+    fr = "%s clients · %s chiffre d'affaires · %s jours dans le mois · %s jours clients",
+    en = "%s receivables · %s revenue · %s days in the month · %s customer days"
   ),
   chart_gloss_dio = c(
-    fr = "%s stocks · %s achats · 30 jours dans le mois · %s jours de stock",
-    en = "%s inventory · %s purchases · 30 days in the month · %s stock days"
+    fr = "%s stocks · %s achats · %s jours dans le mois · %s jours de stock",
+    en = "%s inventory · %s purchases · %s days in the month · %s stock days"
   ),
   chart_gloss_dpo = c(
-    fr = "%s fournisseurs · %s charges · 30 jours dans le mois · %s jours fournisseurs",
-    en = "%s payables · %s operating costs · 30 days in the month · %s supplier days"
+    fr = "%s fournisseurs · %s charges · %s jours dans le mois · %s jours fournisseurs",
+    en = "%s payables · %s operating costs · %s days in the month · %s supplier days"
   ),
   chart_gloss_rev = c(fr = "%s chiffre d'affaires du mois", en = "%s revenue for the month"),
   chart_gloss_gp = c(
@@ -8345,6 +8346,12 @@ fpa_copy <- list(
   chart_name_now = c(fr = "Mois clos, tels quels", en = "Closed months, as they stand"),
   chart_name_path = c(fr = "Mois du dossier", en = "Months in the file"),
   chart_name_plane = c(fr = "Cycle nul", en = "Zero cycle"),
+  chart_cube_flat = c(
+    fr = "Les jours clients, stocks et fournisseurs ne bougent pas d'un mois à l'autre : %s, %s et %s jours, soit un cycle de %s jours. En cube, les douze mois tomberaient sur un seul point. La courbe suit donc l'argent immobilisé, clients plus stocks moins fournisseurs, en euros.",
+    en = "Customer, stock and supplier days do not move from one month to the next: %s, %s and %s days, a cycle of %s days. As a cube, the twelve months would sit on one point. The line therefore follows the cash tied up, customers plus stock minus suppliers, in euros."
+  ),
+  chart_cube_flat_y = c(fr = "Clients + stocks - fournisseurs", en = "Customers + stock - suppliers"),
+  chart_cube_cycle_bar = c(fr = "Cycle (jours)", en = "Cycle (days)"),
   chart_tip_be = c(
     fr = "Prix %s · Volume %s<br><b>Résultat d'exploitation %s EUR</b><br>Chiffre d'affaires %s EUR · marge %s<br>Coût fixe %s EUR · variable %s du chiffre d'affaires<br>Écart au seuil : %s<br>%s",
     en = "Price %s · Volume %s<br><b>Operating income %s EUR</b><br>Revenue %s EUR · margin %s<br>Fixed cost %s EUR · variable %s of revenue<br>Distance to break-even: %s<br>%s"
