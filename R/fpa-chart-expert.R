@@ -395,6 +395,8 @@ fpa_chart_axis <- function(title, vals = NULL, text = NULL) {
   ax <- list(
     title = list(text = title, font = list(color = "#d5e2e6", size = 13)),
     tickfont = list(color = "#d5e2e6", size = 11),
+    # Upright tick words: the automatic angle follows the axis and turns them over as the chart spins.
+    tickangle = 0,
     gridcolor = "#345864",
     zerolinecolor = "#c9a227",
     backgroundcolor = "#123843",
@@ -407,6 +409,34 @@ fpa_chart_axis <- function(title, vals = NULL, text = NULL) {
 
 fpa_chart_spin <- function(p, spin, radius = 1.75, ze = 0.72) {
   htmlwidgets::onRender(p, "function(el, x) {
+    // A 3D pick returns the front object only. Traces that skip hover leave the pick pass,
+    // so a surface does not hide the points under it.
+    function skips(h) {
+      if (h === 'skip') return true;
+      if (!Array.isArray(h)) return false;
+      var seen = false;
+      for (var i = 0; i < h.length; i++) {
+        if (h[i] == null) continue;
+        if (h[i] !== 'skip') return false;
+        seen = true;
+      }
+      return seen;
+    }
+    function unpick() {
+      var fl = el._fullLayout || {};
+      Object.keys(fl).forEach(function(k) {
+        var sc = k.indexOf('scene') === 0 && fl[k] && fl[k]._scene;
+        if (!sc || !sc.glplot) return;
+        (sc.glplot.objects || []).forEach(function(o) {
+          var t = o && o._trace;
+          if (t && t.data && skips(t.data.hoverinfo)) o.drawPick = null;
+        });
+      });
+    }
+    unpick();
+    if (el._fpaUnpick && el.removeListener) el.removeListener('plotly_afterplot', el._fpaUnpick);
+    el._fpaUnpick = unpick;
+    el.on('plotly_afterplot', unpick);
     function rescale() {
       var maxz = 0, n = 0;
       (el.data || []).forEach(function(tr) {
@@ -721,7 +751,7 @@ fpa_chart_plot_be <- function(fit, spin, pnl = NULL, status = NULL, marks = NULL
     cauto = FALSE, cmin = 0, cmax = 1
   )
   p <- plotly::add_surface(
-    p, x = price, y = vol, z = z, text = text, hoverinfo = "text",
+    p, x = price, y = vol, z = z, hoverinfo = "skip",
     opacity = 0.4,
     colorscale = fpa_chart_scale(), cauto = FALSE, cmin = -span, cmax = span,
     contours = list(z = list(
@@ -999,9 +1029,14 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE) {
   )
   mon <- fpa_chart_mon(months)
   tick <- fpa_chart_tick_idx(length(months), narrow)
+  xax <- fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick])
+  xax$range <- c(-0.3, length(months) + 1.3)
   scene <- list(
-    xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick]),
-    yaxis = fpa_chart_axis(fpa_screen("chart_ax_line"), seq_along(ids), vapply(keys, fpa_screen, "")),
+    xaxis = xax,
+    yaxis = utils::modifyList(
+      fpa_chart_axis(fpa_screen("chart_ax_line"), seq_along(ids), vapply(keys, fpa_screen, "")),
+      list(range = c(0.3, length(ids) + 0.7))
+    ),
     zaxis = fpa_chart_axis(paste0(fpa_screen("chart_ax_amount"), " (EUR)")),
     camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
@@ -1200,6 +1235,15 @@ fpa_chart_box <- function(x, y, z1, w = 0.28) {
   list(x = vx, y = vy, z = vz, i = faces[, 1], j = faces[, 2], k = faces[, 3])
 }
 
+#' The twelve edges of a block as one line path, broken by NA between edges.
+fpa_chart_box_edges <- function(x, y, z1, w = 0.28) {
+  b <- fpa_chart_box(x, y, z1, w)
+  pairs <- c(0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7) + 1L
+  idx <- matrix(pairs, ncol = 2, byrow = TRUE)
+  path <- function(v) as.vector(rbind(v[idx[, 1]], v[idx[, 2]], NA_real_))
+  list(x = path(b$x), y = path(b$y), z = path(b$z))
+}
+
 fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
   bs <- fpa_chart_slice(bs, fpa_chart_year(bs, status))
   if (is.null(bs) || !nrow(bs)) return(NULL)
@@ -1225,8 +1269,13 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
     tips_x <- tips_y <- tips_z <- numeric()
     tips <- character()
     ii <- jj <- kk <- numeric()
+    ex <- ey <- ez <- numeric()
     for (i in seq_along(months)) {
       box <- fpa_chart_box(i, y_at[[j]], mat[i, j])
+      edge <- fpa_chart_box_edges(i, y_at[[j]], mat[i, j])
+      ex <- c(ex, edge$x)
+      ey <- c(ey, edge$y)
+      ez <- c(ez, edge$z)
       off <- length(vx)
       vx <- c(vx, box$x)
       vy <- c(vy, box$y)
@@ -1262,6 +1311,13 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
       lighting = list(ambient = 0.65, diffuse = 0.6, specular = 0.15)
     )
     p <- plotly::add_trace(
+      p, x = ex, y = ey, z = ez,
+      type = "scatter3d", mode = "lines",
+      line = list(color = "rgba(247,241,223,0.35)", width = 1),
+      connectgaps = FALSE, hoverinfo = "skip",
+      name = fpa_screen(keys[[j]]), legendgroup = ids[[j]], showlegend = FALSE
+    )
+    p <- plotly::add_trace(
       p, x = tips_x, y = tips_y, z = tips_z,
       type = "scatter3d", mode = "markers",
       marker = list(size = 3, color = "#f7f1df"),
@@ -1292,10 +1348,15 @@ fpa_chart_plot_sky <- function(bs, status, spin, show = NULL, narrow = FALSE) {
   zax$range <- c(0, zmax)
   mon <- fpa_chart_mon(months)
   tick <- fpa_chart_tick_idx(length(months), narrow)
+  n <- length(months)
+  # Room past the first and last ticks, so end words stay clear of the corner where the euro axis stands.
   yax <- fpa_chart_axis(fpa_screen("chart_ax_line"), y_at, vapply(keys, fpa_screen, ""))
+  yax$range <- c(-0.2, 9.2)
   if (isTRUE(narrow)) yax$showticklabels <- FALSE
+  xax <- fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick])
+  xax$range <- c(-0.3, n + 1.3)
   scene <- list(
-    xaxis = fpa_chart_axis(fpa_screen("chart_ax_month"), tick, mon[tick]),
+    xaxis = xax,
     yaxis = yax,
     zaxis = zax,
     camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
