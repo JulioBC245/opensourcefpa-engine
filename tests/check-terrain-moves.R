@@ -58,7 +58,7 @@ mk <- moved(f1)
 check("a picked change is drawn as one bold marker", length(mk) == 1L && mk[[1]]$marker$size >= 9)
 check("the marker sits on the April operating income point",
       length(mk) == 1L && unlist(mk[[1]]$x) == 4 && unlist(mk[[1]]$y) == 4 && abs(unlist(mk[[1]]$z) - oi[4]) < 1)
-check("the marker label carries the change", length(mk) == 1L && identical(unlist(mk[[1]]$text), "\u22122,9 M"))
+check("the marker draws no text of its own, so the label is not doubled", length(mk) == 1L && is.null(mk[[1]]$text))
 tip <- if (length(mk)) unlist(mk[[1]]$hovertext) else ""
 check("the hover sentence gives the change against the usual swing",
       grepl("29,0 fois l'écart habituel", tip, fixed = TRUE) && grepl("100 000 EUR", tip, fixed = TRUE))
@@ -72,6 +72,13 @@ surf <- Filter(function(tr) identical(tr$type, "surface"), f0$x$data)
 check("the Relief surface uses the lighter palette",
       length(surf) == 1L && identical(surf[[1]]$colorscale[[1]][[2]], "#d9a3a3"))
 
+lab <- Filter(function(tr) identical(tr$mode, "text"), f1$x$data)
+check("the change label floats above its marker, clear of the month points",
+      length(lab) == 1L && identical(as.character(unlist(lab[[1]]$text)), "\u22122,9 M") &&
+        unlist(lab[[1]]$z) > unlist(mk[[1]]$z) && unlist(lab[[1]]$x) == 4)
+path <- function(f) Filter(function(tr) identical(tr$mode, "markers") && !identical(tr$name, "terrain-move"), f$x$data)[[1]]$marker
+check("the month points shrink and fade while a change is picked",
+      path(f0)$size == 4 && path(f1)$size == 3 && path(f1)$opacity < 0.5)
 op <- function(f) Filter(function(tr) identical(tr$type, "surface"), f$x$data)[[1]]$opacity
 check("the surface turns see-through only while a change is picked", op(f0) > 0.9 && op(f1) < 0.6)
 

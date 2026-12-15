@@ -184,10 +184,10 @@ dup_eq <- paste(dup_math$eq("2026-01"), collapse = " ")
 dup_def <- paste(dup_math$defs, collapse = " ")
 say(grepl("Marge nette", dup_eq, fixed = TRUE) && grepl("0,05 %", dup_eq, fixed = TRUE) && !grepl("0,0 %", dup_eq, fixed = TRUE), "the DuPont card keeps net margin and does not zero the return")
 say(grepl("fois", dup_eq, fixed = TRUE) && grepl("du mois", dup_def, fixed = TRUE), "rotation and the return are named as the month")
-dup_built <- plotly::plotly_build(fpa_chart_plot_dupont(dup_pnl, dup_bs, NULL, FALSE, FALSE))
+dup_built <- plotly::plotly_build(fpa_chart_plot_dupont(dup_pnl, dup_bs, NULL, FALSE, FALSE, grain = "month"))
 dup_text <- paste(unlist(lapply(dup_built$x$data, function(tr) tr$text)), collapse = "\n")
 dup_jan <- dup_text[1]
-say(grepl("2026-01", dup_text, fixed = TRUE) && grepl("0,05 %", dup_text, fixed = TRUE) && grepl("fois", dup_text, fixed = TRUE) && grepl("Marge nette", dup_text, fixed = TRUE), "the January hover keeps net margin, a real percent and times")
+say(grepl("janv. 2026", dup_text, fixed = TRUE) && grepl("0,05 %", dup_text, fixed = TRUE) && grepl("fois", dup_text, fixed = TRUE) && grepl("Marge nette", dup_text, fixed = TRUE), "the January hover keeps net margin, a real percent and times")
 scene <- dup_built$x$layout$scene
 turn_title <- scene$yaxis$title$text
 roe_title <- scene$zaxis$title$text

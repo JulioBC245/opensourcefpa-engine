@@ -18184,6 +18184,13 @@ ui <- bslib::page_navbar(
       #chart_be_months label:has(input:checked), #chart_terrain_moves label:has(input:checked) { background:#1f4e5f; color:#fff; }
       #chart_terrain_moves label:has(input:checked) { box-shadow:inset 0 0 0 2px #c9a227; }
       #chart_be_months input, #chart_terrain_moves input { margin-right:6px; }
+      #chart_dupont_grain label {
+        border:1px solid #1f4e5f; border-radius:8px; padding:4px 12px; margin:0;
+        color:#1f4e5f; font-weight:600; font-size:13px; cursor:pointer; background:#fff;
+      }
+      #chart_dupont_grain label:has(input:checked) { background:#1f4e5f; color:#fff; }
+      #chart_dupont_grain input { margin-right:6px; }
+      #chart_dupont_grain .fpa-chartx-cluster { gap:6px; }
       #chart_terrain_moves .fpa-chartx-cluster { gap:6px; }
       #chart_be_months.fpa-chartx-has-split, #chart_math_period.fpa-chartx-has-split, #chart_math_period_b.fpa-chartx-has-split { width:100% !important; flex:1 0 100%; }
       #chart_be_months .fpa-chartx-months-split, #chart_math_period .fpa-chartx-months-split, #chart_math_period_b .fpa-chartx-months-split {
@@ -18237,6 +18244,10 @@ ui <- bslib::page_navbar(
       shiny::conditionalPanel(
         condition = "input.chart_expert_which == 'terrain'",
         shiny::uiOutput("chart_terrain_tools")
+      ),
+      shiny::conditionalPanel(
+        condition = "input.chart_expert_which == 'dupont'",
+        shiny::uiOutput("chart_dupont_tools")
       ),
       shiny::tags$div(
         class = "fpa-chartx-stage",
@@ -25199,7 +25210,9 @@ server <- function(input, output, session) {
       } else {
         fpa_chart_expert_sub(
           p$finance$pnl, p$finance$bs, p$finance$period_status, p$finance$scenarios, which,
-          marks = marks
+          marks = marks,
+          grain = dupont_grain(),
+          years = if (identical(which, "dupont")) dupont_years() else NULL
         )
       }
       shiny::tags$p(class = "fpa-chartx-sub", txt)
@@ -25424,6 +25437,26 @@ server <- function(input, output, session) {
       if (!isTRUE(p$ok)) return(NULL)
       fpa_chart_terrain_moves(p$finance$pnl, p$finance$period_status)
     })
+    dupont_grain <- shiny::reactiveVal("ltm")
+    dupont_years <- shiny::reactive({
+      p <- pack()
+      if (!isTRUE(p$ok)) return(NULL)
+      tryCatch(fpa_health_year_books(p$config), error = function(e) NULL)
+    })
+    output$chart_dupont_tools <- shiny::renderUI({
+      fpa_lang_current()
+      ids <- fpa_chart_dupont_grains()
+      labels <- vapply(ids, function(g) fpa_screen(paste0("chart_dupont_g_", g)), "")
+      shiny::tags$div(
+        class = "fpa-chartx-be",
+        shiny::tags$span(class = "fpa-chartx-be-h", fpa_screen("chart_dupont_grain_h")),
+        chart_month_pills("chart_dupont_grain", ids, labels, NULL, shiny::isolate(dupont_grain()), "radio")
+      )
+    })
+    shiny::observeEvent(input$chart_dupont_grain, {
+      g <- as.character(input$chart_dupont_grain)
+      if (length(g) && g %in% fpa_chart_dupont_grains()) dupont_grain(g)
+    }, ignoreInit = TRUE)
     output$chart_terrain_tools <- shiny::renderUI({
       m <- terrain_moves()
       if (is.null(m)) return(NULL)
@@ -25501,7 +25534,9 @@ server <- function(input, output, session) {
         marks = marks,
         be = shown,
         narrow = isTRUE(input$chart_narrow),
-        moves = if (identical(which, "terrain")) terrain_pick() else NULL
+        moves = if (identical(which, "terrain")) terrain_pick() else NULL,
+        grain = dupont_grain(),
+        years = if (identical(which, "dupont")) dupont_years() else NULL
       )
       if (is.null(fig)) return(plotly::plotly_empty())
       fig

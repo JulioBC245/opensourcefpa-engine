@@ -888,29 +888,124 @@ fpa_chart_driver_move <- function(cur, prev, labels) {
   fpa_screen("chart_tip_move", prev$when, labels[[i]], fpa_chart_pct(cur[[i]] - prev$vals[[i]]))
 }
 
-fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE) {
-  pnl <- fpa_chart_slice(pnl, fpa_chart_year(pnl, status))
-  bs <- fpa_chart_slice(bs, as.character(pnl$periode))
-  if (is.null(bs) || !nrow(bs) || !nrow(pnl)) return(NULL)
-  m <- match(as.character(pnl$periode), as.character(bs$periode))
-  if (any(is.na(m))) return(NULL)
-  bs <- bs[m, , drop = FALSE]
+fpa_chart_dupont_grains <- function() c("year", "ltm", "quarter", "month")
+
+fpa_chart_dupont_assets <- function(b) {
+  z <- function(id) { v <- fpa_chart_col(b, id); if (!length(v)) rep(0, nrow(b)) else ifelse(is.finite(v), v, 0) }
+  z("CASH") + z("AR") + z("INV") + z("PPE") + z("OTHER_CA")
+}
+
+#' One DuPont point per period of the chosen grain.
+#' year: closed years from the source file, then the current year (flows summed, balance at its last month).
+#' ltm: each month of the current year with the twelve months to it. Months before the first engine month
+#' take the last closed year spread evenly; without it the year to date is annualised.
+#' quarter: quarter totals, balance at the quarter end. month: the month itself.
+fpa_chart_dupont_series <- function(pnl, bs, status, grain = "ltm", years = NULL) {
+  grain <- as.character(grain %||% "ltm")
+  if (!grain %in% fpa_chart_dupont_grains()) grain <- "ltm"
+  none <- data.frame(key = character(), label = character(), rev = numeric(), ni = numeric(),
+                     assets = numeric(), equity = numeric(), fc = logical(), stringsAsFactors = FALSE)
+  if (is.null(pnl) || !nrow(pnl) || is.null(bs) || !nrow(bs)) return(list(d = none, grain = grain, fill = ""))
+  per <- as.character(pnl$periode)
+  act <- fpa_chart_actual(pnl, status)
   rev <- fpa_chart_col(pnl, "REV")
   ni <- fpa_chart_col(pnl, "NI")
-  assets <- fpa_chart_col(bs, "CASH") + fpa_chart_col(bs, "AR") + fpa_chart_col(bs, "INV") +
-    fpa_chart_col(bs, "PPE") + fpa_chart_col(bs, "OTHER_CA")
-  equity <- fpa_chart_col(bs, "EQUITY")
-  ok <- is.finite(rev) & rev > 0 & is.finite(assets) & assets > 0 & is.finite(equity) & equity != 0 & is.finite(ni)
-  if (sum(ok) < 3L) return(NULL)
-  margin <- ni / rev
-  turn <- rev / assets
-  lev <- assets / equity
-  roe <- ni / equity
-  act <- fpa_chart_actual(pnl, status)
-  lev0 <- mean(lev[ok & act], na.rm = TRUE)
-  if (!is.finite(lev0)) lev0 <- mean(lev[ok])
-  mg <- seq(min(margin[ok]) - 0.02, max(margin[ok]) + 0.02, length.out = 12L)
-  tv <- seq(min(turn[ok]) * 0.9, max(turn[ok]) * 1.1, length.out = 12L)
+  bper <- as.character(bs$periode)
+  win <- fpa_chart_year(pnl, status)
+  rows <- list()
+  add <- function(key, label, r, n, at, fc) {
+    b <- bs[match(at, bper), , drop = FALSE]
+    if (!nrow(b) || is.na(match(at, bper))) return()
+    rows[[length(rows) + 1L]] <<- data.frame(
+      key = key, label = label, rev = r, ni = n, assets = fpa_chart_dupont_assets(b),
+      equity = fpa_chart_col(b, "EQUITY"), fc = fc, stringsAsFactors = FALSE
+    )
+  }
+  fill <- ""
+  if (identical(grain, "month")) {
+    for (i in which(per %in% win)) add(per[[i]], paste(fpa_chart_mon(per[[i]]), substr(per[[i]], 1L, 4L)), rev[[i]], ni[[i]], per[[i]], !act[[i]])
+  } else if (identical(grain, "quarter")) {
+    q <- (as.integer(substr(per, 6L, 7L)) - 1L) %/% 3L + 1L
+    tag <- paste0(substr(per, 1L, 4L), "-Q", q)
+    for (t in unique(tag[per %in% win])) {
+      i <- which(tag == t)
+      add(t, fpa_screen("chart_dupont_q", q[i[[1]]], substr(per[i[[1]]], 1L, 4L)),
+          sum(rev[i]), sum(ni[i]), per[[max(i)]], any(!act[i]))
+    }
+  } else if (identical(grain, "year")) {
+    yb <- years
+    if (!is.null(yb) && is.data.frame(yb$pnl) && nrow(yb$pnl) && is.data.frame(yb$bs) && nrow(yb$bs)) {
+      first <- min(per)
+      yp <- as.character(yb$pnl$periode)
+      for (k in which(yp < first)) {
+        b <- yb$bs[match(yp[[k]], as.character(yb$bs$periode)), , drop = FALSE]
+        if (!nrow(b) || is.na(match(yp[[k]], as.character(yb$bs$periode)))) next
+        rows[[length(rows) + 1L]] <- data.frame(
+          key = yp[[k]], label = substr(yp[[k]], 1L, 4L),
+          rev = fpa_chart_col(yb$pnl[k, , drop = FALSE], "REV"), ni = fpa_chart_col(yb$pnl[k, , drop = FALSE], "NI"),
+          assets = fpa_chart_dupont_assets(b), equity = fpa_chart_col(b, "EQUITY"), fc = FALSE, stringsAsFactors = FALSE
+        )
+      }
+    }
+    i <- which(per %in% win)
+    if (length(i)) add(substr(per[[i[[1]]]], 1L, 4L), substr(per[[i[[1]]]], 1L, 4L), sum(rev[i]), sum(ni[i]), per[[max(i)]], any(!act[i]))
+  } else {
+    prior <- NULL
+    if (!is.null(years) && is.data.frame(years$pnl) && nrow(years$pnl)) {
+      yp <- as.character(years$pnl$periode)
+      k <- which(yp < min(per))
+      if (length(k)) prior <- list(rev = fpa_chart_col(years$pnl[max(k), , drop = FALSE], "REV"),
+                                   ni = fpa_chart_col(years$pnl[max(k), , drop = FALSE], "NI"), year = substr(yp[[max(k)]], 1L, 4L))
+      if (!is.null(prior) && !(is.finite(prior$rev) && is.finite(prior$ni))) prior <- NULL
+    }
+    for (i in which(per %in% win)) {
+      have <- max(1L, i - 11L):i
+      miss <- 12L - length(have)
+      r <- sum(rev[have])
+      n <- sum(ni[have])
+      if (miss > 0L) {
+        if (!is.null(prior)) {
+          r <- r + prior$rev * miss / 12
+          n <- n + prior$ni * miss / 12
+          fill <- "prior"
+        } else {
+          r <- r * 12 / length(have)
+          n <- n * 12 / length(have)
+          if (!nzchar(fill)) fill <- "annualised"
+        }
+      }
+      add(per[[i]], paste(fpa_chart_mon(per[[i]]), substr(per[[i]], 1L, 4L)), r, n, per[[i]], any(!act[have]))
+    }
+    if (identical(fill, "prior")) fill <- paste0("prior:", prior$year)
+  }
+  d <- if (length(rows)) do.call(rbind, rows) else none
+  list(d = d, grain = grain, fill = fill)
+}
+
+fpa_chart_dupont_axis_key <- function(grain, what) {
+  suffix <- switch(grain, month = "_month", quarter = "_quarter", "_year")
+  paste0("chart_ax_", what, suffix)
+}
+
+#' White for the first point, brand dark teal for the last.
+fpa_chart_dupont_ramp <- function() list(list(0, "#ffffff"), list(1, "#1f4e5f"))
+
+fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE, grain = "ltm", years = NULL) {
+  s <- fpa_chart_dupont_series(pnl, bs, status, grain, years)
+  d <- s$d
+  grain <- s$grain
+  ok <- is.finite(d$rev) & d$rev > 0 & is.finite(d$assets) & d$assets > 0 & is.finite(d$equity) & d$equity != 0 & is.finite(d$ni)
+  d <- d[ok, , drop = FALSE]
+  if (nrow(d) < 2L) return(NULL)
+  margin <- d$ni / d$rev
+  turn <- d$rev / d$assets
+  lev <- d$assets / d$equity
+  roe <- d$ni / d$equity
+  act <- !d$fc
+  lev0 <- mean(lev[act], na.rm = TRUE)
+  if (!is.finite(lev0)) lev0 <- mean(lev)
+  mg <- seq(min(margin) - 0.02, max(margin) + 0.02, length.out = 12L)
+  tv <- seq(min(turn) * 0.9, max(turn) * 1.1, length.out = 12L)
   sheet <- outer(tv, mg, function(t, m) m * t * lev0)
   p <- plotly::plot_ly()
   p <- plotly::add_surface(
@@ -919,54 +1014,64 @@ fpa_chart_plot_dupont <- function(pnl, bs, status, spin, narrow = FALSE) {
     name = fpa_screen("chart_ax_roe")
   )
   labels <- c(fpa_screen("chart_ax_margin"), fpa_screen("chart_ax_turn"), fpa_screen("chart_ax_roe"))
-  tips <- character(sum(ok))
-  idx <- which(ok)
-  prev <- NULL
-  for (k in seq_along(idx)) {
-    i <- idx[[k]]
-    cur <- c(margin[[i]], turn[[i]], lev[[i]])
-    move <- if (is.null(prev)) {
+  n <- nrow(d)
+  tips <- character(n)
+  for (k in seq_len(n)) {
+    cur <- c(margin[[k]], turn[[k]], lev[[k]])
+    move <- if (k == 1L) {
       fpa_screen("chart_tip_first")
     } else {
-      d <- abs(cur - prev$vals)
-      j <- which.max(d)
-      delta <- cur[[j]] - prev$vals[[j]]
+      dv <- abs(cur - c(margin[[k - 1L]], turn[[k - 1L]], lev[[k - 1L]]))
+      j <- which.max(dv)
+      delta <- cur[[j]] - c(margin[[k - 1L]], turn[[k - 1L]], lev[[k - 1L]])[[j]]
       shown <- if (j == 2L) fpa_chart_times(delta, signed = TRUE) else fpa_chart_pct_keep(delta)
-      fpa_screen("chart_tip_move", prev$when, labels[[j]], shown)
+      fpa_screen("chart_tip_move", d$label[[k - 1L]], labels[[j]], shown)
     }
     tips[[k]] <- fpa_screen(
       "chart_tip_dupont",
-      as.character(pnl$periode[[i]]),
-      if (isTRUE(act[[i]])) fpa_screen("chart_st_act") else fpa_screen("chart_st_fc"),
-      fpa_chart_pct_keep(roe[[i]]),
-      fpa_chart_pct(margin[[i]]),
-      fpa_chart_times(turn[[i]]),
-      format(round(lev[[i]], 2), nsmall = 2, trim = TRUE),
-      fpa_chart_num(ni[[i]]), fpa_chart_num(rev[[i]]),
+      d$label[[k]],
+      if (isTRUE(act[[k]])) fpa_screen("chart_st_act") else fpa_screen("chart_st_fc"),
+      fpa_chart_pct_keep(roe[[k]]),
+      fpa_chart_pct(margin[[k]]),
+      fpa_chart_times(turn[[k]]),
+      format(round(lev[[k]], 2), nsmall = 2, trim = TRUE),
+      fpa_chart_num(d$ni[[k]]), fpa_chart_num(d$rev[[k]]),
       move
     )
-    prev <- list(vals = cur, when = as.character(pnl$periode[[i]]))
+  }
+  ramp <- fpa_chart_dupont_ramp()
+  cmax <- max(2L, n)
+  ends <- unique(c(1L, n))
+  first_fc <- which(!act)
+  solid_to <- if (length(first_fc)) max(1L, min(first_fc) - 1L) else n
+  segs <- list(list(idx = seq_len(solid_to), dash = "solid"))
+  if (solid_to < n) segs[[2L]] <- list(idx = solid_to:n, dash = "dash")
+  for (sg in segs) {
+    if (length(sg$idx) < 2L) next
+    p <- plotly::add_trace(
+      p, x = margin[sg$idx], y = turn[sg$idx], z = roe[sg$idx],
+      type = "scatter3d", mode = "lines",
+      line = list(color = sg$idx, colorscale = ramp, cmin = 1, cmax = cmax, width = 5, dash = sg$dash),
+      hoverinfo = "skip", showlegend = FALSE, name = "dupont-path"
+    )
   }
   p <- plotly::add_trace(
-    p, x = margin[ok], y = turn[ok], z = roe[ok],
-    type = "scatter3d", mode = "lines+markers",
-    line = list(color = "#f7f1df", width = 4),
-    marker = list(size = 5, color = ifelse(act[ok], "#1f4e5f", "#c9a227")),
+    p, x = margin, y = turn, z = roe,
+    type = "scatter3d", mode = "markers",
+    marker = list(size = 6, color = seq_len(n), colorscale = ramp, cmin = 1, cmax = cmax, showscale = FALSE, line = list(color = "#f7f1df", width = 1.5)),
     text = tips, hoverinfo = "text",
-    name = fpa_screen("chart_name_path")
+    name = fpa_screen("chart_name_path"), showlegend = FALSE
   )
-  if (!isTRUE(narrow)) {
-    lab_i <- fpa_chart_thin(margin[ok], turn[ok], roe[ok])
-    months <- fpa_chart_mon(as.character(pnl$periode[ok]))
-    p <- fpa_chart_text(p, margin[ok][lab_i], turn[ok][lab_i], roe[ok][lab_i], months[lab_i])
-  }
+  z_lo <- min(roe) - 0.005
+  z_hi <- max(roe) + 0.005
+  lift <- 0.05 * (z_hi - z_lo)
+  p <- fpa_chart_text(p, margin[ends], turn[ends], roe[ends] + lift, d$label[ends], size = if (isTRUE(narrow)) 11 else 13)
   scene <- list(
     xaxis = fpa_chart_pct_axis(fpa_screen("chart_ax_margin"), min(mg), max(mg), digits = 1),
-    yaxis = fpa_chart_times_axis(fpa_screen("chart_ax_turn_month"), min(tv), max(tv)),
+    yaxis = fpa_chart_times_axis(fpa_screen(fpa_chart_dupont_axis_key(grain, "turn")), min(tv), max(tv)),
     zaxis = fpa_chart_pct_axis(
-      fpa_screen("chart_ax_roe_month"),
-      min(roe[ok]) - 0.005, max(roe[ok]) + 0.005,
-      digits = 1, step = 0.01
+      fpa_screen(fpa_chart_dupont_axis_key(grain, "roe")), z_lo, z_hi,
+      digits = 1, step = if (identical(grain, "month")) 0.01 else NULL
     ),
     camera = if (isTRUE(narrow)) list(eye = list(x = 2.2, y = 2.2, z = 1.05)) else fpa_chart_eye(),
     aspectmode = "cube"
@@ -1071,20 +1176,24 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE, moves = NU
       })
     }
   }
+  picked <- all_moves[all_moves$id %in% as.character(moves %||% character()), , drop = FALSE]
+  faded <- nrow(picked) > 0L
   surf <- t(z)
   p <- plotly::plot_ly()
   p <- plotly::add_surface(
     p, x = seq_along(months), y = seq_along(ids), z = surf,
-    hoverinfo = "skip", colorscale = fpa_chart_scale_light(), showscale = FALSE, opacity = if (any(all_moves$id %in% as.character(moves %||% character()))) 0.55 else 0.92,
+    hoverinfo = "skip", colorscale = fpa_chart_scale_light(), showscale = FALSE, opacity = if (faded) 0.55 else 0.92,
     name = fpa_screen("chart_line_oi")
   )
   p <- plotly::add_trace(
     p, x = xx, y = yy, z = zz, type = "scatter3d", mode = "markers",
-    marker = list(size = 4, color = zz, colorscale = fpa_chart_scale_light(), showscale = FALSE),
+    marker = list(
+      size = if (faded) 3 else 4, opacity = if (faded) 0.45 else 1,
+      color = zz, colorscale = fpa_chart_scale_light(), showscale = FALSE
+    ),
     text = tips, hoverinfo = "text", name = fpa_screen("chart_name_path"),
     showlegend = FALSE
   )
-  picked <- all_moves[all_moves$id %in% as.character(moves %||% character()), , drop = FALSE]
   if (nrow(picked)) {
     rank <- match(picked$id, all_moves$id)
     sentence <- vapply(seq_len(nrow(picked)), function(k) {
@@ -1096,12 +1205,16 @@ fpa_chart_plot_terrain <- function(pnl, status, spin, narrow = FALSE, moves = NU
       )
     }, "")
     p <- plotly::add_trace(
-      p, x = picked$x, y = picked$y, z = picked$value, type = "scatter3d", mode = "markers+text",
+      p, x = picked$x, y = picked$y, z = picked$value, type = "scatter3d", mode = "markers",
       marker = list(size = if (isTRUE(narrow)) 7 else 9, color = "#c9a227", line = list(color = "#0f2f3a", width = 2)),
-      text = vapply(seq_len(nrow(picked)), function(k) fpa_chart_mio(picked$delta[[k]]), ""),
-      textposition = "top center", textfont = list(color = "#c9a227", size = 13, family = "Segoe UI, sans-serif"),
       hovertext = sentence, hoverinfo = "text", name = "terrain-move", showlegend = FALSE,
       customdata = rank
+    )
+    lift <- 0.06 * diff(range(z[is.finite(z)]))
+    p <- fpa_chart_text(
+      p, picked$x, picked$y, picked$value + lift,
+      vapply(seq_len(nrow(picked)), function(k) fpa_chart_mio(picked$delta[[k]]), ""),
+      color = "#c9a227", size = 13
     )
   }
   mon <- fpa_chart_mon(months)
@@ -1549,11 +1662,11 @@ fpa_chart_plot_cloud <- function(scenarios, spin, narrow = FALSE) {
   fpa_chart_finish(p, scene, spin, narrow)
 }
 
-fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL, narrow = FALSE, moves = NULL) {
+fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin = FALSE, sky = NULL, marks = NULL, be = NULL, narrow = FALSE, moves = NULL, grain = "ltm", years = NULL) {
   if (!requireNamespace("plotly", quietly = TRUE)) return(NULL)
   which <- as.character(which %||% "be")
   fig <- if (identical(which, "dupont")) {
-    fpa_chart_plot_dupont(pnl, bs, status, spin, narrow)
+    fpa_chart_plot_dupont(pnl, bs, status, spin, narrow, grain = grain, years = years)
   } else if (identical(which, "terrain")) {
     fpa_chart_plot_terrain(pnl, status, spin, narrow, moves = moves)
   } else if (identical(which, "cube")) {
@@ -1569,7 +1682,7 @@ fpa_chart_expert_plot <- function(pnl, bs, status, scenarios, which = "be", spin
   fig
 }
 
-fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be", marks = NULL) {
+fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be", marks = NULL, grain = "ltm", years = NULL) {
   which <- as.character(which %||% "be")
   if (identical(which, "be")) {
     fit <- fpa_chart_fit(pnl, status)
@@ -1597,6 +1710,10 @@ fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be", marks
   }
   if (!length(window)) return(fpa_screen("chart_empty"))
   win <- fpa_screen("chart_sub_win", paste(window[[1]], window[[length(window)]], sep = " – "), length(unique(window)))
+  if (identical(which, "dupont")) {
+    s <- fpa_chart_dupont_series(pnl, bs, status, grain, years)
+    return(fpa_chart_dupont_sub(s))
+  }
   if (identical(which, "cube")) {
     d <- fpa_chart_cube_days(pnl, bs, status)
     if (fpa_chart_cube_flat(d)) {
@@ -1607,6 +1724,23 @@ fpa_chart_expert_sub <- function(pnl, bs, status, scenarios, which = "be", marks
   win
 }
 
+#' Caption for the DuPont path: the points shown, what each one adds up, and how missing months were filled.
+fpa_chart_dupont_sub <- function(s) {
+  d <- s$d
+  if (is.null(d) || nrow(d) < 2L) {
+    return(if (identical(s$grain, "year")) fpa_screen("chart_dupont_sub_year_none") else fpa_screen("chart_empty"))
+  }
+  span <- fpa_screen("chart_dupont_sub_span", d$label[[1]], d$label[[nrow(d)]], nrow(d))
+  what <- fpa_screen(paste0("chart_dupont_sub_", s$grain))
+  fill <- if (startsWith(s$fill %||% "", "prior:")) {
+    fpa_screen("chart_dupont_sub_fill_prior", sub("^prior:", "", s$fill))
+  } else if (identical(s$fill, "annualised")) {
+    fpa_screen("chart_dupont_sub_fill_ann")
+  } else ""
+  dash <- if (any(d$fc)) fpa_screen("chart_dupont_sub_dash") else ""
+  parts <- c(span, what, fill, dash, fpa_screen("chart_dupont_sub_ramp"))
+  paste(parts[nzchar(parts)], collapse = " ")
+}
 fpa_chart_expert_blurb <- function(which = "be") {
   which <- as.character(which %||% "be")
   if (!which %in% c("be", "dupont", "terrain", "cube", "sky", "cloud")) which <- "be"
