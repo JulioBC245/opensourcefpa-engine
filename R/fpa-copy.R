@@ -3966,6 +3966,7 @@ fpa_copy <- list(
   drv_pil_oi = c(fr = "le résultat d'exploitation", en = "operating income"),
   drv_pil_line_of = c(fr = "la ligne %s", en = "the %s line"),
   drv_leg_pass = c(fr = "oui", en = "yes"),
+  drv_leg_hollow = c(fr = "lien fort, pas encore prouvé", en = "strong link, not proved yet"),
   drv_leg_fail = c(fr = "non, ou pas de façon sûre", en = "no, or not reliably"),
   drv_leg_expected = c(fr = "oui, par construction", en = "yes, by construction"),
   drv_leg_na = c(fr = "pas mesurable", en = "not measurable"),
