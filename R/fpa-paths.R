@@ -109,6 +109,47 @@ fpa_apply_local_overlay <- function(config, paths = fpa_paths(config)) {
   config
 }
 
+#' A published bundle keeps the laptop's absolute paths in its config.
+#' When that folder is not on this machine, use the same relative tail
+#' beside the app, then the file's own name under the app or its drivers folder.
+fpa_resolve_beside <- function(declared, config, paths) {
+  slash <- function(x) chartr("\\", "/", as.character(x))
+  declared <- slash(declared)
+  if (length(declared) != 1L || !nzchar(declared)) return(NA_character_)
+  hint <- ""
+  if (!is.null(config) && !is.null(config$paths) && !is.null(config$paths$working_root_hint)) {
+    hint <- sub("/+$", "", slash(config$paths$working_root_hint))
+  }
+  rel <- ""
+  prefix <- if (nzchar(hint)) paste0(hint, "/") else ""
+  if (nzchar(prefix) && startsWith(tolower(declared), tolower(prefix))) {
+    rel <- substr(declared, nchar(prefix) + 1L, nchar(declared))
+  }
+  root <- if (is.null(paths$root)) "" else slash(paths$root)
+  working <- if (is.null(paths$working)) "" else slash(paths$working)
+  cands <- character()
+  if (nzchar(rel)) {
+    if (nzchar(root)) cands <- c(cands, file.path(root, rel))
+    if (nzchar(working)) cands <- c(cands, file.path(working, rel))
+  }
+  base <- basename(declared)
+  if (nzchar(base)) {
+    cands <- c(
+      cands,
+      if (nzchar(working)) file.path(working, base) else character(),
+      if (nzchar(root)) file.path(root, base) else character(),
+      if (nzchar(working)) file.path(working, "drivers", base) else character(),
+      if (nzchar(root)) file.path(root, "drivers", base) else character()
+    )
+  }
+  for (cand in cands) {
+    if (nzchar(cand) && file.exists(cand)) {
+      return(normalizePath(cand, winslash = "/", mustWork = FALSE))
+    }
+  }
+  NA_character_
+}
+
 #' Resolve a declared file path from config$paths[[role]].
 fpa_resolve_path <- function(config, role, paths = fpa_paths(config)) {
   raw <- config$paths[[role]]
@@ -126,6 +167,8 @@ fpa_resolve_path <- function(config, role, paths = fpa_paths(config)) {
   for (c in candidates) {
     if (file.exists(c)) return(normalizePath(c, winslash = "/", mustWork = FALSE))
   }
+  beside <- fpa_resolve_beside(p, config, paths)
+  if (!is.na(beside)) return(beside)
   # Return the declared path even if missing (validate will name it)
   p
 }

@@ -18628,7 +18628,7 @@ ui <- bslib::page_navbar(
       .fpa-j-step.is-wide { flex:1.55 1 0; }
       .fpa-j-house { display:block; width:100%; height:112px; object-fit:cover; object-position:center 62%; border-radius:8px; background:#f6f1e4; }
       .fpa-j-join { flex:0 0 28px; display:flex; align-items:center; justify-content:center; }
-      .fpa-j-join svg { width:28px; height:52px; }
+      .fpa-j-join svg { width:28px; height:16px; }
       .fpa-j-step h3 { margin:6px 0; font-size:13px; color:#0f2f3a; background:#fff; border-radius:99px; padding:3px 8px; display:inline-flex; align-items:center; }
       .fpa-j-step.is-wide h3 { background:#1f4e5f; color:#fff; }
       .fpa-j-n { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; margin-right:6px; border-radius:99px; background:#1f4e5f; color:#fff; font-size:12px; }
@@ -18653,7 +18653,7 @@ ui <- bslib::page_navbar(
         .fpa-j-step h3 { grid-column:2; align-self:center; margin:0; }
         .fpa-j-tiles, .fpa-j-step.is-wide .fpa-j-tiles, .fpa-j-explore .fpa-j-tiles { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; }
         .fpa-j-join { flex:0 0 28px; height:28px; }
-        .fpa-j-join svg { transform:rotate(90deg); width:52px; height:28px; }
+        .fpa-j-join svg { transform:rotate(90deg); width:16px; height:28px; }
         .fpa-j-return { height:auto; margin:8px 0 0; border:0; }
         .fpa-j-return::before { display:none; }
         .fpa-j-loop-btn { position:relative; left:auto; top:auto; transform:none; }

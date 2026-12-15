@@ -50,5 +50,43 @@ check("a vintage still keeps the pnl hash", nzchar(as.character(v$pnl_md5 %||% "
 bare <- fpa_provenance_status(config, list(work = tempfile("none-"), working = dir), cfg)
 check("no stamp is unrecorded", !isTRUE(bare$recorded) && isTRUE(bare$stale))
 
+bundle <- tempfile("bundle-")
+dir.create(file.path(bundle, "drivers"), recursive = TRUE)
+dir.create(file.path(bundle, "work"))
+writeLines("driver,value\ndso,76", file.path(bundle, "drivers", "parametres.csv"))
+writeLines("app-bundle", file.path(bundle, "app.R"))
+writeLines("engine-bundle", file.path(bundle, "fpa-engine.R"))
+bundle_cfg <- file.path(bundle, "fpa-config.json")
+writeLines("{}", bundle_cfg)
+kept <- tempfile("kept-")
+writeLines("real-file", kept)
+decoy <- file.path(bundle, basename(kept))
+writeLines("decoy", decoy)
+bundle_config <- list(paths = list(
+  assumptions = "C:/does/not/exist/MyFactory/drivers/parametres.csv",
+  decisions = kept,
+  working_root_hint = "C:/does/not/exist/MyFactory"
+))
+bundle_paths <- list(
+  root = bundle,
+  working = bundle,
+  input = file.path(bundle, "input"),
+  fixtures = file.path(bundle, "fixtures"),
+  work = file.path(bundle, "work")
+)
+hit <- fpa_resolve_path(bundle_config, "assumptions", bundle_paths)
+check("a missing laptop path resolves beside the app",
+      identical(normalizePath(hit, winslash = "/", mustWork = FALSE),
+                normalizePath(file.path(bundle, "drivers", "parametres.csv"), winslash = "/", mustWork = FALSE)))
+kept_hit <- fpa_resolve_path(bundle_config, "decisions", bundle_paths)
+check("a path that exists is not replaced by a file beside the app",
+      identical(normalizePath(kept_hit, winslash = "/", mustWork = FALSE),
+                normalizePath(kept, winslash = "/", mustWork = FALSE)))
+bundle_stamp <- fpa_provenance_write(bundle_config, bundle_paths, bundle_cfg)
+bundle_fresh <- fpa_provenance_status(bundle_config, bundle_paths, bundle_cfg)
+check("a bundle stamp records the assumptions file",
+      !identical(bundle_stamp$files$assumptions, "missing"))
+check("a bundle stamp is not stale", isTRUE(bundle_fresh$recorded) && !isTRUE(bundle_fresh$stale))
+
 cat("RESULT", pass, "passed", fail, "failed\n")
 if (fail) quit(status = 1)
