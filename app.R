@@ -13215,10 +13215,11 @@ ui <- bslib::page_navbar(
   title = shiny::tags$button(
     type = "button",
     class = "fpa-brand",
-    title = fpa_screen("loc_summary"),
-    `aria-label` = fpa_screen("loc_summary"),
-    onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Synthèse\"]'); if(a) a.click();",
+    title = fpa_screen("journey_title"),
+    `aria-label` = fpa_screen("journey_title"),
+    onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Parcours\"]'); if(a) a.click();",
     shiny::tags$span(class = "fpa-brand-name", "FP&A"),
+    shiny::HTML('<svg class="fpa-brand-home" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 7.2 8 2.4l6 4.8V14H10v-3.2H6V14H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>'),
     shiny::tags$span(class = "fpa-brand-sub", "Open Source")
   ),
   id = "main_nav",
@@ -13417,7 +13418,7 @@ ui <- bslib::page_navbar(
         color:rgba(255,255,255,0.64); font-weight:500;
         display:flex; align-items:center; height:100%;
         padding-top:0 !important; padding-bottom:0 !important;
-        padding-left:0.55rem !important; padding-right:0.55rem !important;
+        padding-left:0.46rem !important; padding-right:0.46rem !important;
         white-space:nowrap; box-sizing:border-box;
         border-bottom:2px solid transparent !important;
         font-size:12.5px; line-height:1.2; letter-spacing:0.01em;
@@ -14922,7 +14923,7 @@ ui <- bslib::page_navbar(
         if (li.classList.contains('fpa-g-params') || li.classList.contains('fpa-g-tools')) return;
         var a = li.querySelector('a.nav-link');
         if (!a) return;
-        if (a.getAttribute('data-value') === 'Analyste' && !document.body.classList.contains('fpa-ai-on')) return;
+        if (a.getAttribute('data-value') === 'Parcours') return;
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'fpa-menu-item' + (a.classList.contains('active') ? ' is-on' : '') +
@@ -18598,10 +18599,46 @@ ui <- bslib::page_navbar(
     )
   ),
   bslib::nav_panel(
+    title = fpa_screen("journey_title"),
+    value = "Parcours",
+    shiny::tags$style(HTML(".tab-pane:has(.fpa-journey) { height:auto !important; overflow:visible !important; }")),
+    shiny::uiOutput("journey")
+  ),
+  bslib::nav_panel(
     title = fpa_screen("nav_tab_ai"),
     value = "Analyste",
     shiny::tags$style(HTML("
-      body:not(.fpa-ai-on) li:has(> a.nav-link[data-value='Analyste']) { display:none !important; }
+      li:has(> a.nav-link[data-value='Parcours']) { display:none !important; }
+      .fpa-brand { display:inline-flex; align-items:center; gap:6px; }
+      .fpa-brand-home { flex:0 0 auto; }
+      .fpa-journey { --fpa-journey-photo: none; margin:0 0 1.5rem; padding:18px 18px 22px; border-radius:12px; color:#0f2f3a;
+        background:
+          linear-gradient(180deg, rgba(255,255,255,0.94), rgba(255,255,255,0.9) 72%, rgba(255,255,255,0.82)),
+          var(--fpa-journey-photo),
+          linear-gradient(#e7f2ec 0%, #d5e6df 46%, #c5dbe3 47%, #e4eef0 100%);
+      }
+      .fpa-journey h2 { margin:0 0 4px; font-size:22px; color:#0f2f3a; }
+      .fpa-j-sub { margin:0 0 14px; color:#3d4c54; font-size:14px; }
+      .fpa-j-steps { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; }
+      .fpa-j-step { background:rgba(255,255,255,0.86); border:1px solid #d6e1e5; border-radius:10px; padding:10px; }
+      .fpa-j-step.is-clear { border-color:#1f4e5f; }
+      .fpa-j-step h3 { margin:0 0 8px; font-size:14px; color:#0f2f3a; }
+      .fpa-j-n { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin-right:6px; border-radius:99px; background:#1f4e5f; color:#fff; font-size:12px; }
+      .fpa-j-step.is-clear .fpa-j-n { background:#1f4e5f; }
+      .fpa-j-tiles { display:flex; flex-direction:column; gap:6px; }
+      .fpa-j-tile { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:left; background:#fff; color:#1f4e5f; border:1px solid #1f4e5f; border-radius:8px; padding:6px 8px; font-weight:650; cursor:pointer; }
+      .fpa-j-tile:hover { background:#1f4e5f; color:#fff; }
+      .fpa-j-status { font-size:11.5px; font-weight:600; color:#8c3a3a; }
+      .fpa-j-tile:hover .fpa-j-status { color:#fff; }
+      .fpa-j-loop { margin:12px 0 0; }
+      .fpa-j-loop-btn { background:#fff; color:#1f4e5f; border:1px solid #1f4e5f; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer; }
+      .fpa-j-explore { margin-top:16px; }
+      .fpa-j-explore h3 { margin:0 0 8px; font-size:15px; }
+      .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:repeat(2, minmax(0, 220px)); }
+      @media (max-width: 520px) {
+        .fpa-j-steps { grid-template-columns:1fr; }
+        .fpa-j-tiles, .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:1fr 1fr; }
+      }
       .fpa-ai-page { display:grid; grid-template-columns:minmax(260px,1fr) minmax(0,2fr); gap:16px; }
       .fpa-ai-card { border:1px solid #d6e1e5; border-radius:8px; background:#fff; padding:14px 16px; }
       .fpa-ai-tag { display:inline-block; margin-left:10px; padding:2px 9px; border-radius:8px; background:#e6edef; color:#1f4e5f; font-size:12px; font-weight:600; vertical-align:middle; white-space:nowrap; }
@@ -21003,6 +21040,30 @@ server <- function(input, output, session) {
     tg <- fpa_todo_queue(p, journal_entries())
     fpa_todo_hide_cleared(tg, fpa_todo_cleared_read(p$paths))
   })
+  output$journey <- shiny::renderUI({
+    p <- pack()
+    anom <- 0
+    drv <- 0
+    close <- ""
+    ready <- isTRUE(is.list(p) && isTRUE(p$ok))
+    if (ready) {
+      tg <- tryCatch(todo_queue_live(), error = function(e) NULL)
+      if (is.list(tg) && is.list(tg$groups)) anom <- length(tg$groups$anomalies)
+      g <- if (is.data.frame(p$grades)) p$grades else NULL
+      if (is.null(g) && is.list(p$drivers) && is.data.frame(p$drivers$grades)) g <- p$drivers$grades
+      if (is.data.frame(g) && "tier" %in% names(g)) {
+        drv <- sum(as.character(g$tier) == "watch", na.rm = TRUE)
+      }
+      st <- if (is.list(p$finance)) p$finance$period_status else NULL
+      if (is.data.frame(st) && all(c("periode", "status") %in% names(st))) {
+        open <- as.character(st$periode[as.character(st$status) == "forecast"])
+        open <- open[grepl("^[0-9]{4}-[0-9]{2}", open)]
+        if (length(open)) close <- fpa_journey_month(sort(open)[[1]])
+      }
+    }
+    fpa_journey_page(list(anomalies = anom, drivers = drv, close = close, ready = ready))
+  })
+
   output$header_todo <- shiny::renderUI({
     input$main_nav
     tg <- todo_queue_live()
