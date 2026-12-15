@@ -1127,7 +1127,11 @@ fpa_chart_plot_cube_flat <- function(d, narrow = FALSE) {
     p,
     paper_bgcolor = "#0f2f3a", plot_bgcolor = "#0f2f3a",
     font = list(color = "#e6edef", family = "Segoe UI, sans-serif"),
-    margin = list(l = 70, r = 24, t = 46, b = 48),
+    title = list(
+      text = fpa_screen("chart_cube_flat_title"), x = 0, xref = "paper", xanchor = "left",
+      y = 0.985, yref = "container", yanchor = "top", font = list(color = "#f7f1df", size = 16)
+    ),
+    margin = list(l = 70, r = 24, t = 78, b = 48),
     legend = list(font = list(color = "#e6edef", size = 12), bgcolor = "rgba(15,47,58,0.85)", orientation = "h", x = 0, xanchor = "left", y = 1, yanchor = "bottom"),
     hoverlabel = list(bgcolor = "#0f2f3a", bordercolor = "#c9a227", font = list(color = "#f7f1df", size = 13, family = "Segoe UI, sans-serif"), align = "left", namelength = 0),
     xaxis = list(

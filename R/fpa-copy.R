@@ -8123,6 +8123,7 @@ fpa_copy <- list(
   chart_dupont = c(fr = "Trajectoire DuPont", en = "DuPont path"),
   chart_terrain = c(fr = "Relief du résultat", en = "P&L terrain"),
   chart_cube = c(fr = "Cube d'encaissement", en = "Cash conversion cube"),
+  chart_cube_flat_title = c(fr = "Argent immobilisé par mois", en = "Cash tied up by month"),
   chart_sky = c(fr = "Skyline du bilan", en = "Balance sheet skyline"),
   chart_cloud = c(fr = "Nuage des scénarios", en = "Scenario cloud"),
   chart_sky_all = c(fr = "Tout cocher", en = "Check all"),

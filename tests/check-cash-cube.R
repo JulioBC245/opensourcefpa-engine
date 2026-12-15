@@ -36,6 +36,8 @@ check("fixed days are read as flat", fpa_chart_cube_flat(d))
 flat <- plotly::plotly_build(fpa_chart_expert_plot(pnl, fixed, status, NULL, "cube", FALSE))
 types <- vapply(flat$x$data, function(tr) tr$type, "")
 check("flat days draw a 2D monthly line, not a 3D scene", all(types == "scatter") && is.null(flat$x$layout$scene))
+check("the monthly line is titled as money tied up, not as a cube",
+      identical(flat$x$layout$title$text, "Argent immobilisé par mois"))
 pts <- unlist(lapply(Filter(function(tr) identical(tr$mode, "markers"), flat$x$data), function(tr) tr$y))
 check("the line carries the cash tied up for all twelve months, to the euro",
       length(pts) == 12L && abs(sum(pts) - sum(fixed$AR + fixed$INV - fixed$AP)) < 1)
