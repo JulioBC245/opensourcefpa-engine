@@ -3897,6 +3897,10 @@ fpa_copy <- list(
     fr = "Réussi. r %s avec %s, rang %s %% : le lien bat le hasard.",
     en = "Pass. r %s with %s, rank %s%%: the link beats chance."
   ),
+  drv_pil_hollow = c(
+    fr = "Lien fort, pas encore prouvé.",
+    en = "Strong link, not proved yet."
+  ),
   drv_pil_fail_chance = c(
     fr = "Échoué. r %s avec %s, rang %s %% : le hasard fait aussi bien.",
     en = "Fail. r %s with %s, rank %s%%: chance does as well."
