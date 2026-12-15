@@ -2186,6 +2186,7 @@ fpa_copy <- list(
   cash_read_open = c(fr = "Clôture de %s.", en = "Closing balance of %s."),
   cash_plus10_title = c(fr = "Chiffre d'affaires à +10 %", en = "Revenue at +10%"),
   journey_title = c(fr = "Votre parcours", en = "Your journey"),
+  journey_mark = c(fr = "Parcours", en = "Journey"),
   journey_sub = c(fr = "Un repère pour naviguer, des raccourcis pour agir.", en = "A landmark for navigation, and shortcuts for action."),
   journey_s1 = c(fr = "Construire", en = "Build"),
   journey_s2 = c(fr = "Revue mensuelle", en = "Monthly review"),
