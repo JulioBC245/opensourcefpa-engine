@@ -3154,6 +3154,7 @@ fpa_drv_pil_icon <- function(state, size = 22L) {
   inner <- switch(
     as.character(state),
     pass = '<circle cx="11" cy="11" r="10" fill="#1f4e5f"/><path d="M6.6 11.3 9.6 14.2 15.4 8" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+    hollow = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#1f4e5f" stroke-width="1.7"/><path d="M6.6 11.3 9.6 14.2 15.4 8" fill="none" stroke="#1f4e5f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
     fail = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#8c3a3a" stroke-width="1.6"/><path d="M7.9 7.9 14.1 14.1 M14.1 7.9 7.9 14.1" stroke="#8c3a3a" stroke-width="1.9" stroke-linecap="round"/>',
     expected = '<circle cx="11" cy="11" r="9.2" fill="#e6edef" stroke="#1f4e5f" stroke-width="1.4"/><path d="M7.3 9.4h7.4 M7.3 12.6h7.4" stroke="#1f4e5f" stroke-width="1.7" stroke-linecap="round"/>',
     faint = '<circle cx="11" cy="11" r="9.2" fill="#fff" stroke="#8a989e" stroke-width="1.4" stroke-dasharray="2.6 2.2"/><circle cx="11" cy="11" r="1.9" fill="#8a989e"/>',
@@ -3337,7 +3338,8 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
   words <- c(pass = fpa_screen("drv_leg_pass"), fail = fpa_screen("drv_leg_fail"),
              expected = fpa_screen("drv_leg_expected"), na = fpa_screen("drv_leg_na"),
              faint = fpa_screen("drv_leg_faint"), weak = fpa_screen("drv_leg_weak"),
-             reversed = fpa_screen("drv_leg_reversed"), choice = fpa_screen("drv_leg_choice"))
+             reversed = fpa_screen("drv_leg_reversed"), choice = fpa_screen("drv_leg_choice"),
+             hollow = fpa_screen("drv_pil_hollow"))
   out <- function(state, num, tip) list(state = state, num = num, tip = tip, word = unname(words[[state]]))
   line_of <- fpa_screen("drv_pil_line_of", tolower(fpa_shiny_line_name(g$target_line)))
   oi_of <- fpa_screen("drv_pil_oi")
@@ -3434,6 +3436,11 @@ fpa_drv_pillars <- function(g, formulas = NULL) {
     out("fail", paste("r", rr(ev_r)), fpa_screen("drv_pil_reverse", rr(ev_r), line_of))
   } else if (ev_grade %in% c("faint", "weak")) {
     out(ev_grade, paste("r", rr(ev_r)), fpa_screen(paste0("drv_pil_line_", ev_grade), rr(ev_r), line_of))
+  } else if (isTRUE(tryCatch(
+    fpa_drv_headcount_hollow(g$series_name, g$series_id, ev_r, proved = identical(ev_mark, pass_txt)),
+    error = function(e) FALSE
+  ))) {
+    out("hollow", paste("r", rr(ev_r)), fpa_screen("drv_pil_hollow"))
   } else {
     key <- if (is.finite(ev_rank) && ev_rank > 0.05) "drv_pil_fail_chance" else "drv_pil_fail_bar"
     out("fail", paste("r", rr(ev_r)), fpa_screen(key, rr(ev_r), line_of, pct(ev_rank)))
@@ -13967,6 +13974,7 @@ ui <- bslib::page_navbar(
       .fpa-pil:focus-visible .fpa-pil-ico { filter:drop-shadow(0 0 0 2px #1f4e5f); }
       .fpa-pil-num { font-size:11px; color:#5c6b73; font-variant-numeric:tabular-nums; white-space:nowrap; min-height:1em; }
       .fpa-pil.is-na .fpa-pil-num { color:#3d4c54; }
+      .fpa-pil.is-hollow .fpa-pil-num { color:#1f4e5f; }
       .fpa-pil.is-reversed .fpa-pil-num { color:#8a5a10; }
       .fpa-w-src { display:block; font-size:11px; color:#5c6b73; margin-top:1px; overflow-wrap:anywhere; }
       button.fpa-pil-open.is-choice .fpa-pil-num { color:#2b5d86; border-bottom-color:#2b5d86; }

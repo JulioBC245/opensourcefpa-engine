@@ -6,6 +6,18 @@
 # Nothing is labelled statistically validated unless the permutation rank and the
 # holdout both earn it. The engine never confirms a lag; a person does.
 
+#' Headcount with a strong correlation that has not passed the tests.
+#' The screen draws a hollow check. Other series are left to the usual marks.
+fpa_drv_headcount_hollow <- function(series_name, series_id, r, proved = FALSE) {
+  name <- tolower(trimws(as.character(series_name %||% "")))
+  id <- tolower(as.character(series_id %||% ""))
+  if (length(name) != 1L || is.na(name)) name <- ""
+  if (length(id) != 1L || is.na(id)) id <- ""
+  head <- identical(name, "effectif") || grepl("(^|__)effectif$", id)
+  r <- suppressWarnings(as.numeric(r)[[1]])
+  head && is.finite(r) && r >= 0.6 && !isTRUE(proved)
+}
+
 fpa_driver_data_budget <- function(n_months) {
   n <- as.integer(n_months %||% 0L)
   if (is.na(n) || n < 1L) {
