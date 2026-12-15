@@ -19,7 +19,8 @@ quiet <- html(list(anomalies = 0, drivers = 0, close = "", ready = TRUE))
 cold <- html(list(ready = FALSE))
 
 check("the title and the four steps are on the page",
-      grepl("Votre parcours financier", busy, fixed = TRUE) &&
+      grepl("Votre parcours", busy, fixed = TRUE) &&
+        !grepl("Votre parcours financier", busy, fixed = TRUE) &&
         grepl("Construire", busy, fixed = TRUE) &&
         grepl("Revue mensuelle", busy, fixed = TRUE) &&
         grepl("Décider", busy, fixed = TRUE) &&
@@ -38,6 +39,10 @@ check("nothing is marked clear before the engine has loaded",
       !grepl("is-clear", cold, fixed = TRUE) && !grepl("à éclaircir", cold, fixed = TRUE))
 check("the analyst tile stays on the page",
       grepl("Analyste", busy, fixed = TRUE))
+check("the page draws the landscape and the step bar",
+      grepl("fpa-j-land", busy, fixed = TRUE) &&
+        grepl("fpa-j-bar", busy, fixed = TRUE) &&
+        grepl("Mois suivant", busy, fixed = TRUE))
 
 cat(pass, "pass", fail, "fail\n")
 if (fail > 0) quit(status = 1)

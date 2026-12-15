@@ -37,7 +37,32 @@ fpa_journey_page <- function(status = list()) {
     vals <- vapply(ids, num, numeric(1))
     all(is.finite(vals) & vals == 0)
   }
-  tile <- function(label, value, status_ui = NULL) {
+  icon <- function(id) {
+    mark <- c(
+      map = '<rect x="2" y="3" width="12" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2 7h12M6 3v10M10 3v10" stroke="currentColor" stroke-width="1"/>',
+      drv = '<circle cx="4" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="4" r="2" fill="currentColor"/><path d="M6 11 L10 5" stroke="currentColor" stroke-width="1.3"/>',
+      sum = '<path d="M3 13 V3 h4 M3 8 h3 M11 3 v10 M9 5 h4 M9 11 h4" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+      pnl = '<rect x="3" y="2" width="10" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 6h6M5 8h6M5 10h4" stroke="currentColor"/>',
+      var = '<path d="M3 12 L7 6 L10 9 L13 4" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+      cash = '<rect x="2" y="4" width="12" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/>',
+      bs = '<path d="M8 2 v12 M3 5 h10 M4 5 v7 M12 5 v7" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+      health = '<path d="M8 13 s-5-3-5-6 a2.5 2.5 0 0 1 5-1 a2.5 2.5 0 0 1 5 1 c0 3-5 6-5 6z" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+      impact = '<path d="M3 12 L8 3 L13 12 Z" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+      anom = '<path d="M8 2 L14 13 H2 Z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 6 v4 M8 11.5 v.5" stroke="currentColor"/>',
+      scn = '<path d="M3 12 V4 M3 12 H13 M5 9 l2-2 2 1 3-4" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+      sim = '<circle cx="5" cy="8" r="2" fill="none" stroke="currentColor"/><circle cx="11" cy="8" r="2" fill="none" stroke="currentColor"/><path d="M7 8 h2" stroke="currentColor"/>',
+      journal = '<path d="M4 2 h7 l2 2 v10 H4 z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M6 7 h5 M6 10 h5" stroke="currentColor"/>',
+      close = '<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 8 l2 2 3.5-4" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+      report = '<rect x="3" y="2" width="10" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5 6 h6 M5 9 h6 M5 12 h4" stroke="currentColor"/>',
+      chart = '<path d="M3 13 V3 M3 13 H13 M5 10 v3 M8 7 v6 M11 5 v8" stroke="currentColor" stroke-width="1.2"/>',
+      ai = '<circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 2 v2 M8 12 v2 M2 8 h2 M12 8 h2" stroke="currentColor"/>'
+    )
+    shiny::HTML(sprintf(
+      '<svg class="fpa-j-ico" viewBox="0 0 16 16" aria-hidden="true">%s</svg>',
+      mark[[id]] %||% ""
+    ))
+  }
+  tile <- function(label, value, status_ui = NULL, ico = "sum") {
     shiny::tags$button(
       type = "button",
       class = "fpa-j-tile",
@@ -45,6 +70,7 @@ fpa_journey_page <- function(status = list()) {
         "var a=document.querySelector('#main_nav a.nav-link[data-value=\"%s\"]'); if(a) a.click();",
         gsub("\"", "", as.character(value))
       ),
+      icon(ico),
       shiny::tags$span(class = "fpa-j-tile-name", label),
       status_ui
     )
@@ -56,51 +82,69 @@ fpa_journey_page <- function(status = list()) {
       shiny::tags$div(class = "fpa-j-tiles", tiles)
     )
   }
-  shiny::tags$div(
-    class = "fpa-journey",
-    shiny::tags$h2(fpa_screen("journey_title")),
-    shiny::tags$p(class = "fpa-j-sub", fpa_screen("journey_sub")),
-    shiny::tags$div(
+  steps <- shiny::tags$div(
       class = "fpa-j-steps",
       step("1", fpa_screen("journey_s1"), list(
-        tile(fpa_screen("journey_map"), "Cartographie"),
-        tile(fpa_screen("journey_drivers"), "Drivers", line("drivers", "journey_review"))
+        tile(fpa_screen("journey_map"), "Cartographie", ico = "map"),
+        tile(fpa_screen("journey_drivers"), "Drivers", line("drivers", "journey_review"), "drv")
       ), "drivers"),
       step("2", fpa_screen("journey_s2"), list(
-        tile(fpa_screen("loc_summary"), "Synthèse"),
-        tile(fpa_screen("journey_pnl"), "Compte de résultat"),
-        tile(fpa_screen("journey_var"), "Écarts"),
-        tile(fpa_screen("health_lab_cash"), "Trésorerie"),
-        tile(fpa_screen("journey_bs"), "Bilan"),
-        tile(fpa_screen("journey_health"), "Santé"),
-        tile(fpa_screen("journey_impact"), "Impact"),
-        tile(fpa_screen("journey_anom"), "Anomalies", line("anomalies", "journey_clear"))
+        tile(fpa_screen("loc_summary"), "Synthèse", ico = "sum"),
+        tile(fpa_screen("journey_pnl"), "Compte de résultat", ico = "pnl"),
+        tile(fpa_screen("journey_var"), "Écarts", ico = "var"),
+        tile(fpa_screen("health_lab_cash"), "Trésorerie", ico = "cash"),
+        tile(fpa_screen("journey_bs"), "Bilan", ico = "bs"),
+        tile(fpa_screen("journey_health"), "Santé", ico = "health"),
+        tile(fpa_screen("journey_impact"), "Impact", ico = "impact"),
+        tile(fpa_screen("journey_anom"), "Anomalies", line("anomalies", "journey_clear"), "anom")
       ), "anomalies"),
       step("3", fpa_screen("journey_s3"), list(
-        tile(fpa_screen("journey_scn"), "Scénarios"),
-        tile(fpa_screen("sim_tab"), "Simulations")
+        tile(fpa_screen("journey_scn"), "Scénarios", ico = "scn"),
+        tile(fpa_screen("sim_tab"), "Simulations", ico = "sim")
       )),
       step("4", fpa_screen("journey_s4"), list(
-        tile(fpa_screen("journey_journal"), "Journal"),
-        tile(fpa_screen("journey_close_tab"), "Clôture", close_line),
-        tile(fpa_screen("nav_tab_composer"), "Composer")
+        tile(fpa_screen("journey_journal"), "Journal", ico = "journal"),
+        tile(fpa_screen("journey_close_tab"), "Clôture", close_line, "close"),
+        tile(fpa_screen("nav_tab_composer"), "Composer", ico = "report")
       ), "close_open")
-    ),
-    shiny::tags$p(
-      class = "fpa-j-loop",
-      shiny::tags$button(
-        type = "button", class = "fpa-j-loop-btn",
-        onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Synthèse\"]'); if(a) a.click();",
-        fpa_screen("journey_loop")
+    )
+  pill <- function(n, label, on = FALSE) {
+    shiny::tags$span(class = paste("fpa-j-pill", if (on) "is-on"), shiny::tags$span(class = "fpa-j-n", n), label)
+  }
+  shiny::tags$div(
+    class = "fpa-journey",
+    shiny::tags$div(
+      class = "fpa-j-head",
+      shiny::tags$div(
+        shiny::tags$h2(fpa_screen("journey_title")),
+        shiny::tags$p(class = "fpa-j-sub", fpa_screen("journey_sub")),
+        shiny::tags$div(
+          class = "fpa-j-bar",
+          pill("1", fpa_screen("journey_s1")),
+          pill("2", fpa_screen("journey_s2"), TRUE),
+          pill("3", fpa_screen("journey_s3")),
+          pill("4", fpa_screen("journey_s4"))
+        )
+      ),
+      shiny::tags$section(
+        class = "fpa-j-explore",
+        shiny::tags$h3(fpa_screen("journey_explore")),
+        shiny::tags$div(
+          class = "fpa-j-tiles",
+          tile(fpa_screen("nav_tab_chart"), "Graphique", ico = "chart"),
+          tile(fpa_screen("nav_tab_ai"), "Analyste", ico = "ai")
+        )
       )
     ),
-    shiny::tags$section(
-      class = "fpa-j-explore",
-      shiny::tags$h3(fpa_screen("journey_explore")),
-      shiny::tags$div(
-        class = "fpa-j-tiles",
-        tile(fpa_screen("nav_tab_chart"), "Graphique"),
-        tile(fpa_screen("nav_tab_ai"), "Analyste")
+    shiny::tags$div(
+      class = "fpa-j-scene",
+      shiny::tags$img(class = "fpa-j-land", src = "journey-bg.jpg", alt = ""),
+      steps,
+      shiny::tags$button(
+        type = "button", class = "fpa-j-loop-btn",
+        title = fpa_screen("journey_loop"),
+        onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Synthèse\"]'); if(a) a.click();",
+        fpa_screen("journey_next")
       )
     )
   )
