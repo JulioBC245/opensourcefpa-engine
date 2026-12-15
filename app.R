@@ -13336,6 +13336,7 @@ ui <- bslib::page_navbar(
       .navbar-collapse {
         grid-area:tabs;
         min-width:0 !important; flex:1 1 auto !important; max-width:100%; width:100%;
+        contain:inline-size;
       }
       .navbar-nav {
         display:flex !important; flex-direction:row !important; float:none !important;
@@ -18581,6 +18582,7 @@ ui <- bslib::page_navbar(
       body:not(.fpa-ai-on) li:has(> a.nav-link[data-value='Analyste']) { display:none !important; }
       .fpa-ai-page { display:grid; grid-template-columns:minmax(260px,1fr) minmax(0,2fr); gap:16px; }
       .fpa-ai-card { border:1px solid #d6e1e5; border-radius:8px; background:#fff; padding:14px 16px; }
+      .fpa-ai-tag { display:inline-block; margin-left:10px; padding:2px 9px; border-radius:8px; background:#e6edef; color:#1f4e5f; font-size:12px; font-weight:600; vertical-align:middle; white-space:nowrap; }
       .fpa-ai-card h2 { margin:0 0 8px; font-size:18px; color:#1f4e5f; }
       .fpa-ai-prompt { display:block; width:100%; text-align:left; margin:0 0 6px; background:#fff; color:#1f4e5f; border:1px solid #1f4e5f; border-radius:8px; padding:6px 10px; cursor:pointer; }
       .fpa-ai-prompt:hover { background:#1f4e5f; color:#fff; }
@@ -18856,7 +18858,10 @@ ui <- bslib::page_navbar(
         class = "fpa-ai-card",
         shiny::tags$div(
           class = "fpa-ai-compose",
-          shiny::tags$h2(fpa_screen("ai_title")),
+          shiny::tags$h2(
+            fpa_screen("ai_title"),
+            shiny::tags$span(class = "fpa-ai-tag", fpa_screen("ai_tag"))
+          ),
           shiny::tags$p(class = "fpa-ai-fav-lead", fpa_screen("ai_workshop_lead")),
           shiny::textAreaInput("ai_question", fpa_screen("ai_question"), rows = 4, width = "100%"),
           shiny::tags$div(

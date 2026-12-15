@@ -7755,8 +7755,9 @@ fpa_copy <- list(
     fr = "La langue n'a pas été enregistrée.",
     en = "The language was not saved."
   ),
-  nav_tab_ai = c(fr = "Atelier de l'analyste", en = "Analyst workshop"),
-  ai_title = c(fr = "Atelier de l'analyste", en = "Analyst workshop"),
+  nav_tab_ai = c(fr = "Analyste IA", en = "AI Analyst"),
+  ai_title = c(fr = "Analyste IA", en = "AI Analyst add-on"),
+  ai_tag = c(fr = "Option · avec votre clé", en = "Option · bring your own key"),
   ai_workshop_lead = c(
     fr = "Posez des questions et enchaînez les prompts ici, sans produire de rapport. La note plus bas est facultative.",
     en = "Ask questions and follow up on prompts here, without producing a report. The note below is optional."
@@ -8070,9 +8071,9 @@ fpa_copy <- list(
   rep_el_var_table = c(fr = "Tableau mois par mois", en = "Month-by-month table"),
   rep_el_health_table = c(fr = "Tableau des ratios", en = "Ratio table"),
   rep_health_month = c(fr = "Mois clos %s.", en = "Closed month %s."),
-  rep_el_ai_note = c(fr = "Note de l'analyste (atelier)", en = "Analyst note (workshop)"),
+  rep_el_ai_note = c(fr = "Note de l'Analyste IA", en = "AI Analyst note"),
   rep_note_none = c(fr = "Aucune note.", en = "No note."),
-  rep_note_open = c(fr = "Ouvrir l'atelier", en = "Open the workshop"),
+  rep_note_open = c(fr = "Ouvrir l'Analyste IA", en = "Open the AI Analyst"),
   rep_note_ready = c(fr = "Note ouverte : %s", en = "Open note: %s"),
   rep_seal = c(fr = "Sceller le PDF", en = "Seal the PDF"),
   rep_sealed = c(fr = "Scellé · sha256 %s", en = "Sealed · sha256 %s"),
