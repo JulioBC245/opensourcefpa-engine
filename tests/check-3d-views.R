@@ -29,7 +29,7 @@ pnl <- data.frame(
   GP = rev - cogs, EBITDA = oi + 2e6, OI = oi, NI = oi * 0.75, stringsAsFactors = FALSE
 )
 bs <- data.frame(
-  periode = per, CASH = 110e6 + 1:12 * 2e6, AR = rev * 2.6, INV = cogs * 3.9, PPE = rep(60e6, 12), OTHER_CA = rep(4e6, 12),
+  periode = per, CASH = 110e6 + 1:12 * 2e6, AR = rev * (2.4 + 0.03 * 1:12), INV = cogs * 3.9, PPE = rep(60e6, 12), OTHER_CA = rep(4e6, 12),
   AP = (cogs + pay + oth) * 2.8, ST_DEBT = rep(5e6, 12), LT_DEBT = rep(20e6, 12),
   EQUITY = 250e6 + 1:12 * 4e6, stringsAsFactors = FALSE
 )
