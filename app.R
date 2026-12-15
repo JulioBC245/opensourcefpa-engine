@@ -15858,6 +15858,19 @@ ui <- bslib::page_navbar(
         width: 100% !important; max-width: none !important;
       }
       .fpa-cash thead th { position:sticky; top:0; z-index:2; }
+      .fpa-plus10 { margin: 14px 0 8px; width: 100%; }
+      .fpa-plus10 h3 { margin: 0 0 6px; font-size: 16px; color: #0f2f3a; }
+      .fpa-plus10 .lead { margin: 0 0 8px; color: #3d4c54; font-size: 13px; line-height: 1.45; }
+      .fpa-plus10-scroll { overflow-x: auto; width: 100%; }
+      .fpa-plus10 table { border-collapse: collapse; width: max-content; min-width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+      .fpa-plus10 th, .fpa-plus10 td { padding: 4px 8px; border-bottom: 1px solid #e6edef; text-align: right; white-space: nowrap; }
+      .fpa-plus10 th:first-child, .fpa-plus10 td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
+      .fpa-plus10 thead th { background: #f4f8f8; color: #0f2f3a; }
+      .fpa-plus10 tr.total td { font-weight: 700; border-top: 2px solid #0f2f3a; }
+      .fpa-plus10 .neg { color: #8c3a3a; }
+      .fpa-plus10 thead th:first-child { z-index: 3; }
+      .fpa-plus10 tbody tr:nth-child(even) td { background: #f7fafa; }
+      @media (max-width: 520px) { .fpa-plus10 table { font-size: 12px; } }
       .fpa-cash .fpa-synth-yscale { margin:6px 0 0; }
       .fpa-cash .fpa-synth-yscale .fpa-yscale-btn,
       .fpa-cash .fpa-synth-yscale .fpa-yscale-btn.btn {
@@ -16274,6 +16287,7 @@ ui <- bslib::page_navbar(
       shiny::uiOutput("bridge_ui"),
       shiny::uiOutput("bridge_caption"),
       fpa_scn_host("bridge", plot = TRUE, dock_above = TRUE, shiny::uiOutput("bridge_plot")),
+      shiny::uiOutput("cash_plus10"),
       shiny::tags$div(
         class = "fpa-synth-yscale",
         shiny::actionButton(
@@ -19010,6 +19024,80 @@ ui <- bslib::page_navbar(
     )
   )
 )
+
+fpa_shiny_cash_plus10 <- function(pnl, assum_wide, config, status) {
+  if (is.null(pnl) || !nrow(pnl)) {
+    return(shiny::tags$div(
+      class = "fpa-plus10",
+      shiny::tags$h3(fpa_screen("cash_plus10_title")),
+      shiny::tags$p(class = "lead", fpa_screen("cash_plus10_empty"))
+    ))
+  }
+  actual <- character()
+  if (!is.null(status) && nrow(status) && all(c("periode", "status") %in% names(status))) {
+    actual <- as.character(status$periode[status$status == "actual"])
+  }
+  trace <- tryCatch(
+    fpa_cash_plus10_trace(pnl, assum_wide, config, actual),
+    error = function(e) NULL
+  )
+  if (is.null(trace) || !nrow(trace) || !any(trace$forecast)) {
+    return(shiny::tags$div(
+      class = "fpa-plus10",
+      shiny::tags$h3(fpa_screen("cash_plus10_title")),
+      shiny::tags$p(class = "lead", fpa_screen("cash_plus10_empty"))
+    ))
+  }
+  shown <- trace[trace$forecast, , drop = FALSE]
+  tracks <- isTRUE(attr(trace, "cogs_follows"))
+  tax_on <- isTRUE(attr(trace, "tax_on"))
+  lead <- if (tracks && tax_on) {
+    "cash_plus10_lead_both"
+  } else if (tracks) {
+    "cash_plus10_lead_cogs"
+  } else if (tax_on) {
+    "cash_plus10_lead_tax"
+  } else {
+    "cash_plus10_lead_rev"
+  }
+  cols <- c("rev_gap", "cogs_gap", "tax_gap", "ni_gap", "ar_cash", "inv_cash", "ap_cash", "cash_gap")
+  heads <- c(
+    "cash_plus10_col_rev", "cash_plus10_col_cogs", "cash_plus10_col_tax", "cash_plus10_col_ni",
+    "cash_plus10_col_ar", "cash_plus10_col_inv", "cash_plus10_col_ap", "cash_plus10_col_cash"
+  )
+  cell <- function(v) {
+    v <- suppressWarnings(as.numeric(v)[[1]])
+    lab <- if (!is.finite(v) || abs(v) < 0.5) "0" else fpa_shiny_eur(v)
+    shiny::tags$td(class = if (is.finite(v) && v < -0.5) "neg" else NULL, lab)
+  }
+  rows <- lapply(seq_len(nrow(shown)), function(i) {
+    shiny::tags$tr(
+      shiny::tags$td(fpa_var_month_abbr(shown$periode[[i]], with_year = TRUE)),
+      lapply(cols, function(id) cell(shown[[id]][[i]]))
+    )
+  })
+  totals <- vapply(cols, function(id) sum(shown[[id]], na.rm = TRUE), numeric(1))
+  totals[["cash_gap"]] <- shown$cash_gap[[nrow(shown)]]
+  shiny::tags$div(
+    class = "fpa-plus10",
+    shiny::tags$h3(fpa_screen("cash_plus10_title")),
+    shiny::tags$p(class = "lead", fpa_screen(lead)),
+    shiny::tags$div(
+      class = "fpa-plus10-scroll",
+      shiny::tags$table(
+        shiny::tags$thead(shiny::tags$tr(
+          shiny::tags$th(fpa_screen("cash_plus10_col_month")),
+          lapply(heads, function(k) shiny::tags$th(fpa_screen(k)))
+        )),
+        shiny::tags$tbody(c(rows, list(shiny::tags$tr(
+          class = "total",
+          shiny::tags$td(fpa_screen("cash_plus10_total")),
+          lapply(totals, cell)
+        ))))
+      )
+    )
+  )
+}
 
 server <- function(input, output, session) {
   screen_busy <- shiny::reactiveVal(FALSE)
@@ -29296,6 +29384,14 @@ server <- function(input, output, session) {
     cfg <- pack()$config
     if (!fpa_line_nature_has(cfg, "cash")) return(NULL)
     fpa_shiny_opfin_controls("cash")
+  })
+
+  output$cash_plus10 <- shiny::renderUI({
+    p <- pack()
+    if (!is.list(p) || is.null(p$finance) || is.null(p$finance$pnl) || !nrow(p$finance$pnl)) return(NULL)
+    assum <- tryCatch(fpa_read_assumptions(p$config, p$paths), error = function(e) NULL)
+    wide <- if (is.list(assum)) assum$wide else NULL
+    fpa_shiny_cash_plus10(p$finance$pnl, wide, p$config, p$finance$period_status)
   })
 
   output$cash_table <- shiny::renderUI({

@@ -2184,6 +2184,34 @@ fpa_copy <- list(
     en = "Opening + change."
   ),
   cash_read_open = c(fr = "Clôture de %s.", en = "Closing balance of %s."),
+  cash_plus10_title = c(fr = "Chiffre d'affaires à +10 %", en = "Revenue at +10%"),
+  cash_plus10_lead_both = c(
+    fr = "Sur les mois ouverts, le chiffre d'affaires est relevé de 10 %. Les achats suivent, car la règle du coût variable est active. L'impôt suit le résultat. La trésorerie cumulée égale le résultat net et le décalage des créances, des stocks et des fournisseurs. La TVA n'est pas dans le modèle.",
+    en = "On open months, revenue is raised by 10%. Purchases follow, because the variable-cost rule is on. Tax follows profit. Cumulative cash equals net profit and the timing of receivables, stock and payables. VAT is not in the model."
+  ),
+  cash_plus10_lead_cogs = c(
+    fr = "Sur les mois ouverts, le chiffre d'affaires est relevé de 10 %. Les achats suivent, car la règle du coût variable est active. L'impôt ne bouge pas, car la règle du taux d'impôt est arrêtée. La trésorerie cumulée égale le résultat net et le décalage des créances, des stocks et des fournisseurs. La TVA n'est pas dans le modèle.",
+    en = "On open months, revenue is raised by 10%. Purchases follow, because the variable-cost rule is on. Tax does not move, because the tax-rate rule is off. Cumulative cash equals net profit and the timing of receivables, stock and payables. VAT is not in the model."
+  ),
+  cash_plus10_lead_tax = c(
+    fr = "Sur les mois ouverts, le chiffre d'affaires est relevé de 10 %. Les achats ne suivent pas, car la règle du coût variable est arrêtée. L'impôt suit le résultat. La trésorerie cumulée égale le résultat net et le décalage des créances, des stocks et des fournisseurs. La TVA n'est pas dans le modèle.",
+    en = "On open months, revenue is raised by 10%. Purchases do not follow, because the variable-cost rule is off. Tax follows profit. Cumulative cash equals net profit and the timing of receivables, stock and payables. VAT is not in the model."
+  ),
+  cash_plus10_lead_rev = c(
+    fr = "Sur les mois ouverts, le chiffre d'affaires est relevé de 10 %. Les achats ne suivent pas, car la règle du coût variable est arrêtée. L'impôt ne bouge pas, car la règle du taux d'impôt est arrêtée. La trésorerie cumulée égale le résultat net et le décalage des créances. La TVA n'est pas dans le modèle.",
+    en = "On open months, revenue is raised by 10%. Purchases do not follow, because the variable-cost rule is off. Tax does not move, because the tax-rate rule is off. Cumulative cash equals net profit and the timing of receivables. VAT is not in the model."
+  ),
+  cash_plus10_empty = c(fr = "Aucun mois ouvert.", en = "No open month."),
+  cash_plus10_col_month = c(fr = "Mois", en = "Month"),
+  cash_plus10_col_rev = c(fr = "CA", en = "Revenue"),
+  cash_plus10_col_cogs = c(fr = "Achats", en = "Purchases"),
+  cash_plus10_col_tax = c(fr = "Impôt", en = "Tax"),
+  cash_plus10_col_ni = c(fr = "Résultat", en = "Profit"),
+  cash_plus10_col_ar = c(fr = "Créances", en = "Receivables"),
+  cash_plus10_col_inv = c(fr = "Stocks", en = "Stock"),
+  cash_plus10_col_ap = c(fr = "Fournisseurs", en = "Payables"),
+  cash_plus10_col_cash = c(fr = "Cumul", en = "Cumulative"),
+  cash_plus10_total = c(fr = "Total", en = "Total"),
   cash_read_ni = c(
     fr = "Même chiffre que le résultat net du compte de résultat.",
     en = "Same figure as net income on the income statement."

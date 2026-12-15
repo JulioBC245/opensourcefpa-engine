@@ -626,3 +626,90 @@ fpa_scenarios_build <- function(pnl, cash = NULL, config = NULL, actual_periods 
   rownames(out) <- NULL
   out
 }
+
+#' Cash of a 10% revenue rise on the open months. The base frame is not changed.
+#' Purchases follow revenue when the variable-cost rule is on.
+#' Tax is recomputed on those months when the tax rule is on. VAT is not in the model.
+#' The cumulative cash gap is the result gap plus the timing of extra receivables,
+#' stock and payables. A higher receivable or stock uses cash. A higher payable provides it.
+fpa_cash_plus10_trace <- function(pnl, assum_wide, config, actual_periods, rate = 0.10) {
+  cols <- c(
+    "periode", "forecast", "rev_gap", "cogs_gap", "tax_gap", "ni_gap",
+    "ar_cash", "inv_cash", "ap_cash", "month_cash", "cash_gap"
+  )
+  empty <- data.frame(
+    periode = character(), forecast = logical(),
+    rev_gap = numeric(), cogs_gap = numeric(), tax_gap = numeric(), ni_gap = numeric(),
+    ar_cash = numeric(), inv_cash = numeric(), ap_cash = numeric(),
+    month_cash = numeric(), cash_gap = numeric(),
+    stringsAsFactors = FALSE
+  )
+  if (is.null(pnl) || !nrow(pnl) || !("periode" %in% names(pnl)) || !("REV" %in% names(pnl))) {
+    return(empty)
+  }
+  need <- c("REV", "OTHER_OP_INC", "COGS", "PAYROLL", "OPEX_OTHER", "D_A", "FIN", "EXCEP", "TAX")
+  base <- pnl
+  case <- pnl
+  for (id in need) {
+    if (!id %in% names(case)) {
+      case[[id]] <- 0
+      base[[id]] <- 0
+    }
+    case[[id]] <- suppressWarnings(as.numeric(case[[id]]))
+    case[[id]][!is.finite(case[[id]])] <- 0
+    base[[id]] <- suppressWarnings(as.numeric(base[[id]]))
+    base[[id]][!is.finite(base[[id]])] <- 0
+  }
+  actual <- as.character(actual_periods %||% character(0))
+  fc <- !(as.character(case$periode) %in% actual)
+  tracks <- isTRUE(tryCatch(fpa_mechanism_on(config, "variable_cost_pct_or_unit"), error = function(e) FALSE))
+  tax_on <- isTRUE(tryCatch(fpa_mechanism_on(config, "effective_tax_rate"), error = function(e) FALSE))
+  if (any(fc)) {
+    case$REV[fc] <- base$REV[fc] * (1 + rate)
+    if (tracks) case$COGS[fc] <- base$COGS[fc] * (1 + rate)
+    case <- fpa_pnl_derive(case)
+    if (tax_on) {
+      case <- fpa_pnl_apply_tax(
+        case, assum_wide, config,
+        forecast_periods = as.character(case$periode[fc])
+      )
+    }
+  }
+  num <- function(df, id) {
+    if (!id %in% names(df)) return(rep(0, nrow(df)))
+    v <- suppressWarnings(as.numeric(df[[id]]))
+    v[!is.finite(v)] <- 0
+    v
+  }
+  wc_base <- fpa_build_wc(base, assum_wide, config)
+  wc_case <- fpa_build_wc(case, assum_wide, config)
+  stock_cash <- function(id, sign) {
+    extra <- as.numeric(wc_case[[id]]) - as.numeric(wc_base[[id]])
+    extra[!is.finite(extra)] <- 0
+    prev <- c(0, extra[-length(extra)])
+    sign * (extra - prev)
+  }
+  ar_cash <- stock_cash("AR", -1)
+  inv_cash <- stock_cash("INV", -1)
+  ap_cash <- stock_cash("AP", 1)
+  ni_gap <- num(case, "NI") - num(base, "NI")
+  month_cash <- ni_gap + ar_cash + inv_cash + ap_cash
+  out <- data.frame(
+    periode = as.character(pnl$periode),
+    forecast = fc,
+    rev_gap = num(case, "REV") - num(base, "REV"),
+    cogs_gap = num(case, "COGS") - num(base, "COGS"),
+    tax_gap = num(case, "TAX") - num(base, "TAX"),
+    ni_gap = ni_gap,
+    ar_cash = ar_cash,
+    inv_cash = inv_cash,
+    ap_cash = ap_cash,
+    month_cash = month_cash,
+    cash_gap = cumsum(month_cash),
+    stringsAsFactors = FALSE
+  )
+  attr(out, "cogs_follows") <- tracks
+  attr(out, "tax_on") <- tax_on
+  attr(out, "vat") <- FALSE
+  out
+}
