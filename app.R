@@ -18621,9 +18621,9 @@ ui <- bslib::page_navbar(
       .fpa-j-explore { flex:0 0 280px; background:rgba(255,255,255,0.88); border:1px solid #e4d7b0; border-radius:12px; padding:10px; }
       .fpa-j-explore h3 { margin:0 0 8px; font-size:14px; }
       .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:1fr 1fr; }
-      .fpa-j-scene { position:relative; min-height:540px; margin-top:12px; border-radius:12px; overflow:hidden; }
-      .fpa-j-land { position:absolute; inset:0; width:100%; height:100%; }
-      .fpa-j-steps { position:relative; z-index:1; display:grid; grid-template-columns:0.9fr 1.5fr 0.85fr 0.9fr; gap:14px; padding:168px 24px 92px; }
+      .fpa-j-scene { position:relative; aspect-ratio:2 / 1; margin-top:12px; border-radius:12px; overflow:hidden; background:#e7f0df; }
+      .fpa-j-land { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
+      .fpa-j-steps { position:absolute; z-index:1; inset:0; display:grid; grid-template-columns:0.85fr 1.35fr 0.8fr 0.85fr; gap:12px; align-content:start; padding:34% 4% 0 5%; }
       .fpa-j-step { background:transparent; border:0; padding:0; }
       .fpa-j-step h3 { margin:0 0 8px; font-size:14px; color:#0f2f3a; background:rgba(255,255,255,0.9); border-radius:99px; padding:4px 8px; display:inline-flex; align-items:center; }
       .fpa-j-step:nth-child(2) h3 { background:#1f4e5f; color:#fff; }
@@ -18636,15 +18636,15 @@ ui <- bslib::page_navbar(
       .fpa-j-tile:hover { background:#1f4e5f; color:#fff; }
       .fpa-j-status { flex-basis:100%; font-size:11.5px; font-weight:600; color:#8c3a3a; }
       .fpa-j-tile:hover .fpa-j-status { color:#fff; }
-      .fpa-j-loop-btn { position:absolute; z-index:2; left:50%; bottom:28px; transform:translateX(-50%); background:#e0b13a; color:#0f2f3a; border:0; border-radius:99px; padding:7px 14px; font-weight:750; cursor:pointer; }
+      .fpa-j-loop-btn { position:absolute; z-index:2; left:46%; top:58%; transform:translateX(-50%); background:#e0b13a; color:#0f2f3a; border:0; border-radius:99px; padding:7px 14px; font-weight:750; cursor:pointer; }
       @media (max-width: 520px) {
         .fpa-j-head { display:block; }
         .fpa-j-explore { margin-top:12px; }
-        .fpa-j-scene { min-height:0; }
-        .fpa-j-land { position:relative; height:88px; }
-        .fpa-j-steps { position:relative; display:grid; grid-template-columns:1fr; gap:12px; padding:12px 0 0; }
+        .fpa-j-scene { aspect-ratio:auto; }
+        .fpa-j-land { position:relative; height:132px; object-fit:cover; object-position:center 36%; }
+        .fpa-j-steps { position:relative; inset:auto; display:grid; grid-template-columns:1fr; gap:12px; padding:12px 0 0; }
         .fpa-j-tiles, .fpa-j-step:nth-child(2) .fpa-j-tiles, .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:1fr 1fr; }
-        .fpa-j-loop-btn { position:relative; left:auto; bottom:auto; transform:none; margin-top:12px; }
+        .fpa-j-loop-btn { position:relative; left:auto; top:auto; bottom:auto; transform:none; margin-top:12px; }
       }
       .fpa-ai-page { display:grid; grid-template-columns:minmax(260px,1fr) minmax(0,2fr); gap:16px; }
       .fpa-ai-card { border:1px solid #d6e1e5; border-radius:8px; background:#fff; padding:14px 16px; }

@@ -138,29 +138,7 @@ fpa_journey_page <- function(status = list()) {
     ),
     shiny::tags$div(
       class = "fpa-j-scene",
-      shiny::HTML(
-        '<svg class="fpa-j-land" viewBox="0 0 1200 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <linearGradient id="fpa-j-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f1e4"/><stop offset="1" stop-color="#e7f0df"/></linearGradient>
-            <linearGradient id="fpa-j-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec4d2"/><stop offset="1" stop-color="#3f7f96"/></linearGradient>
-            <marker id="fpa-j-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d7a42e"/></marker>
-          </defs>
-          <rect width="1200" height="560" fill="url(#fpa-j-sky)"/>
-          <ellipse cx="180" cy="150" rx="90" ry="16" fill="#ead9a2" opacity="0.55"/>
-          <path d="M0 250 C 180 210, 320 280, 520 240 C 760 190, 980 270, 1200 220 L1200 430 L0 430 Z" fill="#d5e6c4"/>
-          <path d="M0 310 C 200 280, 420 340, 700 300 C 920 274, 1080 320, 1200 300 L1200 460 L0 460 Z" fill="#c3d7ae"/>
-          <path d="M0 470 C 200 448, 480 488, 760 456 C 980 434, 1100 470, 1200 458 L1200 560 L0 560 Z" fill="url(#fpa-j-lake)"/>
-          <g fill="#3d7a45"><circle cx="70" cy="268" r="16"/><circle cx="86" cy="274" r="12"/><circle cx="250" cy="246" r="14"/><circle cx="980" cy="250" r="16"/><circle cx="1120" cy="236" r="18"/><circle cx="1136" cy="248" r="12"/></g>
-          <g fill="#6b4f32"><rect x="66" y="278" width="5" height="16"/><rect x="246" y="254" width="4" height="14"/><rect x="976" y="260" width="5" height="16"/><rect x="1116" y="248" width="5" height="18"/></g>
-          <g transform="translate(70,168)"><polygon points="8,36 62,4 116,36" fill="#e8eef0" stroke="#c9bfae"/><rect x="16" y="36" width="92" height="58" fill="#f7f4ee" stroke="#c9bfae"/><rect x="28" y="48" width="16" height="14" fill="#b7d4e2"/><rect x="52" y="48" width="16" height="14" fill="#b7d4e2"/><rect x="76" y="48" width="16" height="14" fill="#b7d4e2"/></g>
-          <g transform="translate(430,118)"><polygon points="20,48 170,0 320,48" fill="#d5ebe4" stroke="#8fbfb0"/><polygon points="40,48 170,16 300,48" fill="#e7f6f2" opacity="0.9"/><rect x="28" y="48" width="284" height="78" fill="#f7f4ee" stroke="#c9bfae"/><rect x="48" y="62" width="22" height="16" fill="#b7d4e2"/><rect x="80" y="62" width="22" height="16" fill="#b7d4e2"/><rect x="150" y="62" width="40" height="28" fill="#dceee8"/><rect x="210" y="62" width="22" height="16" fill="#b7d4e2"/><rect x="242" y="62" width="22" height="16" fill="#b7d4e2"/></g>
-          <g transform="translate(820,176)"><polygon points="8,32 58,4 108,32" fill="#e8eef0" stroke="#c9bfae"/><rect x="16" y="32" width="84" height="52" fill="#f7f4ee" stroke="#c9bfae"/><rect x="28" y="44" width="14" height="12" fill="#b7d4e2"/><rect x="50" y="44" width="14" height="12" fill="#b7d4e2"/><rect x="72" y="44" width="14" height="12" fill="#b7d4e2"/></g>
-          <g transform="translate(1030,176)"><polygon points="8,32 58,4 108,32" fill="#e8eef0" stroke="#c9bfae"/><rect x="16" y="32" width="84" height="52" fill="#f7f4ee" stroke="#c9bfae"/><rect x="28" y="44" width="14" height="12" fill="#b7d4e2"/><rect x="50" y="44" width="14" height="12" fill="#b7d4e2"/><rect x="72" y="44" width="14" height="12" fill="#b7d4e2"/></g>
-          <path d="M90 448 H1110" stroke="#e0b13a" stroke-width="8" fill="none" marker-end="url(#fpa-j-arrow)"/>
-          <circle cx="150" cy="448" r="7" fill="#f4d56a" stroke="#c4922a"/><circle cx="600" cy="448" r="7" fill="#f4d56a" stroke="#c4922a"/><circle cx="930" cy="448" r="7" fill="#f4d56a" stroke="#c4922a"/><circle cx="1110" cy="448" r="7" fill="#f4d56a" stroke="#c4922a"/>
-          <path d="M1080 468 C 980 530, 360 530, 520 470" stroke="#e0b13a" stroke-width="8" fill="none" marker-end="url(#fpa-j-arrow)"/>
-        </svg>'
-      ),
+      shiny::tags$img(class = "fpa-j-land", src = "journey-bg.jpg", alt = ""),
       steps,
       shiny::tags$button(
         type = "button", class = "fpa-j-loop-btn",
