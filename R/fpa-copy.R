@@ -2204,6 +2204,7 @@ fpa_copy <- list(
   journey_close_tab = c(fr = "Clôture", en = "Close"),
   journey_explore = c(fr = "Exploration à la demande", en = "Exploration on demand"),
   journey_loop = c(fr = "Mois suivant → Revue mensuelle", en = "Next month → Monthly review"),
+  journey_next = c(fr = "Mois suivant", en = "Next month"),
   journey_clear = c(fr = "%s à éclaircir", en = "%s to clear"),
   journey_review = c(fr = "%s à revoir", en = "%s to review"),
   journey_close = c(fr = "%s à clôturer", en = "%s to close"),
