@@ -39,10 +39,13 @@ check("nothing is marked clear before the engine has loaded",
       !grepl("is-clear", cold, fixed = TRUE) && !grepl("à éclaircir", cold, fixed = TRUE))
 check("the analyst tile stays on the page",
       grepl("Analyste", busy, fixed = TRUE))
-check("the page draws the landscape and the step bar",
-      grepl("fpa-j-land", busy, fixed = TRUE) &&
+check("the page draws four neighbourhoods and the step bar",
+      grepl("journey-b1.jpg", busy, fixed = TRUE) &&
+        grepl("journey-b4.jpg", busy, fixed = TRUE) &&
+        grepl("fpa-j-join", busy, fixed = TRUE) &&
         grepl("fpa-j-bar", busy, fixed = TRUE) &&
-        grepl("Mois suivant", busy, fixed = TRUE))
+        grepl("Mois suivant", busy, fixed = TRUE) &&
+        !grepl("fpa-j-land", busy, fixed = TRUE))
 
 cat(pass, "pass", fail, "fail\n")
 if (fail > 0) quit(status = 1)

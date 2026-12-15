@@ -75,11 +75,18 @@ fpa_journey_page <- function(status = list()) {
       status_ui
     )
   }
-  step <- function(n, title, tiles, clear_ids = NULL) {
+  step <- function(n, title, tiles, clear_ids = NULL, wide = FALSE, pic = "journey-b1.jpg") {
     shiny::tags$section(
-      class = paste("fpa-j-step", if (!is.null(clear_ids) && clear(clear_ids)) "is-clear"),
+      class = paste("fpa-j-step", if (wide) "is-wide", if (!is.null(clear_ids) && clear(clear_ids)) "is-clear"),
+      shiny::tags$img(class = "fpa-j-house", src = pic, alt = ""),
       shiny::tags$h3(shiny::tags$span(class = "fpa-j-n", n), title),
       shiny::tags$div(class = "fpa-j-tiles", tiles)
+    )
+  }
+  join <- function() {
+    shiny::tags$span(
+      class = "fpa-j-join",
+      shiny::HTML('<svg viewBox="0 0 28 52" aria-hidden="true"><circle cx="14" cy="8" r="6" fill="#3d7a45"/><rect x="12" y="14" width="4" height="8" fill="#6b4f32"/><path d="M2 38 H18" stroke="#e0b13a" stroke-width="4" fill="none"/><path d="M14 32 L24 38 L14 44" fill="#e0b13a"/></svg>')
     )
   }
   steps <- shiny::tags$div(
@@ -87,7 +94,8 @@ fpa_journey_page <- function(status = list()) {
       step("1", fpa_screen("journey_s1"), list(
         tile(fpa_screen("journey_map"), "Cartographie", ico = "map"),
         tile(fpa_screen("journey_drivers"), "Drivers", line("drivers", "journey_review"), "drv")
-      ), "drivers"),
+      ), "drivers", pic = "journey-b1.jpg"),
+      join(),
       step("2", fpa_screen("journey_s2"), list(
         tile(fpa_screen("loc_summary"), "Synthèse", ico = "sum"),
         tile(fpa_screen("journey_pnl"), "Compte de résultat", ico = "pnl"),
@@ -97,16 +105,18 @@ fpa_journey_page <- function(status = list()) {
         tile(fpa_screen("journey_health"), "Santé", ico = "health"),
         tile(fpa_screen("journey_impact"), "Impact", ico = "impact"),
         tile(fpa_screen("journey_anom"), "Anomalies", line("anomalies", "journey_clear"), "anom")
-      ), "anomalies"),
+      ), "anomalies", TRUE, "journey-b2.jpg"),
+      join(),
       step("3", fpa_screen("journey_s3"), list(
         tile(fpa_screen("journey_scn"), "Scénarios", ico = "scn"),
         tile(fpa_screen("sim_tab"), "Simulations", ico = "sim")
-      )),
+      ), pic = "journey-b3.jpg"),
+      join(),
       step("4", fpa_screen("journey_s4"), list(
         tile(fpa_screen("journey_journal"), "Journal", ico = "journal"),
         tile(fpa_screen("journey_close_tab"), "Clôture", close_line, "close"),
         tile(fpa_screen("nav_tab_composer"), "Composer", ico = "report")
-      ), "close_open")
+      ), "close_open", pic = "journey-b4.jpg")
     )
   pill <- function(n, label, on = FALSE) {
     shiny::tags$span(class = paste("fpa-j-pill", if (on) "is-on"), shiny::tags$span(class = "fpa-j-n", n), label)
@@ -138,13 +148,16 @@ fpa_journey_page <- function(status = list()) {
     ),
     shiny::tags$div(
       class = "fpa-j-scene",
-      shiny::tags$img(class = "fpa-j-land", src = "journey-bg.jpg", alt = ""),
+      shiny::tags$div(class = "fpa-j-sky"),
       steps,
-      shiny::tags$button(
-        type = "button", class = "fpa-j-loop-btn",
-        title = fpa_screen("journey_loop"),
-        onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Synthèse\"]'); if(a) a.click();",
-        fpa_screen("journey_next")
+      shiny::tags$div(
+        class = "fpa-j-return",
+        shiny::tags$button(
+          type = "button", class = "fpa-j-loop-btn",
+          title = fpa_screen("journey_loop"),
+          onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Synthèse\"]'); if(a) a.click();",
+          fpa_screen("journey_next")
+        )
       )
     )
   )
