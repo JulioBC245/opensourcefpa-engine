@@ -8315,6 +8315,53 @@ fpa_copy <- list(
   chart_ax_turn_month = c(fr = "Rotation des actifs, pour le mois", en = "Asset turnover, for the month"),
   chart_ax_roe = c(fr = "Rentabilité des capitaux", en = "Return on equity"),
   chart_ax_roe_month = c(fr = "Rentabilité des capitaux, pour le mois", en = "Return on equity, for the month"),
+  chart_ax_turn_quarter = c(fr = "Rotation des actifs, pour le trimestre", en = "Asset turnover, for the quarter"),
+  chart_ax_roe_quarter = c(fr = "Rentabilité des capitaux, pour le trimestre", en = "Return on equity, for the quarter"),
+  chart_ax_turn_year = c(fr = "Rotation des actifs, sur douze mois", en = "Asset turnover, over twelve months"),
+  chart_ax_roe_year = c(fr = "Rentabilité des capitaux, sur douze mois", en = "Return on equity, over twelve months"),
+  chart_dupont_grain_h = c(fr = "Période", en = "Period"),
+  chart_dupont_g_year = c(fr = "Année", en = "Year"),
+  chart_dupont_g_ltm = c(fr = "12 mois glissants", en = "Rolling 12 months"),
+  chart_dupont_g_quarter = c(fr = "Trimestre", en = "Quarter"),
+  chart_dupont_g_month = c(fr = "Mois", en = "Month"),
+  chart_dupont_q = c(fr = "T%s %s", en = "Q%s %s"),
+  chart_dupont_sub_span = c(fr = "De %s à %s · %s points.", en = "From %s to %s · %s points."),
+  chart_dupont_sub_year = c(
+    fr = "Un point par exercice : les exercices clos viennent du fichier source, l'année en cours additionne ses douze mois.",
+    en = "One point per fiscal year: closed years come from the source file, the current year adds up its twelve months."
+  ),
+  chart_dupont_sub_ltm = c(
+    fr = "Chaque point additionne les douze mois qui finissent ce mois-là : rotation et rentabilité sont donc annuelles.",
+    en = "Each point adds up the twelve months ending that month, so turnover and return are annual."
+  ),
+  chart_dupont_sub_quarter = c(
+    fr = "Chaque point additionne les trois mois du trimestre, avec le bilan du dernier mois.",
+    en = "Each point adds up the three months of the quarter, with the balance sheet of its last month."
+  ),
+  chart_dupont_sub_month = c(
+    fr = "Chaque point est un mois seul : rotation et rentabilité sont celles du mois.",
+    en = "Each point is a single month: turnover and return are for that month."
+  ),
+  chart_dupont_sub_fill_prior = c(
+    fr = "Les mois antérieurs au calcul reprennent l'exercice %s, réparti en douze parts égales.",
+    en = "Months before the calculation starts use fiscal year %s, split into twelve equal parts."
+  ),
+  chart_dupont_sub_fill_ann = c(
+    fr = "Sans exercice clos dans le fichier, les premiers mois sont annualisés : cumul depuis le début, multiplié par douze et divisé par le nombre de mois.",
+    en = "With no closed year in the file, the first months are annualised: the total so far, times twelve, divided by the number of months."
+  ),
+  chart_dupont_sub_dash = c(
+    fr = "Le trait passe en pointillé dès qu'un point contient des mois de prévision.",
+    en = "The line turns dashed once a point contains forecast months."
+  ),
+  chart_dupont_sub_ramp = c(
+    fr = "Les points vont du blanc (le premier) au bleu foncé (le dernier).",
+    en = "Points run from white (the first) to dark blue (the last)."
+  ),
+  chart_dupont_sub_year_none = c(
+    fr = "Le fichier source ne donne aucun exercice clos : la vue Année n'a qu'un point. Choisissez 12 mois glissants, Trimestre ou Mois.",
+    en = "The source file gives no closed year, so the Year view has a single point. Choose Rolling 12 months, Quarter or Month."
+  ),
   chart_ax_month = c(fr = "Mois", en = "Month"),
   chart_ax_line = c(fr = "Ligne", en = "Line"),
   chart_ax_amount = c(fr = "Montant", en = "Amount"),
