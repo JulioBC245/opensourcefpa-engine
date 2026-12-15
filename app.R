@@ -13218,9 +13218,17 @@ ui <- bslib::page_navbar(
     title = fpa_screen("journey_title"),
     `aria-label` = fpa_screen("journey_title"),
     onclick = "var a=document.querySelector('#main_nav a.nav-link[data-value=\"Parcours\"]'); if(a) a.click();",
-    shiny::tags$span(class = "fpa-brand-name", "FP&A"),
-    shiny::HTML('<svg class="fpa-brand-home" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 7.2 8 2.4l6 4.8V14H10v-3.2H6V14H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>'),
-    shiny::tags$span(class = "fpa-brand-sub", "Open Source")
+    shiny::tags$span(
+      class = "fpa-brand-mark",
+      `aria-hidden` = "true",
+      shiny::HTML('<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2 3 11h2.2v8.2h5.1v-4.6h3.4v4.6h5.1V11H21z"/></svg>')
+    ),
+    shiny::tags$span(
+      class = "fpa-brand-words",
+      shiny::tags$span(class = "fpa-brand-name", "FP&A"),
+      shiny::tags$span(class = "fpa-brand-sub", "Open Source")
+    ),
+    shiny::tags$span(class = "fpa-brand-go", fpa_screen("journey_mark"))
   ),
   id = "main_nav",
   window_title = "FP&A",
@@ -13261,13 +13269,25 @@ ui <- bslib::page_navbar(
         line-height:1.05; padding-top:0.15rem; padding-bottom:0; margin-right:1rem;
       }
       .fpa-brand {
-        display:flex; flex-direction:column; align-items:flex-start; line-height:1.05;
+        display:inline-flex; flex-direction:row; align-items:center; gap:8px;
+        min-height:44px; line-height:1.05;
         background:transparent; border:0; padding:0; margin:0; cursor:pointer; text-align:left;
+        border-radius:12px;
       }
-      .fpa-brand:hover .fpa-brand-name { text-decoration:underline; }
-      .fpa-brand:focus-visible { outline:2px solid #fff; outline-offset:3px; border-radius:4px; }
-      .fpa-brand-name { font-size:1.2rem; font-weight:700; color:#fff; letter-spacing:0.01em; }
-      .fpa-brand-sub { margin-top:2px; font-size:10.5px; font-weight:600; color:rgba(255,255,255,0.5); letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap; }
+      .fpa-brand-mark {
+        display:inline-flex; align-items:center; justify-content:center;
+        width:44px; height:44px; flex:0 0 44px; border-radius:10px;
+        background:#e0b84a; color:#0f2f3a;
+      }
+      .fpa-brand-mark svg { width:22px; height:22px; display:block; }
+      .fpa-brand-words { display:flex; flex-direction:column; align-items:flex-start; line-height:1.05; }
+      .fpa-brand-go { font-size:13px; font-weight:750; color:#e0b84a; white-space:nowrap; }
+      .fpa-brand:hover .fpa-brand-mark { background:#f2cc6e; }
+      .fpa-brand:hover .fpa-brand-go { color:#fff; }
+      .fpa-brand:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+      .fpa-brand.is-on .fpa-brand-mark { box-shadow:0 0 0 2px #0f2f3a, 0 0 0 4px #fff; }
+      .fpa-brand-name { font-size:1.2rem; font-weight:700; color:#fff; letter-spacing:0.01em; white-space:nowrap; }
+      .fpa-brand-sub { margin-top:2px; font-size:10.5px; font-weight:600; color:rgba(255,255,255,0.78); letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap; }
       .modal-footer { display:flex !important; align-items:center !important; justify-content:flex-end; gap:8px; }
       .modal-footer .btn {
         float:none !important; margin:0 !important; height:34px; min-height:34px; padding:0 14px;
@@ -14887,9 +14907,11 @@ ui <- bslib::page_navbar(
       return { link: a, group: grp };
     }
     function fpaMenuLabel() {
+      var on = fpaMenuActive();
+      var brand = document.querySelector('.fpa-brand');
+      if (brand) brand.classList.toggle('is-on', !!(on && on.link.getAttribute('data-value') === 'Parcours'));
       var btn = document.getElementById('fpa-menu-btn');
       if (!btn) return;
-      var on = fpaMenuActive();
       var cur = btn.querySelector('.fpa-menu-cur');
       var grp = btn.querySelector('.fpa-menu-grp');
       if (cur) cur.textContent = on ? (on.link.textContent || '').trim() : '';
@@ -18610,8 +18632,7 @@ ui <- bslib::page_navbar(
     value = "Analyste",
     shiny::tags$style(HTML("
       li:has(> a.nav-link[data-value='Parcours']) { display:none !important; }
-      .fpa-brand { display:inline-flex; align-items:center; gap:6px; }
-      .fpa-brand-home { flex:0 0 auto; }
+      .fpa-brand { display:inline-flex; flex-direction:row; align-items:center; gap:8px; }
       .fpa-journey { margin:0 0 1.5rem; padding:16px 16px 18px; border-radius:12px; color:#0f2f3a; background:#f6f1e4; }
       .fpa-j-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
       .fpa-journey h2 { margin:0 0 4px; font-size:22px; color:#0f2f3a; }
