@@ -24,6 +24,11 @@ check("another series at r 0.90 is unchanged",
       isFALSE(fpa_drv_headcount_hollow("heures_machine", "src-sort-12__heures_machine", 0.90, FALSE)))
 check("average cost is not headcount",
       isFALSE(fpa_drv_headcount_hollow("cout_moyen", "src-sort-16__cout_moyen", 0.91, FALSE)))
+src <- paste(readLines("app.R", encoding = "UTF-8", warn = FALSE), collapse = "\n")
+check("the legend under the table lists the hollow check",
+      grepl('"pass", "hollow"', src, fixed = TRUE))
+check("the legend names that mark",
+      identical(fpa_screen("drv_leg_hollow"), "lien fort, pas encore prouvé"))
 
 cat(pass, "pass", fail, "fail\n")
 if (fail > 0) quit(status = 1)

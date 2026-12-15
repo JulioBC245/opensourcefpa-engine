@@ -4323,7 +4323,7 @@ fpa_shiny_driver_work <- function(grades, saved, selected_id, formulas = NULL, s
     ),
     shiny::tags$div(
       class = "fpa-w-legend",
-      lapply(c("pass", "reversed", "weak", "faint", "fail", "expected", "na", "choice"), function(s) {
+      lapply(c("pass", "hollow", "reversed", "weak", "faint", "fail", "expected", "na", "choice"), function(s) {
         shiny::tags$span(class = "fpa-w-leg", fpa_drv_pil_icon(s, 15L), fpa_screen(paste0("drv_leg_", s)))
       }),
       shiny::tags$span(class = "fpa-w-leg-hover", fpa_screen("drv_leg_hover")),
