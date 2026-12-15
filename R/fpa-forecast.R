@@ -295,6 +295,120 @@ fpa_seasonal_month <- function(pnl, history, line, periode, actual_periods, look
   copy_prev()
 }
 
+#' Share of the year that one calendar month takes in the volume history.
+#' Quantity times price when those columns exist, otherwise capacity times use
+#' times rate. The two products are not added. The median is taken over earlier
+#' years that have the month and every month before it.
+fpa_seasonal_volume_ratio <- function(vol, periode) {
+  if (is.null(vol) || !nrow(vol) || !("periode" %in% names(vol))) return(NA_real_)
+  periode <- as.character(periode %||% "")
+  if (!grepl("^[0-9]{4}-[0-9]{2}$", periode)) return(NA_real_)
+  vol$periode <- as.character(vol$periode)
+  shape <- NULL
+  if (all(c("quantite", "prix") %in% names(vol))) {
+    shape <- suppressWarnings(as.numeric(vol$quantite) * as.numeric(vol$prix))
+  } else if (all(c("capacite", "taux_utilisation", "tarif") %in% names(vol))) {
+    shape <- suppressWarnings(as.numeric(vol$capacite) * as.numeric(vol$taux_utilisation) * as.numeric(vol$tarif))
+  }
+  if (is.null(shape)) return(NA_real_)
+  month <- as.integer(substr(periode, 6, 7))
+  year <- as.integer(substr(periode, 1, 4))
+  if (!is.finite(month) || month < 2L) return(NA_real_)
+  by <- tapply(shape, vol$periode, sum, na.rm = TRUE)
+  years <- sort(unique(as.integer(substr(names(by), 1, 4))))
+  years <- years[is.finite(years) & years < year]
+  ratios <- numeric(0)
+  for (y in years) {
+    key <- sprintf("%04d-%02d", y, month)
+    keys <- sprintf("%04d-%02d", y, seq_len(month - 1L))
+    if (!key %in% names(by) || !all(keys %in% names(by))) next
+    den <- sum(by[keys])
+    num <- by[[key]]
+    if (!is.finite(den) || abs(den) < 1 || !is.finite(num)) next
+    ratios <- c(ratios, unname(num / den))
+  }
+  if (!length(ratios)) return(NA_real_)
+  unname(stats::median(ratios))
+}
+
+#' Volume table that can give a month its share of the year.
+#' The configured ops file often is not on the path the run reads. The history
+#' file in the project is the one with earlier Decembers. A plan file that
+#' starts in the open year cannot. The table with the most complete earlier
+#' years wins. The frame the run already holds is one candidate.
+fpa_volumes_season_table <- function(config, paths = NULL, fallback = NULL) {
+  tables <- list()
+  add <- function(df) {
+    if (is.null(df) || !is.data.frame(df) || !nrow(df)) return()
+    names(df) <- tolower(gsub(" ", "_", names(df)))
+    if (!("periode" %in% names(df))) return()
+    ok <- all(c("quantite", "prix") %in% names(df)) ||
+      all(c("capacite", "taux_utilisation", "tarif") %in% names(df))
+    if (!ok) return()
+    df$periode <- as.character(df$periode)
+    tables[[length(tables) + 1L]] <<- df
+  }
+  add(fallback)
+  extras <- if (is.list(config)) config$extra_files else NULL
+  if (is.data.frame(extras)) extras <- split(extras, seq_len(nrow(extras)))
+  for (ex in extras %||% list()) {
+    if (!is.list(ex)) next
+    p <- as.character(ex$path %||% "")
+    if (!nzchar(p) || !file.exists(p)) next
+    if (!grepl("\\.csv$", p, ignore.case = TRUE)) next
+    df <- tryCatch(utils::read.csv(p, stringsAsFactors = FALSE, check.names = FALSE), error = function(e) NULL)
+    add(df)
+  }
+  if (!length(tables)) return(NULL)
+  score <- function(df) {
+    pers <- unique(df$periode)
+    years <- unique(substr(pers, 1, 4))
+    n <- 0L
+    for (y in years) {
+      need <- sprintf("%s-%02d", y, 1:12)
+      if (all(need %in% pers)) n <- n + 1L
+    }
+    n
+  }
+  scores <- vapply(tables, score, integer(1))
+  if (!any(scores > 0L)) return(NULL)
+  best <- tables[scores == max(scores)]
+  start <- vapply(best, function(df) min(as.character(df$periode)), character(1))
+  best[[which(start == min(start))[[1]]]]
+}
+
+#' A forecast month the seasonal fill left empty, because the statement has no
+#' same month a year earlier. Each line that is still empty takes the same share
+#' of its own year-to-date that the volume history gives that calendar month.
+#' A line the calendar or a driver already filled is left alone.
+fpa_pnl_fill_seasonal_gap <- function(pnl, vol, forecast_periods, actual_periods) {
+  if (is.null(pnl) || !nrow(pnl) || !length(forecast_periods) || !("periode" %in% names(pnl))) return(pnl)
+  lines <- intersect(fpa_pnl_input_ids(), names(pnl))
+  if (!"REV" %in% lines) return(pnl)
+  changed <- FALSE
+  for (p in sort(as.character(forecast_periods))) {
+    i <- match(p, as.character(pnl$periode))
+    if (is.na(i)) next
+    cur <- suppressWarnings(as.numeric(pnl$REV[[i]]))
+    if (is.finite(cur) && abs(cur) > 1) next
+    ratio <- fpa_seasonal_volume_ratio(vol, p)
+    if (!is.finite(ratio)) next
+    ytd <- as.character(pnl$periode)
+    ytd <- ytd[substr(ytd, 1, 4) == substr(p, 1, 4) & ytd < p]
+    if (!length(ytd)) next
+    for (id in lines) {
+      v <- suppressWarnings(as.numeric(pnl[[id]][[i]]))
+      if (is.finite(v) && abs(v) > 1) next
+      base <- sum(suppressWarnings(as.numeric(pnl[[id]][match(ytd, as.character(pnl$periode))])), na.rm = TRUE)
+      if (!is.finite(base)) next
+      pnl[[id]][[i]] <- base * ratio
+    }
+    changed <- TRUE
+  }
+  if (!changed) return(pnl)
+  tryCatch(fpa_pnl_derive(pnl), error = function(e) pnl)
+}
+
 #' Fill forecast months that are still empty. Closed months stay as imported.
 #' Months past the first year copy a month already filled on the P&L.
 fpa_pnl_apply_seasonal_level <- function(pnl, history, forecast_periods, actual_periods, line_ids) {

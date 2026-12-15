@@ -201,6 +201,11 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   }
   pnl <- fpa_pnl_apply_line_drivers(pnl, line_fit, line_history, line_volume, driven_periods)
   pnl <- fpa_pnl_add_calendar_da(pnl, da_extra, forecast_periods)
+  pnl <- fpa_pnl_fill_seasonal_gap(
+    pnl,
+    fpa_volumes_season_table(config, paths, if (is.list(vol)) vol$data else NULL),
+    forecast_periods, actual_periods
+  )
   if (isTRUE(assum$ok)) {
     pnl <- fpa_pnl_apply_variable(pnl, assum$wide, config)
     pnl <- fpa_pnl_apply_tax(pnl, assum$wide, config)
