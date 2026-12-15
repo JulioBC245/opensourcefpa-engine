@@ -1268,6 +1268,31 @@ fpa_shiny_eur_compact <- function(x) {
   paste0(sign, body, " EUR")
 }
 
+#' Rewrites every full euro amount in a label in the compact form (15 948 595 EUR becomes +15,9 M EUR).
+fpa_driver_map_shrink_eur <- function(lab) {
+  lab <- as.character(lab %||% "")
+  hits <- gregexpr("[-\u2212]?[0-9][0-9 \u00a0\u202f]* EUR", lab)[[1]]
+  if (hits[[1]] < 0) return(lab)
+  bits <- regmatches(lab, list(hits))[[1]]
+  vals <- suppressWarnings(as.numeric(gsub("[^0-9-]", "", gsub("\u2212", "-", bits, fixed = TRUE))))
+  regmatches(lab, list(hits)) <- list(vapply(vals, fpa_shiny_eur_compact, character(1)))
+  lab
+}
+
+#' Map pill text that fits the gap: the full label, then compact euros, then without the extras, then the euro alone.
+fpa_driver_map_fit_label <- function(lab, avail, extra = "") {
+  full <- paste0(lab, extra)
+  segs <- strsplit(lab, " \u00b7 ", fixed = TRUE)[[1]]
+  eur_only <- paste(segs[grepl("EUR", segs, fixed = TRUE)], collapse = " \u00b7 ")
+  head_eur <- if (nzchar(eur_only) && length(segs) > 2L) paste(segs[[1]], eur_only, sep = " \u00b7 ") else ""
+  tries <- unique(c(full, fpa_driver_map_shrink_eur(full), fpa_driver_map_shrink_eur(lab),
+                    if (nzchar(head_eur)) fpa_driver_map_shrink_eur(head_eur),
+                    if (nzchar(eur_only)) fpa_driver_map_shrink_eur(eur_only)))
+  w <- nchar(tries) * 6.4 + 16
+  ok <- which(w <= avail)
+  list(shown = if (length(ok)) tries[[ok[[1]]]] else tries[[length(tries)]], full = full)
+}
+
 fpa_shiny_scn_axis_short <- function(id) {
   switch(
     as.character(id),
@@ -5622,7 +5647,8 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
     }
     if (!nzchar(lab)) return(NULL)
     is_mech <- identical(kind$kind, "r") && identical(unname(tier_of[as.character(g$series_id)]), "mechanism")
-    if (is_mech) lab <- paste0(lab, " · attendu")
+    fit <- fpa_driver_map_fit_label(lab, line_x - left_x - card_w - 12, if (is_mech) " · attendu" else "")
+    lab <- fit$shown
     same <- which(links$target_line == g$target_line)
     t <- if (length(same) <= 1L) 0.42 else 0.33
     at <- bez_at(left_x + card_w, g$y_left, line_x, g$y_right, t)
@@ -5645,8 +5671,10 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
       pay_down = "residu", pay_up = "residu",
       if (is_mech) "attendu" else "r"
     )
+    tip <- fpa_screen(paste0("drv_tip_", tip_key))
+    if (!identical(lab, fit$full)) tip <- paste0(fit$full, ". ", tip)
     pill(at$x, at$y, lab, ink$bg, ink$fg, paste0("fpa-g-edge", idle_cls(g)), as.character(g$series_id), as.character(g$target_line),
-         tip = fpa_screen(paste0("drv_tip_", tip_key)), tier = sid_tier(g$series_id))
+         tip = tip, tier = sid_tier(g$series_id))
   })
   left_nodes <- lapply(seq_len(nrow(links)), function(i) {
     g <- links[i, , drop = FALSE]
@@ -5817,7 +5845,9 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
       {
         stroke <- if (!priced) "#e6edef" else if (v < 0) "#8c3a3a" else "#0f2f3a"
         fg <- if (!priced) "#3d4c54" else "#ffffff"
-        pill(at$x, at$y + if (nzchar(s_lab)) 24 else 0, e_lab, stroke, fg, "fpa-g-final", line = ln)
+        e_fit <- fpa_driver_map_fit_label(e_lab, gate_x[[gate]] - line_x - line_w - 12)
+        pill(at$x, at$y + if (nzchar(s_lab)) 24 else 0, e_fit$shown, stroke, fg, "fpa-g-final", line = ln,
+             tip = if (!identical(e_fit$shown, e_fit$full)) e_fit$full else NULL)
       }
     )
   })
@@ -6076,8 +6106,9 @@ fpa_shiny_driver_map <- function(grades, candidates, shares = NULL, weight = NUL
                 shiny::tags$text(x = line_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("close_drift_lines")),
                 shiny::tags$text(x = mb_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("loc_subtotals")),
                 shiny::tags$text(x = oi_x, y = 28, fill = "#5c6b73", `font-size` = "12", `font-weight` = "700", fpa_screen("drv_h_result")),
-                svg_edges, final_edges, chain_edges, absorb_nodes, svg_euros, final_tags, chain_tags,
-                left_nodes, right_nodes, gate_nodes, oi_node
+                svg_edges, final_edges, chain_edges, absorb_nodes,
+                left_nodes, right_nodes, gate_nodes, oi_node,
+                svg_euros, final_tags, chain_tags
               )
             ),
             fpa_shiny_graph_box(grades),
