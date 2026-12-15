@@ -635,13 +635,13 @@ fpa_scenarios_build <- function(pnl, cash = NULL, config = NULL, actual_periods 
 fpa_cash_plus10_trace <- function(pnl, assum_wide, config, actual_periods, rate = 0.10) {
   cols <- c(
     "periode", "forecast", "rev_gap", "cogs_gap", "tax_gap", "ni_gap",
-    "ar_cash", "inv_cash", "ap_cash", "month_cash", "cash_gap"
+    "ar_cash", "inv_cash", "ap_cash", "month_cash", "cash_gap", "tax_held"
   )
   empty <- data.frame(
     periode = character(), forecast = logical(),
     rev_gap = numeric(), cogs_gap = numeric(), tax_gap = numeric(), ni_gap = numeric(),
     ar_cash = numeric(), inv_cash = numeric(), ap_cash = numeric(),
-    month_cash = numeric(), cash_gap = numeric(),
+    month_cash = numeric(), cash_gap = numeric(), tax_held = logical(),
     stringsAsFactors = FALSE
   )
   if (is.null(pnl) || !nrow(pnl) || !("periode" %in% names(pnl)) || !("REV" %in% names(pnl))) {
@@ -694,6 +694,8 @@ fpa_cash_plus10_trace <- function(pnl, assum_wide, config, actual_periods, rate 
   ap_cash <- stock_cash("AP", 1)
   ni_gap <- num(case, "NI") - num(base, "NI")
   month_cash <- ni_gap + ar_cash + inv_cash + ap_cash
+  taxable <- function(df) pmax(num(df, "OI") - num(df, "FIN") - num(df, "EXCEP"), 0)
+  tax_held <- tax_on & fc & abs(taxable(base)) < 0.5 & abs(taxable(case)) < 0.5 & abs(ni_gap) >= 0.5
   out <- data.frame(
     periode = as.character(pnl$periode),
     forecast = fc,
@@ -706,6 +708,7 @@ fpa_cash_plus10_trace <- function(pnl, assum_wide, config, actual_periods, rate 
     ap_cash = ap_cash,
     month_cash = month_cash,
     cash_gap = cumsum(month_cash),
+    tax_held = tax_held,
     stringsAsFactors = FALSE
   )
   attr(out, "cogs_follows") <- tracks
