@@ -196,7 +196,8 @@ fpa_todo_parts <- function(config, paths, finance, adopted_sources = character()
   if (is.null(config)) return(empty)
   scan <- tryCatch({
     hist <- fpa_line_history(config, paths)
-    vol <- fpa_shiny_volumes(config, paths)
+    got <- tryCatch(fpa_read_volumes(config, paths), error = function(e) NULL)
+    vol <- if (isTRUE(got$ok) && !is.null(got$data) && nrow(got$data)) got$data else NULL
     map <- fpa_line_map(config, "pnl")
     fpa_anomaly_scan(
       finance$bs, finance$pnl, finance$cash, vol, hist, map,
