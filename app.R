@@ -4876,7 +4876,10 @@ fpa_shiny_driver_review <- function(grades, config, selected_id = "") {
     }
     indep <- fpa_shiny_axis_mark(g, "independence")
     indep_txt <- if (indep %in% c("Non disponible", fpa_screen("drv_indep_na"))) "Non faite" else if (identical(indep, fpa_screen("drv_pass"))) "Passe" else "Sous le seuil"
-    impact <- fpa_shiny_impact_text(g)
+    impact_full <- fpa_shiny_impact_text(g)
+    impact <- fpa_shiny_eur_label(impact_full)
+    impact_tip <- if (!identical(impact, impact_full)) impact_full else NULL
+    impact_wrap <- nchar(impact) > 28L
     tier_col <- switch(
       as.character(g$tier),
       mechanism = "#1f4e5f",
@@ -4899,7 +4902,10 @@ fpa_shiny_driver_review <- function(grades, config, selected_id = "") {
       ),
       shiny::tags$td(style = "padding:7px 10px;font-variant-numeric:tabular-nums;white-space:nowrap;", proof),
       shiny::tags$td(style = paste0("padding:7px 10px;color:", if (identical(indep, fpa_screen("drv_fail"))) "#8c3a3a" else "#1a2b32", ";"), indep_txt),
-      shiny::tags$td(style = "padding:7px 10px;white-space:nowrap;", impact),
+      shiny::tags$td(
+        style = paste0("padding:7px 10px;", if (impact_wrap) "white-space:normal;min-width:160px;max-width:220px;" else "white-space:nowrap;"),
+        title = impact_tip, impact
+      ),
       shiny::tags$td(style = "padding:7px 10px;white-space:nowrap;", g$flag)
     )
   })
