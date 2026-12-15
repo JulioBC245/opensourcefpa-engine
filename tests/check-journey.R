@@ -40,8 +40,10 @@ check("nothing is marked clear before the engine has loaded",
 check("the analyst tile stays on the page",
       grepl("Analyste", busy, fixed = TRUE))
 check("the page draws four neighbourhoods and the step bar",
-      grepl("journey-b1.jpg", busy, fixed = TRUE) &&
-        grepl("journey-b4.jpg", busy, fixed = TRUE) &&
+      grepl("journey-1-construire.jpg", busy, fixed = TRUE) &&
+        grepl("journey-4-cloturer.jpg", busy, fixed = TRUE) &&
+        grepl("journey-5-atelier.jpg", busy, fixed = TRUE) &&
+        !grepl("journey-b1.jpg", busy, fixed = TRUE) &&
         grepl("fpa-j-join", busy, fixed = TRUE) &&
         grepl("fpa-j-bar", busy, fixed = TRUE) &&
         grepl("Mois suivant", busy, fixed = TRUE) &&

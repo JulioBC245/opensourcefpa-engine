@@ -14883,6 +14883,7 @@ ui <- bslib::page_navbar(
         if (k) { grp = (k.textContent || '').trim(); break; }
       }
       if (a.parentElement.classList.contains('fpa-g-home')) grp = '';
+      if (a.getAttribute('data-value') === 'Parcours') grp = '';
       return { link: a, group: grp };
     }
     function fpaMenuLabel() {
@@ -18618,15 +18619,14 @@ ui <- bslib::page_navbar(
       .fpa-j-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
       .fpa-j-pill { display:inline-flex; align-items:center; gap:6px; background:#fff; color:#0f2f3a; border:1px solid #e4d7b0; border-radius:99px; padding:4px 10px; font-size:13px; font-weight:650; }
       .fpa-j-pill.is-on { background:#1f4e5f; color:#fff; border-color:#1f4e5f; }
-      .fpa-j-explore { flex:0 0 280px; background:rgba(255,255,255,0.88); border:1px solid #e4d7b0; border-radius:12px; padding:10px; }
-      .fpa-j-explore h3 { margin:0 0 8px; font-size:14px; }
+      .fpa-j-explore { flex:0 0 280px; border:1px solid #e4d7b0; border-radius:12px; padding:78px 10px 10px; background:#f4efe2 var(--j) left top / cover no-repeat; }
+      .fpa-j-explore h3 { margin:0 0 8px; font-size:14px; color:#0f2f3a; background:rgba(255,255,255,0.92); border-radius:99px; padding:3px 8px; display:inline-flex; }
       .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:1fr 1fr; }
       .fpa-j-scene { margin-top:8px; }
       .fpa-j-sky { height:68px; border-radius:10px; background:url('journey-bg.jpg') center 16% / cover no-repeat; }
       .fpa-j-steps { display:flex; align-items:stretch; margin-top:-24px; }
-      .fpa-j-step { flex:1 1 0; background:#e7f3e4; border:1px solid #e0b13a; border-radius:12px; padding:8px; }
-      .fpa-j-step.is-wide { flex:1.55 1 0; }
-      .fpa-j-house { display:block; width:100%; height:112px; object-fit:cover; object-position:center 62%; border-radius:8px; background:#f6f1e4; }
+      .fpa-j-step { flex:1 1 0; aspect-ratio:3/4; display:flex; flex-direction:column; justify-content:flex-end; border:1px solid #e0b13a; border-radius:12px; padding:8px; background:#f4efe2 var(--j) center top / cover no-repeat; }
+      .fpa-j-step.is-wide { flex:1.55 1 0; aspect-ratio:4/3; }
       .fpa-j-join { flex:0 0 28px; display:flex; align-items:center; justify-content:center; }
       .fpa-j-join svg { width:28px; height:16px; }
       .fpa-j-step h3 { margin:6px 0; font-size:13px; color:#0f2f3a; background:#fff; border-radius:99px; padding:3px 8px; display:inline-flex; align-items:center; }
@@ -18645,13 +18645,14 @@ ui <- bslib::page_navbar(
       .fpa-j-loop-btn { position:absolute; left:50%; top:12px; transform:translateX(-50%); background:#e0b13a; color:#0f2f3a; border:0; border-radius:99px; padding:6px 12px; font-weight:750; cursor:pointer; }
       @media (max-width: 520px) {
         .fpa-j-head { display:block; }
-        .fpa-j-explore { margin-top:12px; }
+        .fpa-j-explore { margin-top:12px; padding:10px; background-image:none; }
+        .fpa-j-explore::before { content:''; display:block; height:96px; margin:-10px -10px 8px; border-radius:11px 11px 0 0; background:var(--j) left top / cover no-repeat; }
         .fpa-j-sky { display:none; }
         .fpa-j-steps { flex-direction:column; margin-top:8px; }
-        .fpa-j-step { display:grid; grid-template-columns:76px 1fr; column-gap:8px; }
-        .fpa-j-house { width:76px; height:52px; grid-row:1; }
-        .fpa-j-step h3 { grid-column:2; align-self:center; margin:0; }
-        .fpa-j-tiles, .fpa-j-step.is-wide .fpa-j-tiles, .fpa-j-explore .fpa-j-tiles { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; }
+        .fpa-j-step, .fpa-j-step.is-wide { aspect-ratio:auto; display:flex; justify-content:flex-start; background-image:none; }
+        .fpa-j-step::before { content:''; display:block; height:120px; margin:-8px -8px 8px; border-radius:11px 11px 0 0; background:var(--j) center top / cover no-repeat; }
+        .fpa-j-step h3 { margin:0 0 6px; }
+        .fpa-j-tiles, .fpa-j-step.is-wide .fpa-j-tiles, .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:1fr 1fr; }
         .fpa-j-join { flex:0 0 28px; height:28px; }
         .fpa-j-join svg { transform:rotate(90deg); width:16px; height:28px; }
         .fpa-j-return { height:auto; margin:8px 0 0; border:0; }
