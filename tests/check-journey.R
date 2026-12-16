@@ -39,6 +39,13 @@ check("nothing is marked clear before the engine has loaded",
       !grepl("is-clear", cold, fixed = TRUE) && !grepl("à éclaircir", cold, fixed = TRUE))
 check("the analyst tile stays on the page",
       grepl("Analyste", busy, fixed = TRUE))
+bits <- strsplit(busy, "<section class=\"fpa-j-step", fixed = TRUE)[[1]]
+check("Impact sits in Décider, beside Scénarios and Simulations",
+      length(bits) >= 5L &&
+        !grepl("Impact", bits[[3]], fixed = TRUE) &&
+        grepl("Scénarios", bits[[4]], fixed = TRUE) &&
+        grepl("Simulations", bits[[4]], fixed = TRUE) &&
+        grepl("Impact", bits[[4]], fixed = TRUE))
 check("the page draws four neighbourhoods and the step bar",
       grepl("journey-1-construire.jpg", busy, fixed = TRUE) &&
         grepl("journey-4-cloturer.jpg", busy, fixed = TRUE) &&

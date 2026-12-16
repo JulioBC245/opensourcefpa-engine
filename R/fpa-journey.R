@@ -103,13 +103,13 @@ fpa_journey_page <- function(status = list()) {
         tile(fpa_screen("health_lab_cash"), "Trésorerie", ico = "cash"),
         tile(fpa_screen("journey_bs"), "Bilan", ico = "bs"),
         tile(fpa_screen("journey_health"), "Santé", ico = "health"),
-        tile(fpa_screen("journey_impact"), "Impact", ico = "impact"),
         tile(fpa_screen("journey_anom"), "Anomalies", line("anomalies", "journey_clear"), "anom")
       ), "anomalies", TRUE, "journey-2-revue.jpg"),
       join(),
       step("3", fpa_screen("journey_s3"), list(
         tile(fpa_screen("journey_scn"), "Scénarios", ico = "scn"),
-        tile(fpa_screen("sim_tab"), "Simulations", ico = "sim")
+        tile(fpa_screen("sim_tab"), "Simulations", ico = "sim"),
+        tile(fpa_screen("journey_impact"), "Impact", ico = "impact")
       ), pic = "journey-3-decider.jpg"),
       join(),
       step("4", fpa_screen("journey_s4"), list(
