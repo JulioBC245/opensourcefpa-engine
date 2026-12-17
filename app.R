@@ -9680,16 +9680,16 @@ fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
   }
   v <- suppressWarnings(as.numeric(values))
   slope_col <- function(a, b) {
-    if (!is.finite(a) || !is.finite(b) || abs(b - a) < 0.5) return("#5c6774")
-    if (b > a) return("#1f4d3a")
-    "#8c3a3a"
+    if (!is.finite(a) || !is.finite(b) || abs(b - a) < 0.5) return("#94a3b8")
+    if (b > a) return("#2563eb")
+    "#ea580c"
   }
   segs <- lapply(seq_len(max(n - 1L, 0L)), function(j) {
     if (!is.finite(lay$y[[j]]) || !is.finite(lay$y[[j + 1L]])) return(NULL)
     shiny::tags$line(
       x1 = round(lay$x[[j]], 2), y1 = round(lay$y[[j]], 2),
       x2 = round(lay$x[[j + 1L]], 2), y2 = round(lay$y[[j + 1L]], 2),
-      stroke = slope_col(v[[j]], v[[j + 1L]]), `stroke-width` = "1.5",
+      stroke = slope_col(v[[j]], v[[j + 1L]]), `stroke-width` = "2.4",
       `stroke-linecap` = "round",
       `vector-effect` = "non-scaling-stroke",
       `stroke-dasharray` = if (isTRUE(fc[[j + 1L]])) "4 3" else NULL
@@ -9699,8 +9699,8 @@ fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
     shiny::tags$line(
       class = "guide",
       x1 = "0", x2 = "1000", y1 = yy, y2 = yy,
-      stroke = "#e4ecee", `stroke-width` = "1",
-      `stroke-dasharray` = "1 3",
+      stroke = "#cbd5e1", `stroke-width` = "1",
+      `stroke-dasharray` = "2 3",
       `vector-effect` = "non-scaling-stroke"
     )
   })
@@ -9711,7 +9711,7 @@ fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
       class = "base",
       x1 = "0", x2 = "1000",
       y1 = round(base_y[[1]], 2), y2 = round(base_y[[1]], 2),
-      stroke = "#9aafb6", `stroke-width` = "1",
+      stroke = "#64748b", `stroke-width` = "1.2",
       `vector-effect` = "non-scaling-stroke"
     )
   }
