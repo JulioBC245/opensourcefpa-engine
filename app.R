@@ -10275,6 +10275,151 @@ fpa_shiny_bs_map_card <- function(bs, period, kicker) {
   )
 }
 
+#' Millions, one decimal, for the bridge header and the pills in the gap.
+fpa_shiny_bs_meur <- function(v, signed = FALSE) {
+  if (!is.finite(v)) return("–")
+  num <- formatC(abs(v) / 1e6, format = "f", digits = 1, decimal.mark = ",", big.mark = " ")
+  if (!signed) return(paste0(num, " M €"))
+  mark <- if (v > 0.5) "+" else if (v < -0.5) "\u2212" else ""
+  paste0(mark, num, " M €")
+}
+
+#' One side, two periods, on one shared scale. The taller period fills the frame.
+#' Dotted lines and a faint ribbon join the same line. The pill sits in the gap.
+fpa_shiny_bs_bridge <- function(cmp, side_name, title) {
+  cmp <- fpa_shiny_bs_cmp_euros(cmp)
+  lines <- cmp$lines
+  lines <- if (is.null(lines) || !nrow(lines)) lines else lines[lines$side == side_name, , drop = FALSE]
+  side <- cmp$sides[cmp$sides$side == side_name, , drop = FALSE]
+  stack_px <- 280
+  if (is.null(lines) || !nrow(lines) || !nrow(side)) {
+    return(shiny::tags$section(class = paste("fpa-bs-bridge", paste0("is-", side_name)), shiny::tags$h3(title)))
+  }
+  scale <- max(sum(abs(lines$show_a)), sum(abs(lines$show_b)), 0.5)
+  h_a <- abs(lines$show_a) / scale * stack_px
+  h_b <- abs(lines$show_b) / scale * stack_px
+  top_of <- function(h) {
+    off <- stack_px - sum(h)
+    off + c(0, cumsum(h))[seq_along(h)]
+  }
+  top_a <- top_of(h_a)
+  top_b <- top_of(h_b)
+  bands <- function(heights, tops) {
+    lapply(seq_len(nrow(lines)), function(i) {
+      lab <- fpa_shiny_bs_name(lines$id[[i]])
+      shiny::tags$div(
+        class = "fpa-bs-bridge-band",
+        style = sprintf("height:%.2fpx;background:%s;", max(heights[[i]], 0), fpa_shiny_bs_color(lines$id[[i]])),
+        title = lab,
+        if (heights[[i]] >= 26) shiny::tags$b(lab) else NULL
+      )
+    })
+  }
+  ribbons <- lapply(seq_len(nrow(lines)), function(i) {
+    if (h_a[[i]] < 0.4 && h_b[[i]] < 0.4) return(NULL)
+    y1 <- top_a[[i]]
+    y2 <- top_b[[i]]
+    y3 <- top_b[[i]] + h_b[[i]]
+    y4 <- top_a[[i]] + h_a[[i]]
+    col <- fpa_shiny_bs_color(lines$id[[i]])
+    shiny::tagList(
+      shiny::tags$polygon(
+        points = sprintf("26,%.2f 74,%.2f 74,%.2f 26,%.2f", y1, y2, y3, y4),
+        fill = col, `fill-opacity` = "0.16", stroke = "none"
+      ),
+      shiny::tags$line(
+        x1 = "26", y1 = sprintf("%.2f", (y1 + y4) / 2),
+        x2 = "74", y2 = sprintf("%.2f", (y2 + y3) / 2),
+        stroke = col, `stroke-width` = "1.25", `stroke-dasharray` = "3 3", `vector-effect` = "non-scaling-stroke"
+      )
+    )
+  })
+  pill_y <- vapply(seq_len(nrow(lines)), function(i) {
+    (top_a[[i]] + h_a[[i]] / 2 + top_b[[i]] + h_b[[i]] / 2) / 2
+  }, numeric(1))
+  ord <- order(pill_y)
+  placed <- pill_y
+  step <- 22
+  if (length(ord) > 1L) {
+    for (k in seq(2, length(ord))) {
+      i <- ord[[k]]
+      prev <- ord[[k - 1L]]
+      if (placed[[i]] < placed[[prev]] + step) placed[[i]] <- placed[[prev]] + step
+    }
+  }
+  overflow <- max(placed) - (stack_px - 12)
+  if (is.finite(overflow) && overflow > 0) placed <- placed - overflow
+  placed <- pmax(12, pmin(stack_px - 12, placed))
+  pills <- lapply(seq_len(nrow(lines)), function(i) {
+    d <- lines$show_d[[i]]
+    pct <- lines$pct[[i]]
+    pct_txt <- if (is.finite(pct)) {
+      paste0(if (pct > 0.05) "+" else "", formatC(pct, format = "f", digits = 1, decimal.mark = ","), " %")
+    } else {
+      ""
+    }
+    txt <- paste(c(fpa_shiny_bs_meur(d, signed = TRUE), pct_txt), collapse = " · ")
+    shiny::tags$span(
+      class = paste("fpa-bs-bridge-pill", if (d < -0.5) "is-down" else "is-up"),
+      style = sprintf("top:%.2f%%;", 100 * placed[[i]] / stack_px),
+      txt
+    )
+  })
+  legend <- lapply(seq_len(nrow(lines)), function(i) {
+    shiny::tags$span(
+      class = "fpa-bs-bridge-key",
+      shiny::tags$i(style = paste0("background:", fpa_shiny_bs_color(lines$id[[i]]), ";")),
+      fpa_shiny_bs_name(lines$id[[i]])
+    )
+  })
+  dside <- side$show_d[[1]]
+  dpct <- side$pct[[1]]
+  dpct_txt <- if (is.finite(dpct)) {
+    paste0(if (dpct > 0.05) "+" else "", formatC(dpct, format = "f", digits = 1, decimal.mark = ","), " %")
+  } else {
+    ""
+  }
+  shiny::tags$section(
+    class = paste("fpa-bs-bridge", paste0("is-", side_name)),
+    shiny::tags$header(
+      class = "fpa-bs-bridge-h",
+      shiny::tags$h3(title),
+      shiny::tags$p(
+        shiny::tags$span(fpa_shiny_bs_meur(side$show_a[[1]])),
+        shiny::tags$span(class = "fpa-bs-bridge-arrow", "\u2192"),
+        shiny::tags$span(fpa_shiny_bs_meur(side$show_b[[1]])),
+        shiny::tags$span(
+          class = paste("fpa-bs-bridge-total", if (dside < -0.5) "is-down" else "is-up"),
+          paste(c(fpa_shiny_bs_meur(dside, signed = TRUE), dpct_txt), collapse = " · ")
+        )
+      )
+    ),
+    shiny::tags$div(
+      class = "fpa-bs-bridge-whens",
+      shiny::tags$span(class = "fpa-bs-bridge-when", paste0(fpa_screen("bs_cmp_a"), " · ", fpa_ym_fr(cmp$period_a))),
+      shiny::tags$span(),
+      shiny::tags$span(class = "fpa-bs-bridge-when", paste0(fpa_screen("bs_cmp_b"), " · ", fpa_ym_fr(cmp$period_b)))
+    ),
+    shiny::tags$div(
+      class = "fpa-bs-bridge-plot",
+      shiny::tags$div(
+        class = "fpa-bs-bridge-col is-a",
+        shiny::tags$div(class = "fpa-bs-bridge-stack", style = sprintf("height:%.2fpx;", sum(h_a)), bands(h_a, top_a))
+      ),
+      shiny::tags$div(
+        class = "fpa-bs-bridge-col is-b",
+        shiny::tags$div(class = "fpa-bs-bridge-stack", style = sprintf("height:%.2fpx;", sum(h_b)), bands(h_b, top_b))
+      ),
+      shiny::tags$svg(
+        class = "fpa-bs-bridge-svg", viewBox = "0 0 100 280", preserveAspectRatio = "none", `aria-hidden` = "true",
+        ribbons
+      ),
+      shiny::tags$div(class = "fpa-bs-bridge-pills", pills)
+    ),
+    shiny::tags$div(class = "fpa-bs-bridge-legend", legend)
+  )
+}
+
 fpa_shiny_bs_top <- function(cmp) {
   cmp <- fpa_shiny_bs_cmp_euros(cmp)
   lines <- cmp$lines
@@ -15887,12 +16032,38 @@ ui <- bslib::page_navbar(
       .fpa-bs-picks { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; }
       .fpa-bs-picks .shiny-input-container { margin-bottom:0; }
       .fpa-bs-picks select { height:34px; border:1px solid #1f4e5f; border-radius:8px; color:#1f4e5f; font-weight:600; background:#fff; }
-      .fpa-bs-maps { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 12px; }
-      .fpa-bs-maps.is-side { grid-template-columns:repeat(4, minmax(0, 1fr)); }
-      @media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr 1fr; } }
+      .fpa-bs-maps, .fpa-bs-bridges { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 12px; }
+      @media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-bridges { grid-template-columns:1fr 1fr; } }
       @media (max-width: 520px) {
-        .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr; }
+        .fpa-bs-maps, .fpa-bs-bridges { grid-template-columns:1fr; }
+        .fpa-bs-bridge-pill { font-size:10.5px; padding:1px 5px; }
       }
+      .fpa-bs-bridge { border:1px solid #d6e1e5; border-radius:10px; padding:10px 12px 12px; background:#fff; min-width:0; }
+      .fpa-bs-bridge-h { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; margin:0 0 8px; }
+      .fpa-bs-bridge-h h3 { margin:0; font-size:16px; font-weight:750; color:#0f2f3a; }
+      .fpa-bs-bridge.is-asset .fpa-bs-bridge-h h3 { color:#1f4e5f; }
+      .fpa-bs-bridge.is-claim .fpa-bs-bridge-h h3 { color:#8c3a3a; }
+      .fpa-bs-bridge-h p { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; font-weight:650; color:#0f2f3a; font-variant-numeric:tabular-nums; }
+      .fpa-bs-bridge-arrow { color:#5c6b73; }
+      .fpa-bs-bridge-total, .fpa-bs-bridge-pill { border-radius:8px; font-weight:650; }
+      .fpa-bs-bridge-total { padding:2px 8px; }
+      .fpa-bs-bridge-total.is-up, .fpa-bs-bridge-pill.is-up { background:#1f4e5f; color:#fff; }
+      .fpa-bs-bridge-total.is-down, .fpa-bs-bridge-pill.is-down { background:#8c3a3a; color:#fff; }
+      .fpa-bs-bridge-whens { display:grid; grid-template-columns:26% 1fr 26%; margin:0 0 4px; }
+      .fpa-bs-bridge-plot { position:relative; height:280px; display:grid; grid-template-columns:26% 1fr 26%; align-items:end; }
+      .fpa-bs-bridge-col { min-width:0; display:flex; flex-direction:column; justify-content:flex-end; height:100%; }
+      .fpa-bs-bridge-col.is-b { grid-column:3; }
+      .fpa-bs-bridge-when { font-size:10.5px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:#5c6b73; margin:0 0 4px; }
+      .fpa-bs-bridge-stack { display:flex; flex-direction:column; border-radius:8px; overflow:hidden; }
+      .fpa-bs-bridge-band { color:#fff; font-size:11px; line-height:1.15; padding:0 6px; display:flex; align-items:center; overflow:hidden; box-sizing:border-box; }
+      .fpa-bs-bridge-band b { font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .fpa-bs-bridge-svg, .fpa-bs-bridge-pills { grid-column:1 / -1; grid-row:1; }
+      .fpa-bs-bridge-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+      .fpa-bs-bridge-pills { position:absolute; left:26%; right:26%; top:0; bottom:0; pointer-events:none; }
+      .fpa-bs-bridge-pill { position:absolute; left:50%; transform:translate(-50%, -50%); white-space:nowrap; font-size:11px; padding:2px 6px; }
+      .fpa-bs-bridge-legend { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:8px; }
+      .fpa-bs-bridge-key { display:inline-flex; align-items:center; gap:4px; font-size:11.5px; color:#3d4c54; }
+      .fpa-bs-bridge-key i { width:9px; height:9px; border-radius:2px; display:inline-block; }
       .fpa-bs-map-card { border:1px solid #d6e1e5; border-radius:10px; padding:10px 12px 12px; background:#fff; min-width:0; overflow:hidden; }
       .fpa-bs-map-card h3, .fpa-bs-maps.is-side .fpa-bs-col h3 { margin:0 0 8px; font-size:15px; color:#0f2f3a; }
       .fpa-bs-maps.is-side .fpa-bs-col { border:1px solid #d6e1e5; border-radius:10px; padding:10px 10px 12px; background:#fff; }
@@ -29783,14 +29954,11 @@ server <- function(input, output, session) {
     if (!nzchar(b) || !b %in% pers) b <- pers[[length(pers)]]
     cmp <- fpa_bs_compare(bs, a, b)
     order <- as.character(input$bs_map_order %||% "date")
-    sides <- fpa_bs_side_ids()
     maps <- if (identical(order, "side")) {
       shiny::tags$div(
-        class = "fpa-bs-maps is-side",
-        fpa_shiny_bs_map_column(bs, a, sides$asset, "is-asset", fpa_screen("bs_cmp_asset"), paste0(fpa_screen("bs_cmp_a"), " · ", fpa_ym_fr(a))),
-        fpa_shiny_bs_map_column(bs, b, sides$asset, "is-asset", fpa_screen("bs_cmp_asset"), paste0(fpa_screen("bs_cmp_b"), " · ", fpa_ym_fr(b))),
-        fpa_shiny_bs_map_column(bs, a, sides$claim, "is-claim", fpa_screen("bs_cmp_claim"), paste0(fpa_screen("bs_cmp_a"), " · ", fpa_ym_fr(a))),
-        fpa_shiny_bs_map_column(bs, b, sides$claim, "is-claim", fpa_screen("bs_cmp_claim"), paste0(fpa_screen("bs_cmp_b"), " · ", fpa_ym_fr(b)))
+        class = "fpa-bs-bridges",
+        fpa_shiny_bs_bridge(cmp, "asset", fpa_screen("bs_cmp_asset")),
+        fpa_shiny_bs_bridge(cmp, "claim", fpa_screen("bs_cmp_claim"))
       )
     } else {
       shiny::tags$div(

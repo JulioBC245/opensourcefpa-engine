@@ -11,8 +11,8 @@ check <- function(label, ok) {
 }
 
 src <- paste(readLines("app.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-check("wide and mid widths keep two balance-sheet cards on a row", grepl("@media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr 1fr; } }", src, fixed = TRUE))
-check("a narrow page stacks the balance-sheet cards", grepl(".fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr; }", src, fixed = TRUE) && grepl("@media (max-width: 520px)", src, fixed = TRUE))
+check("wide and mid widths keep two balance-sheet cards on a row", grepl("@media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-bridges { grid-template-columns:1fr 1fr; } }", src, fixed = TRUE))
+check("a narrow page stacks the balance-sheet cards", grepl(".fpa-bs-maps, .fpa-bs-bridges { grid-template-columns:1fr; }", src, fixed = TRUE) && grepl("@media (max-width: 520px)", src, fixed = TRUE))
 check("a narrow page gives a short label the full column", grepl(".fpa-bs-tag { flex-direction:column; align-items:flex-start; gap:0; }", src, fixed = TRUE))
 parsed <- tryCatch({ parse("app.R"); TRUE }, error = function(e) FALSE)
 check("app.R parses", isTRUE(parsed))
