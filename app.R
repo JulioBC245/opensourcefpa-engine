@@ -9678,24 +9678,40 @@ fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
     fc[take] <- as.logical(forecast[take])
     fc[is.na(fc)] <- FALSE
   }
+  v <- suppressWarnings(as.numeric(values))
+  slope_col <- function(a, b) {
+    if (!is.finite(a) || !is.finite(b) || abs(b - a) < 0.5) return("#5c6774")
+    if (b > a) return("#1f4d3a")
+    "#8c3a3a"
+  }
   segs <- lapply(seq_len(max(n - 1L, 0L)), function(j) {
     if (!is.finite(lay$y[[j]]) || !is.finite(lay$y[[j + 1L]])) return(NULL)
     shiny::tags$line(
       x1 = round(lay$x[[j]], 2), y1 = round(lay$y[[j]], 2),
       x2 = round(lay$x[[j + 1L]], 2), y2 = round(lay$y[[j + 1L]], 2),
-      stroke = "#1f4e5f", `stroke-width` = "1.5",
+      stroke = slope_col(v[[j]], v[[j + 1L]]), `stroke-width` = "1.5",
       `stroke-linecap` = "round",
       `vector-effect` = "non-scaling-stroke",
       `stroke-dasharray` = if (isTRUE(fc[[j + 1L]])) "4 3" else NULL
     )
   })
-  zero <- NULL
-  if (is.finite(lay$zero)) {
-    zero <- shiny::tags$line(
-      class = "zero",
+  guides <- lapply(c(7, 14, 21), function(yy) {
+    shiny::tags$line(
+      class = "guide",
+      x1 = "0", x2 = "1000", y1 = yy, y2 = yy,
+      stroke = "#e4ecee", `stroke-width` = "1",
+      `stroke-dasharray` = "1 3",
+      `vector-effect` = "non-scaling-stroke"
+    )
+  })
+  base_y <- lay$y[is.finite(lay$y)]
+  base <- NULL
+  if (length(base_y)) {
+    base <- shiny::tags$line(
+      class = "base",
       x1 = "0", x2 = "1000",
-      y1 = round(lay$zero, 2), y2 = round(lay$zero, 2),
-      stroke = "#c5d4d8", `stroke-width` = "1",
+      y1 = round(base_y[[1]], 2), y2 = round(base_y[[1]], 2),
+      stroke = "#9aafb6", `stroke-width` = "1",
       `vector-effect` = "non-scaling-stroke"
     )
   }
@@ -9713,7 +9729,7 @@ fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
       viewBox = "0 0 1000 28",
       preserveAspectRatio = "none",
       `aria-hidden` = "true",
-      zero, segs
+      guides, base, segs
     ),
     dots
   )
@@ -15880,7 +15896,7 @@ ui <- bslib::page_navbar(
         position:sticky; top:0; z-index:2; background:#1f4e5f; color:#fff;
         font-weight:600; font-size:11px; text-align:right;
       }
-      .fpa-pnl thead th.is-fc { background:#8a5a00 !important; }
+      .fpa-pnl thead th.is-fc { background:#f6e7c4 !important; color:#1a2b32 !important; }
       .fpa-pnl thead th:first-child, .fpa-pnl tbody th {
         position:sticky; left:0; z-index:3; text-align:left; background:#fff; color:#1a2b32;
         font-weight:600; width:132px; min-width:132px; max-width:132px;
