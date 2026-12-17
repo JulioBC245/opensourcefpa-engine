@@ -9668,8 +9668,60 @@ fpa_shiny_flow_modal <- function(read) {
   )
 }
 
+fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
+  lay <- fpa_pnl_curve_layout(values)
+  if (is.null(lay)) return(NULL)
+  n <- lay$n
+  fc <- rep(FALSE, n)
+  if (length(forecast)) {
+    take <- seq_len(min(n, length(forecast)))
+    fc[take] <- as.logical(forecast[take])
+    fc[is.na(fc)] <- FALSE
+  }
+  segs <- lapply(seq_len(max(n - 1L, 0L)), function(j) {
+    if (!is.finite(lay$y[[j]]) || !is.finite(lay$y[[j + 1L]])) return(NULL)
+    shiny::tags$line(
+      x1 = round(lay$x[[j]], 2), y1 = round(lay$y[[j]], 2),
+      x2 = round(lay$x[[j + 1L]], 2), y2 = round(lay$y[[j + 1L]], 2),
+      stroke = "#1f4e5f", `stroke-width` = "1.5",
+      `stroke-linecap` = "round",
+      `vector-effect` = "non-scaling-stroke",
+      `stroke-dasharray` = if (isTRUE(fc[[j + 1L]])) "4 3" else NULL
+    )
+  })
+  zero <- NULL
+  if (is.finite(lay$zero)) {
+    zero <- shiny::tags$line(
+      class = "zero",
+      x1 = "0", x2 = "1000",
+      y1 = round(lay$zero, 2), y2 = round(lay$zero, 2),
+      stroke = "#c5d4d8", `stroke-width` = "1",
+      `vector-effect` = "non-scaling-stroke"
+    )
+  }
+  dots <- lapply(seq_len(n), function(j) {
+    if (!is.finite(lay$y[[j]])) return(NULL)
+    shiny::tags$span(
+      class = if (isTRUE(fc[[j]])) "dot is-open" else "dot",
+      title = if (!is.null(tips) && length(tips) >= j) tips[[j]] else NULL,
+      style = sprintf("left:%.4f%%;top:%.2fpx;", 100 * (j - 0.5) / n, lay$y[[j]])
+    )
+  })
+  shiny::tags$div(
+    class = "fpa-pnl-curve",
+    shiny::tags$svg(
+      viewBox = "0 0 1000 28",
+      preserveAspectRatio = "none",
+      `aria-hidden` = "true",
+      zero, segs
+    ),
+    dots
+  )
+}
+
 fpa_shiny_pnl_grid <- function(pnl, long, status = NULL, span = "12", start = NULL, mode = "abs",
-                               nature = character(0), show_op_fin = FALSE, scope = "all") {
+                               nature = character(0), show_op_fin = FALSE, scope = "all",
+                               shape = "table") {
   if (is.null(pnl) || !nrow(pnl)) return(shiny::tags$p(fpa_screen("loc_no_pnl_engine")))
   lines <- c("REV", "OTHER_OP_INC", "COGS", "GP", "PAYROLL", "OPEX_OTHER", "EBITDA", "D_A", "OI", "FIN", "EXCEP", "TAX", "NI")
   lines <- intersect(lines, names(pnl))
@@ -9724,6 +9776,7 @@ fpa_shiny_pnl_grid <- function(pnl, long, status = NULL, span = "12", start = NU
     lapply(months, function(m) {
       fc <- m %in% forecast
       shiny::tags$th(
+        class = if (fc) "is-fc" else NULL,
         style = paste0("background:", if (fc) "#8a5a00" else "#1f4e5f", ";"),
         m
       )
@@ -9748,7 +9801,31 @@ fpa_shiny_pnl_grid <- function(pnl, long, status = NULL, span = "12", start = NU
         ),
         fpa_line_nature_of(nature, line), show_op_fin
       ),
-      lapply(seq_along(months), function(j) {
+      if (identical(shape, "curves")) {
+        chg <- fpa_pnl_curve_change(disp)
+        figure_of <- function(j) {
+          if (identical(mode, "pct")) return(fpa_shiny_pct_label(disp[[j]]))
+          if (identical(mode, "pop")) return(fpa_shiny_signed_eur(disp[[j]]))
+          if (is.finite(vals[[j]]) && abs(vals[[j]]) >= 0.5) fpa_shiny_eur(vals[[j]]) else "–"
+        }
+        tips <- vapply(seq_along(months), function(j) {
+          fig <- figure_of(j)
+          if (!is.finite(chg[[j]])) {
+            return(paste(fpa_shiny_line_name(line), months[[j]], fig, sep = " · "))
+          }
+          pct <- paste0(
+            if (chg[[j]] > 0.05) "+" else "",
+            formatC(chg[[j]], format = "f", digits = 1, decimal.mark = ",", big.mark = " "),
+            " %"
+          )
+          paste(fpa_shiny_line_name(line), months[[j]], fig, fpa_screen("stmt_curve_vs", pct), sep = " · ")
+        }, character(1))
+        list(shiny::tags$td(
+          class = "fpa-pnl-curve-cell",
+          colspan = length(months),
+          fpa_shiny_pnl_spark(disp, months %in% forecast, tips)
+        ))
+      } else lapply(seq_along(months), function(j) {
         ev <- lab_of(line, months[[j]])
         label <- if (identical(mode, "pct")) {
           fpa_shiny_pct_label(disp[[j]])
@@ -9772,7 +9849,9 @@ fpa_shiny_pnl_grid <- function(pnl, long, status = NULL, span = "12", start = NU
       })
     )
   })
-  note <- if (identical(mode, "pct")) {
+  note <- if (identical(shape, "curves")) {
+    fpa_screen("stmt_curve_note")
+  } else if (identical(mode, "pct")) {
     fpa_screen("stmt_pct_pnl")
   } else if (identical(mode, "pop")) {
     fpa_screen("stmt_pop_note")
@@ -9788,7 +9867,7 @@ fpa_shiny_pnl_grid <- function(pnl, long, status = NULL, span = "12", start = NU
     shiny::tags$p(
       note, " ",
       fpa_screen("loc_hover_cell"),
-      if (any(lines %in% fpa_shiny_pnl_frame_lines()) && any(months %in% forecast)) shiny::tagList(
+      if (!identical(shape, "curves") && any(lines %in% fpa_shiny_pnl_frame_lines()) && any(months %in% forecast)) shiny::tagList(
         shiny::tags$span(
           class = "fpa-oi-mark",
           shiny::tags$span(class = "fpa-oi-swatch", `aria-hidden` = "true"),
@@ -15779,6 +15858,14 @@ ui <- bslib::page_navbar(
         height: 420px !important; min-height: 420px !important; flex: 0 0 420px !important;
         width: 100% !important; max-width: 100% !important; overflow: visible !important;
       }
+      .fpa-pnl-curve { position:relative; height:28px; min-width:0; }
+      .fpa-pnl-curve svg { position:absolute; left:0; top:0; width:100%; height:28px; display:block; }
+      .fpa-pnl-curve .dot {
+        position:absolute; width:9px; height:9px; margin:-4.5px 0 0 -4.5px;
+        border-radius:50%; background:#1f4e5f; box-sizing:border-box;
+      }
+      .fpa-pnl-curve .dot.is-open { background:#fff; border:1.5px solid #1f4e5f; }
+      .fpa-pnl td.fpa-pnl-curve-cell { padding:3px 0; background:#fff; }
       .fpa-stmt-wf-pair .html-widget,
       .fpa-stmt-wf-pair .js-plotly-plot,
       .fpa-stmt-wf-pair .plotly-graph-div {
@@ -15793,6 +15880,7 @@ ui <- bslib::page_navbar(
         position:sticky; top:0; z-index:2; background:#1f4e5f; color:#fff;
         font-weight:600; font-size:11px; text-align:right;
       }
+      .fpa-pnl thead th.is-fc { background:#8a5a00 !important; }
       .fpa-pnl thead th:first-child, .fpa-pnl tbody th {
         position:sticky; left:0; z-index:3; text-align:left; background:#fff; color:#1a2b32;
         font-weight:600; width:132px; min-width:132px; max-width:132px;
@@ -15923,11 +16011,14 @@ ui <- bslib::page_navbar(
             class = "fpa-stmt-modes",
             shiny::radioButtons(
               "pnl_shape", NULL,
-              choices = stats::setNames(c("table", "waterfall"), c(fpa_screen("stmt_table"), fpa_screen("stmt_waterfall"))),
+              choices = stats::setNames(
+                c("table", "waterfall", "curves"),
+                c(fpa_screen("stmt_table"), fpa_screen("stmt_waterfall"), fpa_screen("stmt_curves"))
+              ),
               selected = "table", inline = TRUE
             ),
             shiny::conditionalPanel(
-              "input.pnl_shape == 'table'",
+              "input.pnl_shape == 'table' || input.pnl_shape == 'curves'",
               shiny::radioButtons(
                 "pnl_mode", NULL,
                 choices = stats::setNames(c("abs", "pct", "pop"), c(fpa_screen("stmt_abs"), fpa_screen("stmt_pct"), fpa_screen("stmt_pop"))),
@@ -15998,7 +16089,7 @@ ui <- bslib::page_navbar(
             shiny::uiOutput("pnl_wf_note")
           ),
           shiny::conditionalPanel(
-            "input.pnl_shape == 'table'",
+            "input.pnl_shape == 'table' || input.pnl_shape == 'curves'",
             shiny::uiOutput("pnl_controls"),
             fpa_scn_host("grid", dock_above = TRUE, shiny::uiOutput("pnl_grid"))
           ),
@@ -28864,7 +28955,8 @@ server <- function(input, output, session) {
     }
     fpa_shiny_pnl_grid(
       v$pnl, v$long, v$status, span, start, input$pnl_mode,
-      nature = nature, show_op_fin = show, scope = scope
+      nature = nature, show_op_fin = show, scope = scope,
+      shape = input$pnl_shape %||% "table"
     )
   })
 

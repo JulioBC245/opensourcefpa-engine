@@ -291,3 +291,46 @@ fpa_pnl_waterfall_build <- function(row) {
   }
   list(bars = out, connectors = connectors, width = width, ok = ok)
 }
+
+# One sparkline per statement row. Each row is scaled to its own min and max,
+# with pad of the span left empty at both ends. A zero line is returned only
+# when the row takes both signs.
+fpa_pnl_curve_layout <- function(values, width = 1000, height = 28, pad = 0.12) {
+  v <- suppressWarnings(as.numeric(values))
+  n <- length(v)
+  ok <- is.finite(v)
+  if (!n || !any(ok)) return(NULL)
+  lo <- min(v[ok])
+  hi <- max(v[ok])
+  span <- hi - lo
+  pad_v <- if (!is.finite(span) || span < 1e-6) {
+    base <- if (abs(hi) < 1e-6) 1 else abs(hi)
+    pad * base
+  } else {
+    pad * span
+  }
+  y_min <- lo - pad_v
+  y_max <- hi + pad_v
+  if (y_max - y_min < 1e-6) {
+    y_min <- hi - 1
+    y_max <- hi + 1
+  }
+  x <- ((seq_len(n) - 0.5) / n) * width
+  y <- (y_max - v) / (y_max - y_min) * height
+  y[!ok] <- NA_real_
+  zero <- NA_real_
+  if (lo < -1e-6 && hi > 1e-6) zero <- (y_max - 0) / (y_max - y_min) * height
+  list(x = x, y = y, zero = zero, y_min = y_min, y_max = y_max, n = n, pad = pad)
+}
+
+# Percent change against the previous column. The first point has none.
+fpa_pnl_curve_change <- function(values) {
+  v <- suppressWarnings(as.numeric(values))
+  out <- rep(NA_real_, length(v))
+  if (length(v) < 2L) return(out)
+  prev <- v[-length(v)]
+  cur <- v[-1L]
+  ok <- is.finite(prev) & is.finite(cur) & abs(prev) >= 0.5
+  out[-1L][ok] <- 100 * (cur[ok] - prev[ok]) / abs(prev[ok])
+  out
+}
