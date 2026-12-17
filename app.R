@@ -15774,7 +15774,6 @@ ui <- bslib::page_navbar(
   bslib::nav_panel(
     title = fpa_screen("synth_go_pnl"),
     value = "Compte de résultat",
-    shiny::uiOutput("source_sheet_line_pnl"),
     shiny::tags$style(HTML("
       .tab-pane:has(.fpa-pnl) { height:auto !important; overflow-x:clip !important; max-width:100%; }
       .fpa-pnl-folds, .fpa-fold-body, .fpa-stmt-wf-pair { max-width:100%; min-width:0; }
@@ -15784,7 +15783,7 @@ ui <- bslib::page_navbar(
         -webkit-overflow-scrolling:touch;
       }
       #pnl_cone, #pnl_cone .html-widget, #pnl_cone .js-plotly-plot, #pnl_cone .plot-container {
-        height: 420px !important; min-height: 420px !important; flex: 0 0 420px !important;
+        height: 340px !important; min-height: 340px !important; flex: 0 0 340px !important;
         width: 100% !important; max-width: 100% !important; overflow: visible !important;
       }
       .fpa-stmt-wf-pair .html-widget,
@@ -15890,19 +15889,26 @@ ui <- bslib::page_navbar(
         if (el) el.open = true;
       });
     ")),
-    shiny::tags$p(class = "fpa-sim-link", shiny::tags$a(href = "#", onclick = "Shiny.setInputValue('fpa_go',{tab:'Simulations',line:'',open:'',periode:''},{priority:'event'}); return false;", fpa_screen("sim_link"))),
     shiny::uiOutput("pnl_headline"),
-    shiny::uiOutput("pnl_tie_line"),
-    shiny::uiOutput("pnl_tie"),
+    shiny::uiOutput("pnl_band"),
     shiny::div(
       class = "fpa-chart-open",
-      shiny::uiOutput("pnl_band"),
       shiny::uiOutput("pnl_year_picks"),
-      shiny::uiOutput("pnl_season"),
-      shiny::uiOutput("pnl_season_note"),
-      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "480px")),
+      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "340px")),
       shiny::uiOutput("pnl_cone_note")
     ),
+    shiny::uiOutput("pnl_season"),
+    shiny::uiOutput("pnl_season_note"),
+    shiny::tags$details(
+      id = "pnl-tie", class = "fpa-fold",
+      shiny::tags$summary(shiny::tags$span(class = "fpa-fold-k", fpa_screen("tie_kicker"))),
+      shiny::div(
+        class = "fpa-fold-body",
+        shiny::uiOutput("pnl_tie"),
+        shiny::uiOutput("source_sheet_line_pnl")
+      )
+    ),
+    shiny::tags$p(class = "fpa-sim-link", shiny::tags$a(href = "#", onclick = "Shiny.setInputValue('fpa_go',{tab:'Simulations',line:'',open:'',periode:''},{priority:'event'}); return false;", fpa_screen("sim_link"))),
     shiny::div(
       id = "pnl-folds", class = "fpa-pnl-folds",
       shiny::div(
@@ -27349,15 +27355,9 @@ server <- function(input, output, session) {
       )
     })
     buttons <- buttons[!vapply(buttons, is.null, logical(1))]
-    shiny::tags$details(
-      class = "fpa-fold",
-      open = "open",
-      style = "margin:0 0 10px;",
-      shiny::tags$summary(
-        shiny::tags$span(class = "fpa-fold-k", fpa_screen("tie_kicker")),
-        shiny::tags$span(class = "fpa-fold-fact", fact)
-      ),
-      if (length(buttons)) shiny::tags$div(class = "fpa-fold-body", buttons)
+    shiny::tagList(
+      shiny::tags$p(class = "fpa-fold-fact", fact),
+      if (length(buttons)) shiny::tags$div(buttons)
     )
   })
 
