@@ -75,12 +75,12 @@ fpa_journey_page <- function(status = list()) {
       status_ui
     )
   }
-  step <- function(n, title, tiles, clear_ids = NULL, wide = FALSE, pic = "journey-1-construire.jpg") {
+  step <- function(n, title, tiles, clear_ids = NULL, wide = FALSE, pic = "journey-1-construire.jpg", body = NULL) {
     shiny::tags$section(
       class = paste("fpa-j-step", if (wide) "is-wide", if (!is.null(clear_ids) && clear(clear_ids)) "is-clear"),
       style = sprintf("--j:url('%s')", pic),
       shiny::tags$h3(shiny::tags$span(class = "fpa-j-n", n), title),
-      shiny::tags$div(class = "fpa-j-tiles", tiles)
+      if (is.null(body)) shiny::tags$div(class = "fpa-j-tiles", tiles) else body
     )
   }
   join <- function() {
@@ -96,15 +96,30 @@ fpa_journey_page <- function(status = list()) {
         tile(fpa_screen("journey_drivers"), "Drivers", line("drivers", "journey_review"), "drv")
       ), "drivers", pic = "journey-1-construire.jpg"),
       join(),
-      step("2", fpa_screen("journey_s2"), list(
+      step("2", fpa_screen("journey_s2"), list(), "anomalies", TRUE, "journey-2-revue.jpg", body = shiny::tags$div(
+        class = "fpa-j-tiles fpa-j-revue",
         tile(fpa_screen("loc_summary"), "Synthèse", ico = "sum"),
-        tile(fpa_screen("journey_pnl"), "Compte de résultat", ico = "pnl"),
-        tile(fpa_screen("journey_var"), "Écarts", ico = "var"),
-        tile(fpa_screen("health_lab_cash"), "Trésorerie", ico = "cash"),
-        tile(fpa_screen("journey_bs"), "Bilan", ico = "bs"),
-        tile(fpa_screen("journey_health"), "Santé", ico = "health"),
-        tile(fpa_screen("journey_anom"), "Anomalies", line("anomalies", "journey_clear"), "anom")
-      ), "anomalies", TRUE, "journey-2-revue.jpg"),
+        shiny::tags$div(
+          class = "fpa-j-books",
+          shiny::tags$div(
+            class = "fpa-j-books-h",
+            shiny::HTML('<svg class="fpa-j-loop-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6a5.4 5.4 0 1 1-3.9 1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.4 2.2v3.1h3.1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'),
+            shiny::tags$span(fpa_screen("journey_books"))
+          ),
+          tile(fpa_screen("journey_pnl"), "Compte de résultat", ico = "pnl"),
+          shiny::tags$div(
+            class = "fpa-j-books-pair",
+            tile(fpa_screen("journey_bs"), "Bilan", ico = "bs"),
+            tile(fpa_screen("health_lab_cash"), "Trésorerie", ico = "cash")
+          )
+        ),
+        shiny::tags$div(
+          class = "fpa-j-revue-foot",
+          tile(fpa_screen("journey_var"), "Écarts", ico = "var"),
+          tile(fpa_screen("journey_health"), "Santé", ico = "health"),
+          tile(fpa_screen("journey_anom"), "Anomalies", line("anomalies", "journey_clear"), "anom")
+        )
+      )),
       join(),
       step("3", fpa_screen("journey_s3"), list(
         tile(fpa_screen("journey_scn"), "Scénarios", ico = "scn"),

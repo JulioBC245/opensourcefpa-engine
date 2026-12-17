@@ -40,6 +40,16 @@ check("nothing is marked clear before the engine has loaded",
 check("the analyst tile stays on the page",
       grepl("Analyste", busy, fixed = TRUE))
 bits <- strsplit(busy, "<section class=\"fpa-j-step", fixed = TRUE)[[1]]
+ord <- function(html) {
+  keys <- c("Synthèse", "fpa-j-books", "Compte de résultat", "Bilan", "Trésorerie", "Écarts", "Santé", "Anomalies")
+  pos <- vapply(keys, function(k) regexpr(k, html, fixed = TRUE), integer(1))
+  all(pos > 0L) && !is.unsorted(pos)
+}
+check("the three statements sit together, in order, under one continuous heading",
+      grepl("fpa-j-books", bits[[3]], fixed = TRUE) &&
+        grepl("Les 3 états financiers", bits[[3]], fixed = TRUE) &&
+        grepl("en continu", bits[[3]], fixed = TRUE) &&
+        ord(bits[[3]]))
 check("Impact sits in Décider, beside Scénarios and Simulations",
       length(bits) >= 5L &&
         !grepl("Impact", bits[[3]], fixed = TRUE) &&

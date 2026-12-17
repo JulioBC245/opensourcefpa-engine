@@ -18680,6 +18680,18 @@ ui <- bslib::page_navbar(
         .fpa-j-return::before { display:none; }
         .fpa-j-loop-btn { position:relative; left:auto; top:auto; transform:none; }
       }
+      .fpa-j-revue, .fpa-j-step.is-wide .fpa-j-revue { display:flex; flex-direction:column; gap:4px; }
+      .fpa-j-books { border:1px solid #1f4e5f; border-radius:8px; background:rgba(255,255,255,0.88); padding:4px 5px 5px; }
+      .fpa-j-books-h { display:flex; align-items:center; gap:5px; margin:0 0 3px; color:#1f4e5f; font-size:10px; font-weight:750; letter-spacing:.03em; text-transform:uppercase; line-height:1.15; }
+      .fpa-j-loop-ico { width:13px; height:13px; flex:0 0 auto; }
+      .fpa-j-books > .fpa-j-tile { width:100%; }
+      .fpa-j-books-pair, .fpa-j-revue-foot { display:grid; gap:4px; }
+      .fpa-j-books-pair { grid-template-columns:1fr 1fr; margin-top:4px; }
+      .fpa-j-revue-foot { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+      @media (max-width: 520px) {
+        .fpa-j-revue-foot { grid-template-columns:repeat(auto-fit, minmax(104px, 1fr)); }
+        .fpa-j-books-h { font-size:11px; }
+      }
       .fpa-ai-page { display:grid; grid-template-columns:minmax(260px,1fr) minmax(0,2fr); gap:16px; }
       .fpa-ai-card { border:1px solid #d6e1e5; border-radius:8px; background:#fff; padding:14px 16px; }
       .fpa-ai-tag { display:inline-block; margin-left:10px; padding:2px 9px; border-radius:8px; background:#e6edef; color:#1f4e5f; font-size:12px; font-weight:600; vertical-align:middle; white-space:nowrap; }
