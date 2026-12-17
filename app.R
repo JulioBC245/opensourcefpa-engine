@@ -9681,8 +9681,8 @@ fpa_shiny_pnl_spark <- function(values, forecast = logical(), tips = NULL) {
   v <- suppressWarnings(as.numeric(values))
   slope_col <- function(a, b) {
     if (!is.finite(a) || !is.finite(b) || abs(b - a) < 0.5) return("#94a3b8")
-    if (b > a) return("#16a34a")
-    "#dc2626"
+    if (b > a) return("#2563eb")
+    "#ea580c"
   }
   segs <- lapply(seq_len(max(n - 1L, 0L)), function(j) {
     if (!is.finite(lay$y[[j]]) || !is.finite(lay$y[[j + 1L]])) return(NULL)

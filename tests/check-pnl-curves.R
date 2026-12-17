@@ -27,9 +27,9 @@ check("Courbes is the third toggle and open months are dashed hollow dots",
       grepl("stroke-dasharray", src, fixed = TRUE) &&
       grepl("dot is-open", src, fixed = TRUE))
 check("segments use the clear slope colours and a thicker stroke",
-      grepl("return(\"#16a34a\")", src, fixed = TRUE) &&
+      grepl("return(\"#2563eb\")", src, fixed = TRUE) &&
       grepl("return(\"#94a3b8\")", src, fixed = TRUE) &&
-      grepl("\"#dc2626\"", src, fixed = TRUE) &&
+      grepl("\"#ea580c\"", src, fixed = TRUE) &&
       grepl("stroke = slope_col(v[[j]], v[[j + 1L]]), `stroke-width` = \"2.4\"", src, fixed = TRUE) &&
       !grepl("class = \"zero\"", src, fixed = TRUE))
 check("guides and the baseline are dark enough to read",
