@@ -22,6 +22,7 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   config <- fpa_load_config(config_path)
   paths <- fpa_paths(config)
   config <- fpa_apply_local_overlay(config, paths)
+  fpa_scale_prepare(config, paths)
 
   # Ensure work dirs
   dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
@@ -42,6 +43,7 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
     opening_vec <- fpa_mapped_to_bs_vec(reads$opening_bs$mapped)
   }
   findings <- fpa_validate(config, reads, opening_vec)
+  findings <- rbind(findings, fpa_scale_conflict_findings(config, paths))
 
   if (stop_on_error && fpa_has_errors(findings)) {
     msg <- fpa_format_findings(findings)

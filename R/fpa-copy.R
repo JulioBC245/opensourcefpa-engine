@@ -9336,6 +9336,19 @@ fpa_copy <- list(
     en = "The results on screen no longer match the current files (%s). Run the calculation again."
   ),
   provenance_run = c(fr = "Relancer le calcul", en = "Run the calculation again"),
+  scale_conflict = c(
+    fr = "Le fichier %s indique %s, mais l'unité confirmée est %s. Les montants de ce fichier restent à l'unité confirmée.",
+    en = "File %s says %s, but the confirmed unit is %s. Amounts in this file stay at the confirmed unit."
+  ),
+  scale_unit_conflict = c(
+    fr = "Le fichier %s déclare l'unité %s et le facteur %s. Le facteur confirmé est appliqué.",
+    en = "File %s declares unit %s and factor %s. The confirmed factor is applied."
+  ),
+  scale_banner_millions = c(fr = "en millions", en = "in millions"),
+  scale_banner_thousands = c(fr = "en milliers", en = "in thousands"),
+  scale_unit_eur = c(fr = "l'euro", en = "euros"),
+  scale_unit_keur = c(fr = "le millier d'euros", en = "thousands of euros"),
+  scale_unit_meur = c(fr = "le million d'euros", en = "millions of euros"),
   sheet_ok = c(
     fr = "%s : feuille « %s », %d lignes, %d colonnes.",
     en = "%s: sheet \"%s\", %d rows, %d columns."

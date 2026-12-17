@@ -87,6 +87,9 @@ fpa_read_source_table <- function(config, s, paths = fpa_paths(config)) {
   }
   df <- res$data
   names(df) <- tolower(gsub(" ", "_", names(df)))
+  if (isTRUE(fpa_source_is_monetary(s))) {
+    df <- fpa_scale_euro_frame(df, fpa_source_configured_scale(s))
+  }
   list(ok = TRUE, path = path, data = df, error = NULL)
 }
 

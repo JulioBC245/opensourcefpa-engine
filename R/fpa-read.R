@@ -257,10 +257,11 @@ fpa_scale_from_text <- function(text) {
   1
 }
 
-fpa_source_amount_scale <- function(source, path) {
-  declared <- suppressWarnings(as.numeric(source$amount_scale %||% NA_real_))
-  if (length(declared) && is.finite(declared[[1]]) && declared[[1]] > 0) return(declared[[1]])
-  if (!nzchar(path %||% "") || !file.exists(path)) return(1)
+#' Banner printed on the sheet. 1 when the first rows do not say thousands or millions.
+#' This does not change a number. The confirmed unit does.
+fpa_source_header_scale <- function(path) {
+  path <- as.character(path %||% "")
+  if (length(path) != 1L || !nzchar(path) || !file.exists(path)) return(1)
   if (!grepl("\\.(xls|xlsx|xlsm)$", path, ignore.case = TRUE)) return(1)
   if (!requireNamespace("readxl", quietly = TRUE)) return(1)
   sheets <- tryCatch(fpa_excel_sheets(path), error = function(e) character())
@@ -277,6 +278,154 @@ fpa_source_amount_scale <- function(source, path) {
     if (scale > 1) return(scale)
   }
   1
+}
+
+fpa_source_fold <- function(x) {
+  raw <- tolower(paste(as.character(x %||% ""), collapse = " "))
+  fold <- iconv(raw, to = "ASCII//TRANSLIT")
+  if (is.na(fold) || !nzchar(fold)) fold <- raw
+  fold
+}
+
+#' kWh, days, rates, headcount and unit prices are never multiplied.
+fpa_source_is_exempt <- function(source) {
+  if (is.null(source)) return(FALSE)
+  blob <- fpa_source_fold(c(
+    source$source_name, source$source_id, source$file_role
+  ))
+  grepl(
+    "kwh|\\bheures\\b|\\bhours\\b|\\btonnes\\b|effectif|headcount|\\bdso\\b|\\bdpo\\b|\\bdio\\b|\\btaux\\b|\\brates\\b|\\bmarge\\b|\\bmargin\\b|prix unitaire|unit price|\\btarif\\b",
+    blob
+  )
+}
+
+#' Euro statement, capex, debt, or a fixed-charge file. An exempt driver stays out.
+fpa_source_is_monetary <- function(source) {
+  if (is.null(source)) return(FALSE)
+  role <- tolower(as.character(source$file_role %||% ""))
+  if (role %in% c("pnl_actuals", "pnl_monthly", "opening_bs", "budget")) return(TRUE)
+  blob <- fpa_source_fold(c(source$source_name, source$source_id, source$file_role))
+  named <- grepl("capex|dette|debt|investiss|charges fixes|fixed charge|fixed_monthly|loyer", blob)
+  if (isTRUE(fpa_source_is_exempt(source)) && !named &&
+      !role %in% c("pnl_actuals", "pnl_monthly", "opening_bs", "budget", "decisions")) {
+    return(FALSE)
+  }
+  if (named) return(TRUE)
+  identical(role, "decisions")
+}
+
+#' 1, 1 000 or 1 000 000 from amount_scale, else from source_unit. Never from the banner.
+fpa_source_configured_scale <- function(source) {
+  if (is.null(source)) return(1)
+  unit <- toupper(gsub("[^A-Z]", "", as.character(source$source_unit %||% "")))
+  from_unit <- if (identical(unit, "EUR")) {
+    1
+  } else if (identical(unit, "KEUR")) {
+    1000
+  } else if (identical(unit, "MEUR")) {
+    1e6
+  } else {
+    NA_real_
+  }
+  declared <- suppressWarnings(as.numeric(source$amount_scale %||% NA_real_))
+  if (length(declared) == 1L && is.finite(declared) && declared %in% c(1, 1000, 1e6)) {
+    return(declared)
+  }
+  if (is.finite(from_unit)) return(from_unit)
+  1
+}
+
+fpa_source_has_explicit_scale <- function(source) {
+  if (is.null(source)) return(FALSE)
+  unit <- toupper(gsub("[^A-Z]", "", as.character(source$source_unit %||% "")))
+  if (unit %in% c("EUR", "KEUR", "MEUR")) return(TRUE)
+  declared <- suppressWarnings(as.numeric(source$amount_scale %||% NA_real_))
+  length(declared) == 1L && is.finite(declared) && declared %in% c(1, 1000, 1e6)
+}
+
+#' The factor this source is allowed to apply. Exempt drivers stay at 1.
+fpa_source_amount_scale <- function(source, path = NULL) {
+  if (!isTRUE(fpa_source_is_monetary(source))) return(1)
+  fpa_source_configured_scale(source)
+}
+
+fpa_scale_unit_label <- function(scale) {
+  if (is.finite(scale) && scale >= 1e6) return(fpa_txt("scale_unit_meur"))
+  if (is.finite(scale) && scale >= 1000) return(fpa_txt("scale_unit_keur"))
+  fpa_txt("scale_unit_eur")
+}
+
+fpa_scale_banner_label <- function(scale) {
+  if (is.finite(scale) && scale >= 1e6) return(fpa_txt("scale_banner_millions"))
+  fpa_txt("scale_banner_thousands")
+}
+
+#' A fixed charge is euros. A day count, a rate, a price or a quantity is not.
+fpa_param_is_euro <- function(id) {
+  id <- fpa_source_fold(id)
+  if (!nzchar(id)) return(FALSE)
+  if (grepl("dso|dpo|dio|taux|rate|marge|margin|effectif|headcount|prix|price|kwh|heure|hour|tonne|pct|pourcent|util|quantit|\\bqty\\b", id)) {
+    return(FALSE)
+  }
+  grepl("charge\\.fixe|charges\\.fixes|charges fixes|^loyer$|fixed.?charge", id)
+}
+
+fpa_column_is_euro <- function(name) {
+  nm <- fpa_source_fold(name)
+  if (!nzchar(nm)) return(FALSE)
+  if (grepl("periode|period|date|jour|\\bday\\b|libelle|label|type|taux|rate|marge|margin|dso|dpo|dio|kwh|heure|hour|tonne|effectif|headcount|prix|price|tarif|quantit|\\bqty\\b|volume|pct|pourcent|util|interest", nm)) {
+    return(FALSE)
+  }
+  grepl("montant|amount|valeur|charge|loyer|\\beur\\b|euro", nm)
+}
+
+fpa_scale_euro_frame <- function(df, scale) {
+  if (is.null(df) || !ncol(df) || !is.finite(scale) || scale == 1) return(df)
+  for (nm in names(df)) {
+    if (!isTRUE(fpa_column_is_euro(nm))) next
+    df[[nm]] <- suppressWarnings(as.numeric(df[[nm]])) * scale
+  }
+  df
+}
+
+#' Warning when the sheet banner and the confirmed unit disagree. Numbers stay.
+fpa_scale_conflict_findings <- function(config, paths = NULL) {
+  findings <- fpa_findings_empty()
+  i <- 0L
+  for (source in config$sources %||% list()) {
+    i <- i + 1L
+    if (!isTRUE(fpa_source_is_monetary(source))) next
+    label <- as.character(source$source_name %||% "")
+    if (!nzchar(label)) label <- as.character(source$file_role %||% "fichier")
+    declared <- suppressWarnings(as.numeric(source$amount_scale %||% NA_real_))
+    unit <- toupper(gsub("[^A-Z]", "", as.character(source$source_unit %||% "")))
+    from_unit <- if (identical(unit, "EUR")) 1 else if (identical(unit, "KEUR")) 1000 else if (identical(unit, "MEUR")) 1e6 else NA_real_
+    if (length(declared) == 1L && is.finite(declared) && declared %in% c(1, 1000, 1e6) &&
+        is.finite(from_unit) && declared != from_unit) {
+      findings <- rbind(findings, fpa_finding(
+        "scale_unit_conflict", "warning",
+        fpa_txt("scale_unit_conflict", label, unit, format(declared, scientific = FALSE, trim = TRUE))
+      ))
+    }
+    path <- tryCatch(fpa_chain_source_path(config, source), error = function(e) "")
+    if (!nzchar(path %||% "") && !is.null(paths)) {
+      role <- as.character(source$file_role %||% "")
+      path <- tryCatch(fpa_resolve_path(config, role, paths), error = function(e) "")
+    }
+    header <- fpa_source_header_scale(path)
+    applied <- fpa_source_configured_scale(source)
+    if (header > 1 && header != applied) {
+      findings <- rbind(findings, fpa_finding(
+        "scale_conflict", "warning",
+        fpa_txt(
+          "scale_conflict", label,
+          fpa_scale_banner_label(header),
+          fpa_scale_unit_label(applied)
+        )
+      ))
+    }
+  }
+  findings
 }
 
 fpa_try_excel <- function(path, expect = NULL) {
@@ -1121,7 +1270,7 @@ fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
     }
   }
 
-  scale <- suppressWarnings(as.numeric(src$amount_scale %||% NA_real_))
+  scale <- fpa_source_amount_scale(src)
   if (is.finite(scale) && scale != 1 && !is.null(long_df) && "montant" %in% names(long_df)) {
     long_df$montant <- suppressWarnings(as.numeric(long_df$montant)) * scale
   }

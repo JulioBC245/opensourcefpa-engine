@@ -49,6 +49,12 @@ fpa_read_decisions <- function(config, paths = fpa_paths(config)) {
   }
   if (!("interest_rate" %in% names(df))) df$interest_rate <- NA_real_
   if (!("break_cost" %in% names(df))) df$break_cost <- 0
+  src <- fpa_source_for_role(config, "decisions")
+  scale <- fpa_source_amount_scale(src)
+  if (is.finite(scale) && scale != 1) {
+    df$montant <- df$montant * scale
+    df$break_cost <- suppressWarnings(as.numeric(df$break_cost)) * scale
+  }
   list(ok = TRUE, path = path, data = df, error = NULL)
 }
 

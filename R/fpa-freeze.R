@@ -59,15 +59,100 @@ fpa_provenance_path <- function(paths) {
   file.path(paths$work, "provenance.json")
 }
 
+fpa_md5_text <- function(text) {
+  path <- tempfile("fpa-md5-")
+  writeLines(enc2utf8(as.character(text)), path, useBytes = TRUE)
+  on.exit(unlink(path), add = TRUE)
+  unname(tools::md5sum(path))
+}
+
+#' Monetary sources only. Exempt drivers are left out, so a kWh factor cannot rebuild the books.
+fpa_source_scale_tracked <- function(source) {
+  if (is.null(source)) return(FALSE)
+  if (isTRUE(fpa_source_is_monetary(source))) return(TRUE)
+  if (isTRUE(fpa_source_is_exempt(source))) return(FALSE)
+  role <- tolower(as.character(source$file_role %||% ""))
+  identical(role, "assumptions") && isTRUE(fpa_source_has_explicit_scale(source))
+}
+
+fpa_amount_scale_map <- function(config) {
+  out <- list()
+  i <- 0L
+  for (source in config$sources %||% list()) {
+    i <- i + 1L
+    if (!isTRUE(fpa_source_scale_tracked(source))) next
+    key <- as.character(source$source_id %||% "")
+    if (!nzchar(key)) key <- as.character(source$file_role %||% "")
+    if (!nzchar(key)) key <- paste0("source", i)
+    if (key %in% names(out)) key <- paste0(key, "#", i)
+    out[[key]] <- fpa_source_configured_scale(source)
+  }
+  if (!length(out)) return(out)
+  out[order(names(out))]
+}
+
+fpa_amount_scale_hash <- function(config) {
+  m <- fpa_amount_scale_map(config)
+  if (!length(m)) return(fpa_md5_text("none"))
+  bits <- paste(names(m), vapply(m, function(v) format(v, scientific = FALSE, trim = TRUE), character(1)), sep = "=", collapse = "\n")
+  fpa_md5_text(bits)
+}
+
 fpa_provenance_write <- function(config, paths, config_path = "") {
   if (is.null(paths) || !nzchar(as.character(paths$work %||% ""))) return(invisible(NULL))
   dir.create(paths$work, recursive = TRUE, showWarnings = FALSE)
   stamp <- list(
     saved_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S"),
-    files = fpa_provenance_hashes(config, paths, config_path)
+    files = fpa_provenance_hashes(config, paths, config_path),
+    amount_scales = fpa_amount_scale_map(config),
+    amount_scale_hash = fpa_amount_scale_hash(config)
   )
   jsonlite::write_json(stamp, fpa_provenance_path(paths), auto_unbox = TRUE, pretty = TRUE)
   invisible(stamp)
+}
+
+#' TRUE only when a previous run recorded a different per-source factor.
+#' A book with no factor stamp is left as it is.
+fpa_scale_books_stale <- function(config, paths) {
+  fp <- if (is.null(paths)) "" else fpa_provenance_path(paths)
+  if (!nzchar(fp) || !file.exists(fp)) return(FALSE)
+  stamp <- tryCatch(jsonlite::fromJSON(fp, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(stamp) || is.null(stamp$amount_scale_hash)) return(FALSE)
+  !identical(as.character(stamp$amount_scale_hash[[1]]), fpa_amount_scale_hash(config))
+}
+
+#' Drop calculated books so a previous unit cannot refill an open month.
+fpa_scale_cache_invalidate <- function(paths) {
+  if (is.null(paths)) return(invisible(0L))
+  work <- as.character(paths$work %||% "")
+  if (!nzchar(work)) return(invisible(0L))
+  files <- c(
+    file.path(work, "drivers", "aligned-series.csv"),
+    file.path(work, "pnl-monthly.csv"),
+    file.path(work, "pnl-monthly-long.csv"),
+    file.path(work, "bs-monthly.csv"),
+    file.path(work, "cash-bridge-monthly.csv"),
+    file.path(work, "budget-monthly.csv"),
+    file.path(work, "variance-monthly.csv"),
+    file.path(work, "standing-lock.csv"),
+    file.path(work, "line-drivers.csv"),
+    file.path(work, "scenarios-monthly.csv"),
+    file.path(work, "scenario-ranks.csv")
+  )
+  n <- 0L
+  for (f in files) {
+    if (file.exists(f)) {
+      unlink(f)
+      n <- n + 1L
+    }
+  }
+  invisible(n)
+}
+
+fpa_scale_prepare <- function(config, paths) {
+  if (!isTRUE(fpa_scale_books_stale(config, paths))) return(invisible(FALSE))
+  fpa_scale_cache_invalidate(paths)
+  invisible(TRUE)
 }
 
 #' recorded FALSE means the books have no stamp. stale TRUE means the stamp and the folder differ.
