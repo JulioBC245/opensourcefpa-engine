@@ -6818,6 +6818,93 @@ fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = char
   out
 }
 
+#' Linear pace of one annual total on the overlay year: 0 on 1 January,
+#' the closed total on 31 December.
+fpa_pnl_pace_line <- function(overlay_year, total) {
+  y <- as.character(overlay_year)
+  list(
+    x = as.Date(c(paste0(y, "-01-01"), paste0(y, "-12-31"))),
+    y = c(0, suppressWarnings(as.numeric(total))[[1]])
+  )
+}
+
+#' The part of a pace line that falls inside the chart window.
+#' The two ends keep the slope. A flat copy of the total is never returned.
+fpa_pnl_pace_segment <- function(pace, win_start, win_end) {
+  x0 <- pace$x[[1]]
+  x1 <- pace$x[[2]]
+  y0 <- pace$y[[1]]
+  y1 <- pace$y[[2]]
+  span <- as.numeric(x1 - x0)
+  if (!is.finite(span) || span <= 0 || !is.finite(y1)) return(NULL)
+  at <- function(d) y0 + (y1 - y0) * as.numeric(as.Date(d) - x0) / span
+  left <- max(as.Date(win_start), x0)
+  right <- min(as.Date(win_end), x1)
+  if (is.na(left) || is.na(right) || right <= left) return(NULL)
+  list(x = as.Date(c(left, right)), y = c(at(left), at(right)))
+}
+
+#' Pixel nudge so two December labels do not sit on the same line.
+fpa_pnl_pace_shifts <- function(totals) {
+  totals <- as.numeric(totals)
+  n <- length(totals)
+  shift <- rep(0, n)
+  if (n < 2L) return(shift)
+  ord <- order(totals)
+  for (i in seq.int(2L, n)) {
+    cur <- ord[[i]]
+    prev <- ord[[i - 1L]]
+    if (is.finite(totals[[cur]]) && is.finite(totals[[prev]]) && abs(totals[[cur]] - totals[[prev]]) < 8e7) {
+      shift[[cur]] <- shift[[prev]] + 18
+    }
+  }
+  shift
+}
+
+#' Short label for a closed-year total, in millions of euros.
+fpa_pnl_pace_meur <- function(v) {
+  if (!is.finite(v)) return("")
+  paste0(format(round(v / 1e6), big.mark = " ", scientific = FALSE, trim = TRUE), " M €")
+}
+
+#' Dates of one year, written onto the overlay year's calendar.
+#' 29 February becomes 28 February. The values stay with the caller.
+fpa_pnl_overlay_dates <- function(dates, overlay_year) {
+  dates <- as.Date(dates, optional = TRUE)
+  y <- as.character(overlay_year)
+  out <- as.Date(rep(NA_character_, length(dates)))
+  for (i in seq_along(dates)) {
+    d <- dates[[i]]
+    if (is.na(d)) next
+    md <- format(d, "%m-%d")
+    cand <- as.Date(paste0(y, "-", md), format = "%Y-%m-%d")
+    if (is.na(cand) && identical(md, "02-29")) cand <- as.Date(paste0(y, "-02-28"))
+    out[[i]] <- cand
+  }
+  out
+}
+
+#' Cumulative path of a year that is not on the chart window, placed on the
+#' overlay calendar. Uses the forecast fan when the year is still open.
+fpa_pnl_forecast_series <- function(cone, overlay_year, win_start, win_end) {
+  if (is.null(cone)) return(NULL)
+  if (length(cone$fan_x) >= 2L) {
+    xs <- cone$fan_x
+    ys <- cone$fan_c
+  } else if (length(cone$bank_x) >= 2L) {
+    xs <- cone$bank_x
+    ys <- cone$bank_y
+  } else {
+    return(NULL)
+  }
+  mapped <- fpa_pnl_overlay_dates(xs, overlay_year)
+  keep <- !is.na(mapped) & is.finite(ys) & mapped >= as.Date(win_start) & mapped <= as.Date(win_end) + 1
+  mapped <- mapped[keep]
+  ys <- ys[keep]
+  if (length(mapped) < 2L) return(NULL)
+  list(x = mapped, y = ys, last = xs[[length(xs)]])
+}
+
 #' Month ticks for a window: every month up to a year, then every second,
 #' third or sixth month. January carries its year once the window spans two.
 fpa_pnl_cone_ticks <- function(months) {
@@ -6946,7 +7033,8 @@ fpa_shiny_year_color <- function(year) {
     "2023" = "#7A1FA2",
     "2024" = "#C62828",
     "2025" = "#1565C0",
-    "2027" = "#AD1457"
+    "2027" = "#AD1457",
+    "2028" = "#00695C"
   )
   hit <- unname(known[as.character(year)])
   if (length(hit) == 1L && !is.na(hit)) return(hit)
@@ -28698,16 +28786,59 @@ server <- function(input, output, session) {
           hoverinfo = "x+y"
         )
       }
+      pace_ann <- list()
       closed <- pnl_closed_years()
+      pace_pts <- list()
       for (y in setdiff(names(closed), names(hist_years))) {
         if (!fpa_shiny_year_on(y, year, input, default = FALSE)) next
-        total <- closed[[y]]
-        tip <- fpa_screen("pnl_cone_closed_ref_tip", y, eur(total))
+        total <- unname(closed[[y]])
+        seg <- fpa_pnl_pace_segment(fpa_pnl_pace_line(year, total), win_start, win_end)
+        if (is.null(seg) || abs(seg$y[[2]] - seg$y[[1]]) < 0.5) next
+        tip <- fpa_screen("pnl_cone_pace_tip", y)
         chart <- plotly::add_trace(
-          chart, x = c(win_start, win_end), y = c(total, total), type = "scatter", mode = "lines",
-          name = fpa_screen("pnl_cone_closed_ref", y),
-          line = list(color = fpa_shiny_year_color(y), width = 1.6, dash = "dot"),
+          chart, x = seg$x, y = seg$y, type = "scatter", mode = "lines",
+          name = fpa_screen("pnl_cone_pace_name", y),
+          line = list(color = fpa_shiny_year_color(y), width = 1.4, dash = "dash"),
           text = c(tip, tip), hoverinfo = "text"
+        )
+        pace_pts[[length(pace_pts) + 1L]] <- list(
+          year = y, total = total,
+          x = seg$x[[length(seg$x)]], yv = seg$y[[length(seg$y)]],
+          at_dec = abs(as.numeric(seg$x[[length(seg$x)]] - as.Date(paste0(year, "-12-31")))) < 2
+        )
+      }
+      dec_pts <- Filter(function(a) isTRUE(a$at_dec), pace_pts)
+      if (length(dec_pts)) {
+        shifts <- fpa_pnl_pace_shifts(vapply(dec_pts, function(a) a$total, numeric(1)))
+        pace_ann <- lapply(seq_along(dec_pts), function(i) {
+          a <- dec_pts[[i]]
+          list(
+            x = a$x, y = a$yv, yshift = shifts[[i]],
+            text = fpa_screen("pnl_cone_pace_label", a$year, fpa_pnl_pace_meur(a$total)),
+            showarrow = FALSE, xanchor = "left", yanchor = "middle", xshift = 8,
+            font = list(size = 11, color = fpa_shiny_year_color(a$year))
+          )
+        })
+      }
+      for (y in setdiff(names(cones), win_years)) {
+        if (!fpa_shiny_year_on(y, year, input, default = TRUE)) next
+        series <- fpa_pnl_forecast_series(cones[[y]], year, win_start, win_end)
+        if (is.null(series)) next
+        last_m <- format(series$last, "%m")
+        lab <- if (!identical(last_m, "12")) {
+          fpa_screen("pnl_year_to", y, fpa_shiny_month_short(format(series$last, "%Y-%m")))
+        } else {
+          y
+        }
+        tips <- vapply(seq_along(series$y), function(i) {
+          when <- paste(fpa_shiny_month_short(format(series$x[[i]], "%Y-%m")), y)
+          fpa_screen("pnl_cone_forecast_tip", when, eur(series$y[[i]]))
+        }, character(1))
+        chart <- plotly::add_trace(
+          chart, x = series$x, y = series$y, type = "scatter", mode = "lines",
+          name = fpa_screen("pnl_cone_forecast_name", lab),
+          line = list(color = fpa_shiny_year_color(y), width = 2.4, dash = "dash"),
+          text = tips, hoverinfo = "text"
         )
       }
       if (isTRUE(manual_show())) {
@@ -28820,7 +28951,7 @@ server <- function(input, output, session) {
         chart,
         uirevision = win_key,
         shapes = shapes,
-        annotations = ann,
+        annotations = c(ann, pace_ann),
         hovermode = "x",
         yaxis = list(
           title = fpa_screen("loc_rev_cum_fy"), gridcolor = "#e6edef", tickformat = ",d",
@@ -28844,7 +28975,7 @@ server <- function(input, output, session) {
           orientation = "h", x = 0, y = 1.12, xanchor = "left", yanchor = "bottom",
           bgcolor = "rgba(255,255,255,0.92)", font = list(size = 12, color = "#0f2f3a")
         ),
-        margin = list(t = 64, b = 36, r = 20)
+        margin = list(t = 64, b = 36, r = if (length(pace_ann)) 124 else 20)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
