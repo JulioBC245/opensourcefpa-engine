@@ -15474,7 +15474,7 @@ ui <- bslib::page_navbar(
     ),
     shiny::conditionalPanel(
       "input.synth_hero_mode == 'cash' || input.synth_hero_mode == null",
-      fpa_scn_host("cashline", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_cash_line", height = "480px") else shiny::plotOutput("plot_cash_line", height = "480px")),
+      fpa_scn_host("cashline", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_cash_line", height = "560px") else shiny::plotOutput("plot_cash_line", height = "560px")),
       shiny::tags$p(class = "fpa-bs-cmp-note", fpa_screen("synth_cash_marks")),
       shiny::uiOutput("synth_cash_closed"),
       shiny::div(
@@ -15969,7 +15969,7 @@ ui <- bslib::page_navbar(
         -webkit-overflow-scrolling:touch;
       }
       #pnl_cone, #pnl_cone .html-widget, #pnl_cone .js-plotly-plot, #pnl_cone .plot-container {
-        height: 340px !important; min-height: 340px !important; flex: 0 0 340px !important;
+        height: 540px !important; min-height: 540px !important; flex: 0 0 540px !important;
         width: 100% !important; max-width: 100% !important; overflow: visible !important;
       }
       .fpa-pnl-curve { position:relative; height:28px; min-width:0; }
@@ -16058,13 +16058,16 @@ ui <- bslib::page_navbar(
       .fpa-years .shiny-input-container { width:auto !important; max-width:none; flex:0 0 auto; margin:0; }
       .fpa-years .checkbox { margin:0; min-height:0; padding:0; }
       .fpa-years label {
-        display:inline-flex; align-items:center; gap:4px; margin:0; cursor:pointer;
-        border:1px solid #1f4e5f; border-radius:8px; padding:2px 8px;
+        display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;
+        border:1px solid #1f4e5f; border-radius:8px; padding:2px 10px;
         font-weight:700; font-size:13px; color:#1f4e5f; background:#fff;
-        white-space:nowrap; padding-left:8px;
+        white-space:nowrap;
       }
       .fpa-years label:has(input:checked) { background:#1f4e5f; color:#fff; }
-      .fpa-years input { position:static; margin:0; accent-color:#1f4e5f; }
+      .fpa-years .checkbox input[type='checkbox'] {
+        position:static !important; margin:0 !important; flex:0 0 auto; accent-color:#1f4e5f;
+      }
+      #pnl_cone, #plot_cash_line { margin:0 0 18px; }
       .fpa-years-chart { margin:0 0 14px; }
       .fpa-years-label { font-size:12px; font-weight:700; color:#0f2f3a; text-transform:uppercase; letter-spacing:.04em; margin-right:4px; }
       .fpa-season { margin:0 0 10px; padding:8px 12px; border:1px solid #d6e1e5; border-radius:8px; background:#f4f8f9; }
@@ -16089,7 +16092,7 @@ ui <- bslib::page_navbar(
     shiny::div(
       class = "fpa-chart-open",
       shiny::uiOutput("pnl_year_picks"),
-      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "340px")),
+      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "540px")),
       shiny::uiOutput("pnl_cone_note")
     ),
     shiny::uiOutput("pnl_season"),
@@ -26818,14 +26821,14 @@ server <- function(input, output, session) {
           orientation = "h", x = 0, y = 1.14, xanchor = "left", yanchor = "bottom",
           bgcolor = "rgba(255,255,255,0.92)", borderwidth = 0, font = list(size = 13, color = "#0f2f3a")
         ),
-        margin = list(t = 60, b = 28, l = 64, r = 16)
+        margin = list(t = 60, b = 120, l = 64, r = 16)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
         function(el) {
           function fit() {
             var w = el.parentElement ? el.parentElement.clientWidth : 0;
-            if (w > 80 && window.Plotly) Plotly.relayout(el, {width: w, height: 480});
+            if (w > 80 && window.Plotly) Plotly.relayout(el, {width: w, height: 560});
           }
           function inWindow(t, x0, x1) {
             if (!isFinite(x0) || !isFinite(x1)) return true;
@@ -28978,7 +28981,7 @@ server <- function(input, output, session) {
           orientation = "h", x = 0, y = 1.12, xanchor = "left", yanchor = "bottom",
           bgcolor = "rgba(255,255,255,0.92)", font = list(size = 12, color = "#0f2f3a")
         ),
-        margin = list(t = 64, b = 36, r = if (length(pace_ann)) 124 else 20)
+        margin = list(t = 64, b = 120, r = if (length(pace_ann)) 124 else 20)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
@@ -28998,7 +29001,7 @@ server <- function(input, output, session) {
               tv = tv.filter(function(_, i) { return i % 2 === 0; });
               tt = tt.filter(function(_, i) { return i % 2 === 0; });
             }
-            var upd = {width: w, height: 480, 'xaxis.tickvals': tv, 'xaxis.ticktext': tt, 'legend.font.size': narrow ? 10 : 12};
+            var upd = {width: w, height: 540, 'xaxis.tickvals': tv, 'xaxis.ticktext': tt, 'legend.font.size': narrow ? 10 : 12};
             (lay.annotations || []).forEach(function(a, i) {
               if (a.name === 'yr') upd['annotations[' + i + '].visible'] = !narrow;
             });
