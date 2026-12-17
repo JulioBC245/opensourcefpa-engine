@@ -123,6 +123,17 @@ fpa_copy <- list(
     fr = "Douze derniers mois.",
     en = "Last twelve months."
   ),
+  bs_span = c(fr = "Mois affichés", en = "Months on the table"),
+  bs_preset_exercise = c(fr = "Exercice en cours", en = "Current exercise"),
+  bs_preset_around = c(fr = "12 mois autour d'aujourd'hui", en = "12 months around today"),
+  bs_preset_closes = c(fr = "Clôtures annuelles", en = "Annual closes"),
+  bs_preset_pair = c(fr = "Périodes A et B", en = "Periods A and B"),
+  bs_add_month = c(fr = "Ajouter un mois", en = "Add a month"),
+  bs_cols_span = c(
+    fr = "%s colonnes, de %s à %s.",
+    en = "%s columns, from %s to %s."
+  ),
+  bs_cols_pick = c(fr = "%s mois choisis.", en = "%s months chosen."),
   var_none = c(
     fr = "Aucun mois ne dépasse le seuil de matérialité.",
     en = "No month clears the materiality floor."

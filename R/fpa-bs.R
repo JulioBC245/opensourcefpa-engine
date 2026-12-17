@@ -184,6 +184,65 @@ fpa_bs_compare <- function(bs, period_a, period_b) {
   out
 }
 
+#' Months for the balance-sheet table.
+#' The exercise is the default. It is never the last twelve months of a forecast.
+#' `around` is twelve months centred on today. `closes` is each fiscal close.
+#' `pair` keeps the asked months. `range` keeps the inclusive span.
+fpa_bs_table_months <- function(months, preset = "exercise", today = Sys.Date(),
+                                config = NULL, status = NULL, pair = NULL) {
+  months <- sort(unique(as.character(months)))
+  months <- months[nzchar(months) & grepl("^[0-9]{4}-[0-9]{2}$", months)]
+  if (!length(months)) return(character())
+  info <- tryCatch(
+    fpa_year_end_info(config %||% list(), status, months),
+    error = function(e) NULL
+  )
+  exercise <- if (!is.null(info)) intersect(as.character(info$months), months) else character()
+  if (!length(exercise)) {
+    d0 <- tryCatch(as.Date(today), error = function(e) Sys.Date())
+    yr <- format(d0, "%Y")
+    exercise <- months[substr(months, 1L, 4L) == yr]
+    if (!length(exercise)) exercise <- months
+  }
+  preset <- as.character(preset %||% "exercise")[[1]]
+  if (identical(preset, "exercise")) return(exercise)
+  if (identical(preset, "around")) {
+    d <- tryCatch(as.Date(today), error = function(e) Sys.Date())
+    cur <- format(d, "%Y-%m")
+    idx <- match(cur, months)
+    if (is.na(idx)) {
+      earlier <- which(months <= cur)
+      idx <- if (length(earlier)) max(earlier) else 1L
+    }
+    from <- max(1L, idx - 5L)
+    to <- min(length(months), from + 11L)
+    from <- max(1L, to - 11L)
+    return(months[from:to])
+  }
+  if (identical(preset, "closes")) {
+    fy <- tryCatch(as.integer(fpa_fy_end_config(config %||% list())), error = function(e) 12L)
+    if (length(fy) != 1L || is.na(fy)) fy <- 12L
+    hit <- months[as.integer(substr(months, 6L, 7L)) == fy]
+    if (length(hit)) return(hit)
+    return(exercise)
+  }
+  want <- unique(as.character(pair %||% character()))
+  want <- want[nzchar(want)]
+  if (identical(preset, "pair")) {
+    hit <- months[months %in% want]
+    if (length(hit)) return(hit)
+    return(exercise)
+  }
+  if (identical(preset, "range") && length(want) >= 1L) {
+    a <- want[[1]]
+    b <- want[[length(want)]]
+    if (a > b) { tmp <- a; a <- b; b <- tmp }
+    hit <- months[months >= a & months <= b]
+    if (length(hit)) return(hit)
+  }
+  exercise
+}
+
 #' Deliberately break identity (for gate 6): add phantom amount to OTHER_CA without funding.
 fpa_bs_break_identity <- function(bs, amount = 1000) {
   bs2 <- bs
