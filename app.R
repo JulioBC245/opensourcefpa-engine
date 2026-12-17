@@ -19077,6 +19077,7 @@ ui <- bslib::page_navbar(
         .fpa-j-step::before { content:''; display:block; height:120px; margin:-8px -8px 8px; border-radius:11px 11px 0 0; background:var(--j) center top / cover no-repeat; }
         .fpa-j-step h3 { margin:0 0 6px; }
         .fpa-j-tiles, .fpa-j-step.is-wide .fpa-j-tiles, .fpa-j-explore .fpa-j-tiles { display:grid; grid-template-columns:1fr 1fr; }
+        .fpa-j-steps > .fpa-j-step:first-of-type .fpa-j-tiles { grid-template-columns:1fr; }
         .fpa-j-join { flex:0 0 28px; height:28px; }
         .fpa-j-join svg { transform:rotate(90deg); width:16px; height:28px; }
         .fpa-j-return { height:auto; margin:8px 0 0; border:0; }

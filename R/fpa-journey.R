@@ -93,7 +93,8 @@ fpa_journey_page <- function(status = list()) {
       class = "fpa-j-steps",
       step("1", fpa_screen("journey_s1"), list(
         tile(fpa_screen("journey_map"), "Cartographie", ico = "map"),
-        tile(fpa_screen("journey_drivers"), "Drivers", line("drivers", "journey_review"), "drv")
+        tile(fpa_screen("journey_drivers"), "Drivers", line("drivers", "journey_review"), "drv"),
+        tile(fpa_screen("journey_scn"), "Scénarios", ico = "scn")
       ), "drivers", pic = "journey-1-construire.jpg"),
       join(),
       step("2", fpa_screen("journey_s2"), list(), "anomalies", TRUE, "journey-2-revue.jpg", body = shiny::tags$div(
@@ -122,7 +123,6 @@ fpa_journey_page <- function(status = list()) {
       )),
       join(),
       step("3", fpa_screen("journey_s3"), list(
-        tile(fpa_screen("journey_scn"), "Scénarios", ico = "scn"),
         tile(fpa_screen("sim_tab"), "Simulations", ico = "sim"),
         tile(fpa_screen("journey_impact"), "Impact", ico = "impact")
       ), pic = "journey-3-decider.jpg"),
