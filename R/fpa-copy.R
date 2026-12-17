@@ -2190,6 +2190,7 @@ fpa_copy <- list(
   journey_sub = c(fr = "Un repère pour naviguer, des raccourcis pour agir.", en = "A landmark for navigation, and shortcuts for action."),
   journey_s1 = c(fr = "Construire", en = "Build"),
   journey_s2 = c(fr = "Revue mensuelle", en = "Monthly review"),
+  journey_books = c(fr = "Les 3 états financiers · en continu", en = "The 3 financial statements, continuously"),
   journey_s3 = c(fr = "Décider", en = "Decide"),
   journey_s4 = c(fr = "Clôturer et partager", en = "Close and share"),
   journey_map = c(fr = "Cartographie", en = "Map"),
