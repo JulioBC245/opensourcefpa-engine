@@ -320,12 +320,15 @@ fpa_shiny_sync <- function(config_path, pull = NULL, force = FALSE) {
   before <- if (!is.null(disk_before)) disk_before else snapshot(loaded)
   newer <- fpa_shiny_newer_sources(loaded$config, loaded$paths)
   if (isTRUE(pulled$changed)) newer <- unique(c(newer, "fpa-config.json"))
+  scale_stale <- isTRUE(fpa_scale_books_stale(loaded$config, loaded$paths))
+  if (scale_stale) newer <- unique(c(newer, "amount_scale"))
   if (!length(newer) && !isTRUE(force)) {
     after <- snapshot(loaded)
     changed <- if (is.null(disk_before)) list() else fpa_snapshot_diff(before, after)
     fpa_snapshot_write(loaded$paths, after)
     return(list(pack = loaded, status = "fresh", newer = character(0), changed = changed, first = is.null(disk_before), pull = pulled))
   }
+  if (scale_stale) fpa_scale_cache_invalidate(loaded$paths)
   run_err <- NULL
   res <- tryCatch(
     fpa_run(config_path, write = TRUE, stop_on_error = FALSE),

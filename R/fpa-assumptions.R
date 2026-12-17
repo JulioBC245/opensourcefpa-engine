@@ -293,6 +293,12 @@ fpa_read_assumptions <- function(config, paths = fpa_paths(config)) {
   df$parametre <- as.character(df$parametre)
   df$valeur <- suppressWarnings(as.numeric(gsub(",", ".", as.character(df$valeur), fixed = TRUE)))
   df$periode <- as.character(df$periode)
+  src <- fpa_source_for_role(config, "assumptions")
+  scale <- if (!is.null(src) && !isTRUE(fpa_source_is_exempt(src))) fpa_source_configured_scale(src) else 1
+  if (is.finite(scale) && scale != 1 && nrow(df)) {
+    euro <- vapply(df$parametre, fpa_param_is_euro, logical(1))
+    df$valeur[euro] <- df$valeur[euro] * scale
+  }
   if (length(enabled)) {
     df <- df[df$parametre %in% enabled, , drop = FALSE]
   }

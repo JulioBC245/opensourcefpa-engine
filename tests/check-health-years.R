@@ -75,10 +75,14 @@ check("expect finds the header row under the title",
 cfg$paths$opening_bs <- xlsx
 cfg$sources[[1]]$amount_scale <- NULL
 book <- fpa_health_read_bs_years(cfg)
-check("the workbook year is a row, scaled from the banner",
+check("a banner does not multiply the cell",
   is.data.frame(book) && nrow(book) == 1L &&
     identical(as.character(book$periode[[1]]), "2021-12") &&
-    abs(book$CASH[[1]] - 42e6) < 1)
+    abs(book$CASH[[1]] - 42) < 1)
+warn <- fpa_scale_conflict_findings(cfg)
+check("a millions banner against euros is a warning",
+  is.data.frame(warn) && nrow(warn) == 1L && identical(warn$severity[[1]], "warning") &&
+    abs(book$CASH[[1]] - 42) < 1)
 
 cat(sprintf("RESULT passed=%d failed=%d\n", pass, fail))
 quit(status = if (fail) 1L else 0L)
