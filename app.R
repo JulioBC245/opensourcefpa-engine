@@ -31960,14 +31960,30 @@ server <- function(input, output, session) {
         .fpa-obj-levers .checkbox,
         .fpa-obj-levers .checkbox-inline { margin:2px 14px 2px 0; }
         .fpa-obj-levers label { font-size:13px; color:#1f4e5f; }
+        .fpa-obj-mix-all {
+          background:#1f4e5f; color:#fff; border:1px solid #1f4e5f; border-radius:8px;
+          font-weight:650; padding:6px 12px; margin:8px 0 4px; cursor:pointer;
+        }
         .fpa-obj-mix {
-          display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+          display:grid;
+          grid-template-columns:auto minmax(0, 1fr) auto auto;
+          grid-template-areas:'lab moves val btn' 'why why why btn';
+          align-items:center; gap:4px 12px;
           border:1px solid #e6edef; border-radius:8px; padding:8px 10px; margin:6px 0;
           background:#fafcfd;
         }
-        .fpa-obj-mix .mix-lab { font-weight:600; color:#1f4e5f; font-size:13px; min-width:3.5rem; }
-        .fpa-obj-mix .mix-moves { flex:1 1 180px; font-size:13px; color:#0f2f3a; line-height:1.35; }
-        .fpa-obj-mix .mix-val { font-size:12px; color:#5c6b73; white-space:nowrap; }
+        .fpa-obj-mix .mix-lab { grid-area:lab; font-weight:600; color:#1f4e5f; font-size:13px; }
+        .fpa-obj-mix .mix-moves { grid-area:moves; font-size:13px; color:#0f2f3a; line-height:1.35; }
+        .fpa-obj-mix .mix-val { grid-area:val; font-size:12px; color:#5c6b73; white-space:nowrap; }
+        .fpa-obj-mix .mix-why { grid-area:why; display:block; color:#3d4c54; font-size:12.5px; margin:0; }
+        .fpa-obj-mix > button { grid-area:btn; align-self:center; justify-self:end; white-space:nowrap; }
+        @media (max-width: 520px) {
+          .fpa-obj-mix {
+            grid-template-columns:minmax(0, 1fr) auto;
+            grid-template-areas:'lab btn' 'moves moves' 'val val' 'why why';
+          }
+          .fpa-obj-mix .mix-val { white-space:normal; }
+        }
         .fpa-obj { padding:11px 14px; }
         .fpa-obj > p, .fpa-obj .fpa-obj-help { margin:11px 0; line-height:1.55; }
         .fpa-obj-controls {
@@ -32723,7 +32739,7 @@ server <- function(input, output, session) {
         shiny::span(class = "mix-lab", fpa_screen("obj_mix_title", as.character(i))),
         shiny::span(class = "mix-moves", fpa_shiny_obj_move_lab(m$deltas, lv$keys)),
         shiny::span(class = "mix-val", paste0(eur(m$value), " · ", gap_s)),
-        if (nzchar(why)) shiny::tags$span(class = "mix-why", style = "display:block;color:#3d4c54;font-size:12.5px;margin-top:2px;", why),
+        if (nzchar(why)) shiny::tags$span(class = "mix-why", why),
         shiny::tags$button(
           type = "button",
           class = "btn btn-sm",
@@ -32733,7 +32749,15 @@ server <- function(input, output, session) {
         )
       )
     })
-    shiny::tagList(rows)
+    shiny::tagList(
+      shiny::tags$button(
+        type = "button",
+        class = "fpa-obj-mix-all",
+        onclick = "Shiny.setInputValue('obj_apply_all', Date.now(), {priority:'event'})",
+        fpa_screen("obj_apply_all")
+      ),
+      rows
+    )
   })
 
   #' Push solved deltas onto the dials, run the scenario, and append the journal.
@@ -33156,6 +33180,38 @@ server <- function(input, output, session) {
           horizon = horizon, base_fin = base_fin, info = info
         )
       ), error = function(e) obj_note(list(ok = FALSE, text = conditionMessage(e))))
+      screen_busy(FALSE)
+      shiny::removeNotification("fpa-apply")
+    }), 0.05)
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$obj_apply_all, {
+    if (isTRUE(screen_busy())) return()
+    p <- pack()
+    lv <- scenario_levers()
+    mixes <- obj_mixes()
+    if (!isTRUE(p$ok) || is.null(lv) || !length(mixes)) return()
+    target <- suppressWarnings(as.numeric(input$obj_target))
+    metric <- as.character(input$obj_metric %||% "cash_ye")
+    if (!metric %in% FPA_OBJ_METRICS) metric <- "cash_ye"
+    held <- impact_books()
+    info <- if (!is.null(held)) held$info else fpa_shiny_obj_info(p)
+    horizon <- if (!is.null(held)) held$horizon else NULL
+    base_fin <- if (!is.null(held)) list(cash = held$res$cash, pnl = held$res$pnl) else NULL
+    screen_busy(TRUE)
+    shiny::showNotification(fpa_screen("click_busy"), id = "fpa-apply", duration = NULL, type = "message")
+    later::later(function() shiny::withReactiveDomain(session, {
+      tryCatch(shiny::isolate({
+        for (i in seq_along(mixes)) {
+          m <- mixes[[i]]
+          ye <- m$ye_month %||% info$close
+          ok <- obj_commit(
+            p, lv, m$deltas, metric, target, ye, m$value, m$gap, "obj_applied", reset_others = TRUE,
+            horizon = horizon, base_fin = base_fin, info = info
+          )
+          if (!isTRUE(ok)) break
+        }
+      }), error = function(e) obj_note(list(ok = FALSE, text = conditionMessage(e))))
       screen_busy(FALSE)
       shiny::removeNotification("fpa-apply")
     }), 0.05)

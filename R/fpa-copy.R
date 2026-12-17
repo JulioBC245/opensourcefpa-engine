@@ -4573,6 +4573,7 @@ fpa_copy <- list(
     en = "Tested, with no effect toward the target: %s."
   ),
   obj_apply_mix = c(fr = "Ajouter aux scénarios", en = "Add to scenarios"),
+  obj_apply_all = c(fr = "Tout ajouter aux scénarios", en = "Add all to scenarios"),
   obj_mix_title = c(fr = "Mix %s", en = "Mix %s"),
   obj_mix_none = c(
     fr = "Aucun mix atteignable sur la plage des curseurs pour cette cible.",
