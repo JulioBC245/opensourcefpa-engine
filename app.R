@@ -15872,6 +15872,145 @@ ui <- bslib::page_navbar(
     shiny::uiOutput("pnl_scn_pointer")
   ),
   bslib::nav_panel(
+    title = fpa_screen("nav_tab_bs"),
+    value = "Bilan",
+    shiny::tags$style(HTML("
+      .tab-pane:has(.fpa-bs), .tab-pane:has(.fpa-bs-maps) { height:auto !important; overflow:visible !important; }
+      .fpa-bs-picks { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; }
+      .fpa-bs-picks .shiny-input-container { margin-bottom:0; }
+      .fpa-bs-picks select { height:34px; border:1px solid #1f4e5f; border-radius:8px; color:#1f4e5f; font-weight:600; background:#fff; }
+      .fpa-bs-maps { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 12px; }
+      .fpa-bs-maps.is-side { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+      @media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr 1fr; } }
+      @media (max-width: 520px) {
+        .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr; }
+      }
+      .fpa-bs-map-card { border:1px solid #d6e1e5; border-radius:10px; padding:10px 12px 12px; background:#fff; min-width:0; overflow:hidden; }
+      .fpa-bs-map-card h3, .fpa-bs-maps.is-side .fpa-bs-col h3 { margin:0 0 8px; font-size:15px; color:#0f2f3a; }
+      .fpa-bs-maps.is-side .fpa-bs-col { border:1px solid #d6e1e5; border-radius:10px; padding:10px 10px 12px; background:#fff; }
+      .fpa-bs-split { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:start; }
+      .fpa-bs-col { display:flex; flex-direction:column; min-width:0; overflow:hidden; container-type:inline-size; }
+      .fpa-bs-plot { display:block; min-width:0; overflow:hidden; }
+      .fpa-bs-plot.has-tags { display:flex; flex-direction:column; gap:6px; }
+      .fpa-bs-stack { position:relative; height:360px; border-radius:8px; overflow:hidden; }
+      .fpa-bs-col h4 { margin:0 0 6px; font-size:11px; letter-spacing:0.04em; text-transform:uppercase; }
+      .fpa-bs-col.is-asset h4 { color:#1f4e5f; }
+      .fpa-bs-col.is-claim h4 { color:#8c3a3a; }
+      .fpa-bs-block { position:absolute; left:0; right:0; box-sizing:border-box; color:#fff; padding:0; overflow:hidden; display:flex; flex-direction:column; justify-content:center; }
+      .fpa-bs-block b, .fpa-bs-block span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; max-width:100%; }
+      .fpa-bs-block b { font-size:13px; }
+      .fpa-bs-block span { font-size:12px; font-variant-numeric:tabular-nums; }
+      .fpa-bs-tags { position:static; height:auto; min-width:0; overflow:hidden; display:flex; flex-direction:column; gap:2px; }
+      .fpa-bs-tag { position:static; left:auto; right:auto; height:auto; overflow:hidden; display:flex; flex-direction:row; align-items:baseline; gap:6px; max-width:100%; }
+      .fpa-bs-tag-name, .fpa-bs-tag-num { display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; }
+      .fpa-bs-tag-name { font-size:11px; font-weight:700; color:#0f2f3a; flex:0 1 auto; }
+      .fpa-bs-tag-num { font-size:10.5px; color:#3d4c54; font-variant-numeric:tabular-nums; flex:0 0 auto; }
+      .fpa-bs-tag i { width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:4px; vertical-align:baseline; }
+      @media (max-width: 520px) {
+        .fpa-bs-tag { flex-direction:column; align-items:flex-start; gap:0; }
+        .fpa-bs-tag-name, .fpa-bs-tag-num { max-width:100%; }
+      }
+      @container (min-width: 380px) {
+        .fpa-bs-plot.has-tags.tags-left { display:grid; grid-template-columns:136px minmax(0,1fr); gap:6px; align-items:start; }
+        .fpa-bs-plot.has-tags.tags-right { display:grid; grid-template-columns:minmax(0,1fr) 136px; gap:6px; align-items:start; }
+        .fpa-bs-plot.has-tags.tags-left .fpa-bs-tags { grid-column:1; grid-row:1; }
+        .fpa-bs-plot.has-tags.tags-left .fpa-bs-stack { grid-column:2; grid-row:1; }
+        .fpa-bs-plot.has-tags.tags-right .fpa-bs-stack { grid-column:1; grid-row:1; }
+        .fpa-bs-plot.has-tags.tags-right .fpa-bs-tags { grid-column:2; grid-row:1; }
+        .fpa-bs-plot.has-tags .fpa-bs-tags { position:relative; height:360px; display:block; }
+        .fpa-bs-plot.has-tags .fpa-bs-tag { position:absolute; left:0; right:0; height:32px; flex-direction:column; align-items:stretch; gap:0; }
+      }
+      .fpa-bs-top { margin:0 0 12px; border:1px solid #d6e1e5; border-radius:10px; background:#fff; }
+      .fpa-bs-top > summary { cursor:pointer; padding:12px 14px; font-weight:700; color:#0f2f3a; }
+      .fpa-bs-top ol { margin:0; padding:0 14px 12px 36px; }
+      .fpa-bs-top li { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:14px; color:#0f2f3a; }
+      .fpa-bs-swatch { width:14px; height:14px; border-radius:3px; flex:0 0 14px; display:inline-block; }
+      .fpa-bs-top-side { color:#6b7c84; }
+      .fpa-bs-top-move { margin-left:auto; font-variant-numeric:tabular-nums; }
+      .fpa-bs-cmp-lead { margin:0 0 8px; color:#0f2f3a; font-size:14px; font-weight:600; line-height:1.45; }
+      .fpa-bs-cmp-note { margin:8px 0 0; color:#3d4c54; font-size:12.5px; line-height:1.4; }
+      .fpa-bs-diff { overflow:auto; max-height:70vh; border:1px solid #d6e1e5; border-radius:10px; background:#fff; }
+      .fpa-bs-diff table { border-collapse:separate; border-spacing:0; width:100%; min-width:920px; font-size:13px; }
+      .fpa-bs-diff th, .fpa-bs-diff td { padding:10px 10px; white-space:nowrap; vertical-align:middle; }
+      .fpa-bs-diff thead th { position:sticky; top:0; z-index:2; background:#1f4e5f; color:#fff; font-weight:600; font-size:12px; text-align:right; }
+      .fpa-bs-diff thead th:first-child, .fpa-bs-diff thead th:nth-child(2),
+      .fpa-bs-diff td:first-child, .fpa-bs-diff td:nth-child(2) { text-align:left; }
+      .fpa-bs-diff td { text-align:right; font-variant-numeric:tabular-nums; color:#1a2b32; }
+      .fpa-bs-diff td.is-abs { color:#6b7c84; }
+      .fpa-bs-diff tbody tr:nth-child(even) td { background:#f6f9fa; }
+      .fpa-bs-diff tr.is-total td { font-weight:700; border-top:1px solid #c5d5da; background:#fff; color:#0f2f3a; }
+      .fpa-bs-var { min-width:108px; }
+      .fpa-bs-var-txt { display:block; line-height:1.25; margin:0 0 5px; }
+      .fpa-bs-var-track { display:block; height:6px; background:#e6edef; border-radius:3px; overflow:hidden; }
+      .fpa-bs-var-bar { display:block; height:6px; background:#c5d0d4; border-radius:3px; }
+      .fpa-bs-var.is-1 { color:#9aa7ad; }
+      .fpa-bs-var.is-2 { color:#5c6b73; }
+      .fpa-bs-var.is-3 { color:#3d4c54; }
+      .fpa-bs-var.is-4 { color:#0f2f3a; font-weight:700; }
+      .fpa-bs-var.is-2 .fpa-bs-var-bar { background:#b7c4c9; }
+      .fpa-bs-var.is-3 .fpa-bs-var-bar { background:#8ea0a6; }
+      .fpa-bs-var.is-4 .fpa-bs-var-bar { background:#5c6b73; }
+      .fpa-bs-diff p { margin:8px 10px 10px; color:#3d4c54; }
+      .fpa-bs { overflow:auto; max-height:72vh; border:1px solid #d6e1e5; border-radius:10px; background:#fff; }
+      .fpa-bs table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-size:13px; }
+      .fpa-bs th, .fpa-bs td { padding:7px 10px; white-space:nowrap; }
+      .fpa-bs thead th {
+        position:sticky; top:0; z-index:2; background:#1f4e5f; color:#fff;
+        font-weight:600; font-size:12px; text-align:right;
+      }
+      .fpa-bs thead th:first-child, .fpa-bs tbody th {
+        position:sticky; left:0; z-index:3; text-align:left; background:#fff; color:#1a2b32;
+        font-weight:600; min-width:180px; box-shadow:1px 0 0 #e6edef;
+      }
+      .fpa-bs thead th:first-child { z-index:4; background:#1f4e5f; color:#fff; }
+      .fpa-bs td { text-align:right; font-variant-numeric:tabular-nums; min-width:76px; }
+      .fpa-bs tr.fpa-pnl-total th, .fpa-bs tr.fpa-pnl-total td { font-weight:700; border-top:1px solid #c5d5da; }
+      .fpa-bs tr.fpa-bs-section th {
+        position:static; left:auto; z-index:1; background:#e6f1f4; color:#1f4e5f;
+        font-size:11px; letter-spacing:0.04em; text-transform:uppercase; box-shadow:none;
+      }
+      .fpa-bs p { margin:8px 10px 10px; color:#3d4c54; line-height:1.4; }
+    ")),
+    shiny::uiOutput("bs_check"),
+    shiny::div(
+      class = "fpa-stmt-modes",
+      shiny::radioButtons(
+        "bs_shape", NULL,
+        choices = stats::setNames(c("treemap", "table"), c(fpa_screen("stmt_treemap"), fpa_screen("stmt_table"))),
+        selected = "treemap", inline = TRUE
+      ),
+      shiny::conditionalPanel(
+        "input.bs_shape == 'treemap'",
+        shiny::radioButtons(
+          "bs_map_order", NULL,
+          choices = stats::setNames(
+            c("date", "side"),
+            c(fpa_screen("bs_map_order_date"), fpa_screen("bs_map_order_side"))
+          ),
+          selected = "date", inline = TRUE
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.bs_shape == 'table'",
+        shiny::radioButtons(
+          "bs_mode", NULL,
+          choices = stats::setNames(c("abs", "pct", "pop"), c(fpa_screen("stmt_abs"), fpa_screen("stmt_pct"), fpa_screen("stmt_pop"))),
+          selected = "abs", inline = TRUE
+        )
+      ),
+      shiny::conditionalPanel(
+        "input.bs_shape == 'treemap'",
+        shiny::uiOutput("bs_tm_period")
+      ),
+      shiny::uiOutput("bs_opfin_ctrls")
+    ),
+    shiny::conditionalPanel("input.bs_shape == 'table'", fpa_scn_host("bstable", shiny::uiOutput("bs_table"))),
+    shiny::conditionalPanel(
+      "input.bs_shape == 'treemap'",
+      fpa_scn_host("tree", shiny::uiOutput("bs_maps"))
+    )
+  ),
+  bslib::nav_panel(
     title = fpa_screen("health_lab_cash"),
     value = "Trésorerie",
     shiny::tags$style(HTML("
@@ -17167,145 +17306,6 @@ ui <- bslib::page_navbar(
       )
       ),
       NULL
-    )
-  ),
-  bslib::nav_panel(
-    title = fpa_screen("nav_tab_bs"),
-    value = "Bilan",
-    shiny::tags$style(HTML("
-      .tab-pane:has(.fpa-bs), .tab-pane:has(.fpa-bs-maps) { height:auto !important; overflow:visible !important; }
-      .fpa-bs-picks { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; }
-      .fpa-bs-picks .shiny-input-container { margin-bottom:0; }
-      .fpa-bs-picks select { height:34px; border:1px solid #1f4e5f; border-radius:8px; color:#1f4e5f; font-weight:600; background:#fff; }
-      .fpa-bs-maps { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:0 0 12px; }
-      .fpa-bs-maps.is-side { grid-template-columns:repeat(4, minmax(0, 1fr)); }
-      @media (max-width: 1100px) { .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr 1fr; } }
-      @media (max-width: 520px) {
-        .fpa-bs-maps, .fpa-bs-maps.is-side { grid-template-columns:1fr; }
-      }
-      .fpa-bs-map-card { border:1px solid #d6e1e5; border-radius:10px; padding:10px 12px 12px; background:#fff; min-width:0; overflow:hidden; }
-      .fpa-bs-map-card h3, .fpa-bs-maps.is-side .fpa-bs-col h3 { margin:0 0 8px; font-size:15px; color:#0f2f3a; }
-      .fpa-bs-maps.is-side .fpa-bs-col { border:1px solid #d6e1e5; border-radius:10px; padding:10px 10px 12px; background:#fff; }
-      .fpa-bs-split { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:start; }
-      .fpa-bs-col { display:flex; flex-direction:column; min-width:0; overflow:hidden; container-type:inline-size; }
-      .fpa-bs-plot { display:block; min-width:0; overflow:hidden; }
-      .fpa-bs-plot.has-tags { display:flex; flex-direction:column; gap:6px; }
-      .fpa-bs-stack { position:relative; height:360px; border-radius:8px; overflow:hidden; }
-      .fpa-bs-col h4 { margin:0 0 6px; font-size:11px; letter-spacing:0.04em; text-transform:uppercase; }
-      .fpa-bs-col.is-asset h4 { color:#1f4e5f; }
-      .fpa-bs-col.is-claim h4 { color:#8c3a3a; }
-      .fpa-bs-block { position:absolute; left:0; right:0; box-sizing:border-box; color:#fff; padding:0; overflow:hidden; display:flex; flex-direction:column; justify-content:center; }
-      .fpa-bs-block b, .fpa-bs-block span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; max-width:100%; }
-      .fpa-bs-block b { font-size:13px; }
-      .fpa-bs-block span { font-size:12px; font-variant-numeric:tabular-nums; }
-      .fpa-bs-tags { position:static; height:auto; min-width:0; overflow:hidden; display:flex; flex-direction:column; gap:2px; }
-      .fpa-bs-tag { position:static; left:auto; right:auto; height:auto; overflow:hidden; display:flex; flex-direction:row; align-items:baseline; gap:6px; max-width:100%; }
-      .fpa-bs-tag-name, .fpa-bs-tag-num { display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; }
-      .fpa-bs-tag-name { font-size:11px; font-weight:700; color:#0f2f3a; flex:0 1 auto; }
-      .fpa-bs-tag-num { font-size:10.5px; color:#3d4c54; font-variant-numeric:tabular-nums; flex:0 0 auto; }
-      .fpa-bs-tag i { width:8px; height:8px; border-radius:2px; display:inline-block; margin-right:4px; vertical-align:baseline; }
-      @media (max-width: 520px) {
-        .fpa-bs-tag { flex-direction:column; align-items:flex-start; gap:0; }
-        .fpa-bs-tag-name, .fpa-bs-tag-num { max-width:100%; }
-      }
-      @container (min-width: 380px) {
-        .fpa-bs-plot.has-tags.tags-left { display:grid; grid-template-columns:136px minmax(0,1fr); gap:6px; align-items:start; }
-        .fpa-bs-plot.has-tags.tags-right { display:grid; grid-template-columns:minmax(0,1fr) 136px; gap:6px; align-items:start; }
-        .fpa-bs-plot.has-tags.tags-left .fpa-bs-tags { grid-column:1; grid-row:1; }
-        .fpa-bs-plot.has-tags.tags-left .fpa-bs-stack { grid-column:2; grid-row:1; }
-        .fpa-bs-plot.has-tags.tags-right .fpa-bs-stack { grid-column:1; grid-row:1; }
-        .fpa-bs-plot.has-tags.tags-right .fpa-bs-tags { grid-column:2; grid-row:1; }
-        .fpa-bs-plot.has-tags .fpa-bs-tags { position:relative; height:360px; display:block; }
-        .fpa-bs-plot.has-tags .fpa-bs-tag { position:absolute; left:0; right:0; height:32px; flex-direction:column; align-items:stretch; gap:0; }
-      }
-      .fpa-bs-top { margin:0 0 12px; border:1px solid #d6e1e5; border-radius:10px; background:#fff; }
-      .fpa-bs-top > summary { cursor:pointer; padding:12px 14px; font-weight:700; color:#0f2f3a; }
-      .fpa-bs-top ol { margin:0; padding:0 14px 12px 36px; }
-      .fpa-bs-top li { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:14px; color:#0f2f3a; }
-      .fpa-bs-swatch { width:14px; height:14px; border-radius:3px; flex:0 0 14px; display:inline-block; }
-      .fpa-bs-top-side { color:#6b7c84; }
-      .fpa-bs-top-move { margin-left:auto; font-variant-numeric:tabular-nums; }
-      .fpa-bs-cmp-lead { margin:0 0 8px; color:#0f2f3a; font-size:14px; font-weight:600; line-height:1.45; }
-      .fpa-bs-cmp-note { margin:8px 0 0; color:#3d4c54; font-size:12.5px; line-height:1.4; }
-      .fpa-bs-diff { overflow:auto; max-height:70vh; border:1px solid #d6e1e5; border-radius:10px; background:#fff; }
-      .fpa-bs-diff table { border-collapse:separate; border-spacing:0; width:100%; min-width:920px; font-size:13px; }
-      .fpa-bs-diff th, .fpa-bs-diff td { padding:10px 10px; white-space:nowrap; vertical-align:middle; }
-      .fpa-bs-diff thead th { position:sticky; top:0; z-index:2; background:#1f4e5f; color:#fff; font-weight:600; font-size:12px; text-align:right; }
-      .fpa-bs-diff thead th:first-child, .fpa-bs-diff thead th:nth-child(2),
-      .fpa-bs-diff td:first-child, .fpa-bs-diff td:nth-child(2) { text-align:left; }
-      .fpa-bs-diff td { text-align:right; font-variant-numeric:tabular-nums; color:#1a2b32; }
-      .fpa-bs-diff td.is-abs { color:#6b7c84; }
-      .fpa-bs-diff tbody tr:nth-child(even) td { background:#f6f9fa; }
-      .fpa-bs-diff tr.is-total td { font-weight:700; border-top:1px solid #c5d5da; background:#fff; color:#0f2f3a; }
-      .fpa-bs-var { min-width:108px; }
-      .fpa-bs-var-txt { display:block; line-height:1.25; margin:0 0 5px; }
-      .fpa-bs-var-track { display:block; height:6px; background:#e6edef; border-radius:3px; overflow:hidden; }
-      .fpa-bs-var-bar { display:block; height:6px; background:#c5d0d4; border-radius:3px; }
-      .fpa-bs-var.is-1 { color:#9aa7ad; }
-      .fpa-bs-var.is-2 { color:#5c6b73; }
-      .fpa-bs-var.is-3 { color:#3d4c54; }
-      .fpa-bs-var.is-4 { color:#0f2f3a; font-weight:700; }
-      .fpa-bs-var.is-2 .fpa-bs-var-bar { background:#b7c4c9; }
-      .fpa-bs-var.is-3 .fpa-bs-var-bar { background:#8ea0a6; }
-      .fpa-bs-var.is-4 .fpa-bs-var-bar { background:#5c6b73; }
-      .fpa-bs-diff p { margin:8px 10px 10px; color:#3d4c54; }
-      .fpa-bs { overflow:auto; max-height:72vh; border:1px solid #d6e1e5; border-radius:10px; background:#fff; }
-      .fpa-bs table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-size:13px; }
-      .fpa-bs th, .fpa-bs td { padding:7px 10px; white-space:nowrap; }
-      .fpa-bs thead th {
-        position:sticky; top:0; z-index:2; background:#1f4e5f; color:#fff;
-        font-weight:600; font-size:12px; text-align:right;
-      }
-      .fpa-bs thead th:first-child, .fpa-bs tbody th {
-        position:sticky; left:0; z-index:3; text-align:left; background:#fff; color:#1a2b32;
-        font-weight:600; min-width:180px; box-shadow:1px 0 0 #e6edef;
-      }
-      .fpa-bs thead th:first-child { z-index:4; background:#1f4e5f; color:#fff; }
-      .fpa-bs td { text-align:right; font-variant-numeric:tabular-nums; min-width:76px; }
-      .fpa-bs tr.fpa-pnl-total th, .fpa-bs tr.fpa-pnl-total td { font-weight:700; border-top:1px solid #c5d5da; }
-      .fpa-bs tr.fpa-bs-section th {
-        position:static; left:auto; z-index:1; background:#e6f1f4; color:#1f4e5f;
-        font-size:11px; letter-spacing:0.04em; text-transform:uppercase; box-shadow:none;
-      }
-      .fpa-bs p { margin:8px 10px 10px; color:#3d4c54; line-height:1.4; }
-    ")),
-    shiny::uiOutput("bs_check"),
-    shiny::div(
-      class = "fpa-stmt-modes",
-      shiny::radioButtons(
-        "bs_shape", NULL,
-        choices = stats::setNames(c("treemap", "table"), c(fpa_screen("stmt_treemap"), fpa_screen("stmt_table"))),
-        selected = "treemap", inline = TRUE
-      ),
-      shiny::conditionalPanel(
-        "input.bs_shape == 'treemap'",
-        shiny::radioButtons(
-          "bs_map_order", NULL,
-          choices = stats::setNames(
-            c("date", "side"),
-            c(fpa_screen("bs_map_order_date"), fpa_screen("bs_map_order_side"))
-          ),
-          selected = "date", inline = TRUE
-        )
-      ),
-      shiny::conditionalPanel(
-        "input.bs_shape == 'table'",
-        shiny::radioButtons(
-          "bs_mode", NULL,
-          choices = stats::setNames(c("abs", "pct", "pop"), c(fpa_screen("stmt_abs"), fpa_screen("stmt_pct"), fpa_screen("stmt_pop"))),
-          selected = "abs", inline = TRUE
-        )
-      ),
-      shiny::conditionalPanel(
-        "input.bs_shape == 'treemap'",
-        shiny::uiOutput("bs_tm_period")
-      ),
-      shiny::uiOutput("bs_opfin_ctrls")
-    ),
-    shiny::conditionalPanel("input.bs_shape == 'table'", fpa_scn_host("bstable", shiny::uiOutput("bs_table"))),
-    shiny::conditionalPanel(
-      "input.bs_shape == 'treemap'",
-      fpa_scn_host("tree", shiny::uiOutput("bs_maps"))
     )
   ),
   bslib::nav_item(
