@@ -5051,6 +5051,15 @@ fpa_copy <- list(
   ),
   stmt_table = c(fr = "Tableau", en = "Table"),
   stmt_waterfall = c(fr = "Cascade", en = "Waterfall"),
+  stmt_curves = c(fr = "Courbes", en = "Curves"),
+  stmt_curve_note = c(
+    fr = "Chaque ligne a sa propre échelle, avec une marge d'environ 12 %. Un point creux est un mois ouvert. Le survol donne le chiffre du tableau et l'écart en % avec la colonne d'avant.",
+    en = "Each line has its own scale, with about 12% of room at each end. A hollow dot is an open month. Hover shows the table figure and the percent change from the previous column."
+  ),
+  stmt_curve_vs = c(
+    fr = "%s vs le mois précédent",
+    en = "%s vs the previous month"
+  ),
   stmt_treemap = c(fr = "Carte", en = "Treemap"),
   stmt_abs = c(fr = "Montant", en = "Amount"),
   stmt_pct = c(fr = "% du total", en = "% of total"),
