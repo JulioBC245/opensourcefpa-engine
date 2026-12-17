@@ -1929,8 +1929,19 @@ fpa_copy <- list(
     en = "The chart follows the table period: from %s to %s. Each year starts again from zero in January. The budget is drawn only on months that have one."
   ),
   pnl_cone_closed_note = c(
-    fr = "Les exercices clos %s ne sont connus qu'en total annuel. Cochez-en un pour voir, en pointillés, où l'année s'était terminée.",
-    en = "The closed years %s are known only as annual totals. Tick one to see, dotted, where that year ended."
+    fr = "Les exercices clos %s ne sont connus qu'en total annuel. Cochez-en un pour voir le rythme linéaire, en tirets, de zéro en janvier jusqu'au total de décembre.",
+    en = "The closed years %s are known only as annual totals. Tick one to see the linear pace, dashed, from zero in January to the December total."
+  ),
+  pnl_cone_pace_name = c(fr = "Rythme %s", en = "Pace %s"),
+  pnl_cone_pace_tip = c(
+    fr = "Rythme linéaire %s (total annuel seulement)",
+    en = "Linear pace %s (annual total only)"
+  ),
+  pnl_cone_pace_label = c(fr = "%s · %s", en = "%s · %s"),
+  pnl_cone_forecast_name = c(fr = "%s · prévision", en = "%s · forecast"),
+  pnl_cone_forecast_tip = c(
+    fr = "Prévision %s : %s EUR cumulés",
+    en = "Forecast %s: %s EUR cumulative"
   ),
   pnl_cone_closed_ref = c(fr = "Total %s (exercice clos)", en = "Total %s (closed year)"),
   pnl_cone_closed_ref_tip = c(
