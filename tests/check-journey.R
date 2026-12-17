@@ -50,12 +50,21 @@ check("the three statements sit together, in order, under one continuous heading
         grepl("Les 3 états financiers", bits[[3]], fixed = TRUE) &&
         grepl("en continu", bits[[3]], fixed = TRUE) &&
         ord(bits[[3]]))
-check("Impact sits in Décider, beside Scénarios and Simulations",
+build_pos <- vapply(
+  c("Cartographie", "Drivers", "Scénarios"),
+  function(k) regexpr(k, bits[[2]], fixed = TRUE),
+  integer(1)
+)
+check("Scénarios sits in Construire, under Cartographie and Drivers",
       length(bits) >= 5L &&
-        !grepl("Impact", bits[[3]], fixed = TRUE) &&
-        grepl("Scénarios", bits[[4]], fixed = TRUE) &&
+        all(build_pos > 0L) && !is.unsorted(build_pos) &&
+        !grepl("Scénarios", bits[[4]], fixed = TRUE) &&
+        !grepl("Simulations", bits[[2]], fixed = TRUE))
+check("Décider keeps Simulations and Impact",
+      !grepl("Impact", bits[[3]], fixed = TRUE) &&
         grepl("Simulations", bits[[4]], fixed = TRUE) &&
-        grepl("Impact", bits[[4]], fixed = TRUE))
+        grepl("Impact", bits[[4]], fixed = TRUE) &&
+        !grepl("Cartographie", bits[[4]], fixed = TRUE))
 check("the page draws four neighbourhoods and the step bar",
       grepl("journey-1-construire.jpg", busy, fixed = TRUE) &&
         grepl("journey-4-cloturer.jpg", busy, fixed = TRUE) &&
