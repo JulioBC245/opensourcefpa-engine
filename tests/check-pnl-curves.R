@@ -26,12 +26,16 @@ check("Courbes is the third toggle and open months are dashed hollow dots",
       grepl("stmt_curves", src, fixed = TRUE) &&
       grepl("stroke-dasharray", src, fixed = TRUE) &&
       grepl("dot is-open", src, fixed = TRUE))
-check("segments take the slope colour, with a dotted grid and one solid baseline",
-      grepl("#1f4d3a", src, fixed = TRUE) &&
-      grepl("#8c3a3a", src, fixed = TRUE) &&
-      grepl("class = \"guide\"", src, fixed = TRUE) &&
-      grepl("class = \"base\"", src, fixed = TRUE) &&
+check("segments use the clear slope colours and a thicker stroke",
+      grepl("return(\"#16a34a\")", src, fixed = TRUE) &&
+      grepl("return(\"#94a3b8\")", src, fixed = TRUE) &&
+      grepl("\"#dc2626\"", src, fixed = TRUE) &&
+      grepl("stroke = slope_col(v[[j]], v[[j + 1L]]), `stroke-width` = \"2.4\"", src, fixed = TRUE) &&
       !grepl("class = \"zero\"", src, fixed = TRUE))
+check("guides and the baseline are dark enough to read",
+      grepl("stroke = \"#cbd5e1\", `stroke-width` = \"1\"", src, fixed = TRUE) &&
+      grepl("`stroke-dasharray` = \"2 3\"", src, fixed = TRUE) &&
+      grepl("stroke = \"#64748b\", `stroke-width` = \"1.2\"", src, fixed = TRUE))
 check("the open month header is pale amber with dark text",
       grepl("th.is-fc { background:#f6e7c4 !important; color:#1a2b32 !important; }", src, fixed = TRUE))
 check("app.R parses", isTRUE(tryCatch({ parse("app.R"); TRUE }, error = function(e) FALSE)))
