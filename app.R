@@ -9855,7 +9855,8 @@ fpa_shiny_bs_headline <- function(bs) {
 }
 
 fpa_shiny_bs_grid <- function(bs, status = NULL, mode = "abs",
-                              nature = character(0), show_op_fin = FALSE, scope = "all") {
+                              nature = character(0), show_op_fin = FALSE, scope = "all",
+                              shown = NULL, config = NULL) {
   if (is.null(bs) || !nrow(bs)) return(shiny::tags$p("Pas de bilan."))
   mode <- as.character(mode %||% "abs")
   if (!mode %in% c("abs", "pct", "pop")) mode <- "abs"
@@ -9864,7 +9865,9 @@ fpa_shiny_bs_grid <- function(bs, status = NULL, mode = "abs",
   assets <- intersect(assets, names(bs))
   claims <- intersect(claims, names(bs))
   months <- as.character(bs$periode)
-  shown <- if (length(months) > 12L) tail(months, 12) else months
+  asked <- as.character(shown %||% character())
+  asked <- asked[asked %in% months]
+  shown <- if (length(asked)) months[months %in% asked] else fpa_bs_table_months(months, "exercise", config = config, status = status)
   forecast <- character()
   if (!is.null(status) && nrow(status) && all(c("periode", "status") %in% names(status))) {
     forecast <- as.character(status$periode)[as.character(status$status) == "forecast"]
@@ -9984,7 +9987,12 @@ fpa_shiny_bs_grid <- function(bs, status = NULL, mode = "abs",
         " "
       ) else NULL,
       if (isTRUE(show_op_fin)) paste0(" ", fpa_screen("stmt_opfin_note")) else "",
-      if (length(months) > length(shown)) paste0(" ", fpa_screen("bs_window")) else "",
+      " ",
+      {
+        idx <- match(shown, months)
+        contig <- length(shown) <= 1L || all(diff(idx) == 1L)
+        if (contig) fpa_screen("bs_cols_span", length(shown), fpa_ym_fr(shown[[1]]), fpa_ym_fr(shown[[length(shown)]])) else fpa_screen("bs_cols_pick", length(shown))
+      },
       if (length(hidden)) paste0(" ", fpa_screen("bs_hidden", paste(vapply(hidden, fpa_shiny_bs_name, character(1)), collapse = ", "))) else ""
     )
   )
@@ -15970,6 +15978,21 @@ ui <- bslib::page_navbar(
         font-size:11px; letter-spacing:0.04em; text-transform:uppercase; box-shadow:none;
       }
       .fpa-bs p { margin:8px 10px 10px; color:#3d4c54; line-height:1.4; }
+      .fpa-bs-cols { margin:0 0 10px; }
+      .fpa-bs-presets { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+      .fpa-bs-pre {
+        background:#fff; color:#1f4e5f; border:1px solid #1f4e5f; border-radius:8px;
+        font-weight:650; font-size:13px; padding:4px 10px;
+      }
+      .fpa-bs-pre:hover, .fpa-bs-pre:focus { background:#e6f1f4; color:#1f4e5f; }
+      .fpa-bs-cols .irs--shiny .irs-bar, .fpa-bs-cols .irs--shiny .irs-handle > i:first-child,
+      .fpa-bs-cols .irs--shiny .irs-from, .fpa-bs-cols .irs--shiny .irs-to { background:#1f4e5f; }
+      .fpa-bs-cols select { height:34px; border:1px solid #1f4e5f; border-radius:8px; color:#1f4e5f; font-weight:600; background:#fff; max-width:280px; }
+      .fpa-bs-chips { display:flex; flex-wrap:wrap; gap:4px; max-height:96px; overflow:auto; margin:6px 0 0; }
+      .fpa-bs-chip {
+        background:#fff; color:#1f4e5f; border:1px solid #1f4e5f; border-radius:8px;
+        font-size:12px; font-weight:650; padding:2px 8px; cursor:pointer;
+      }
     ")),
     shiny::uiOutput("bs_check"),
     shiny::div(
@@ -15996,7 +16019,9 @@ ui <- bslib::page_navbar(
           "bs_mode", NULL,
           choices = stats::setNames(c("abs", "pct", "pop"), c(fpa_screen("stmt_abs"), fpa_screen("stmt_pct"), fpa_screen("stmt_pop"))),
           selected = "abs", inline = TRUE
-        )
+        ),
+        shiny::uiOutput("bs_cols_ui"),
+        shiny::uiOutput("bs_col_chips")
       ),
       shiny::conditionalPanel(
         "input.bs_shape == 'treemap'",
@@ -29580,6 +29605,135 @@ server <- function(input, output, session) {
     fpa_shiny_opfin_controls("bs")
   })
 
+  bs_table_months <- function() {
+    bs <- bs_view()
+    if (is.null(bs) || !nrow(bs)) return(character())
+    m <- as.character(bs$periode)
+    m[nzchar(m)]
+  }
+  bs_period_key <- shiny::reactive(paste(bs_table_months(), collapse = "\n"))
+  bs_shown <- shiny::reactiveVal(NULL)
+  bs_span_hold <- shiny::reactiveVal(FALSE)
+  bs_apply_pick <- function(pick) {
+    months <- shiny::isolate(bs_table_months())
+    pick <- months[months %in% as.character(pick)]
+    if (!length(pick)) return(invisible(NULL))
+    bs_shown(pick)
+    bs_span_hold(TRUE)
+    shiny::updateSliderInput(
+      session, "bs_span",
+      value = c(match(pick[[1]], months), match(pick[[length(pick)]], months))
+    )
+    later::later(function() bs_span_hold(FALSE), 0.4)
+    invisible(pick)
+  }
+
+  output$bs_cols_ui <- shiny::renderUI({
+    key <- bs_period_key()
+    months <- strsplit(key, "\n", fixed = TRUE)[[1]]
+    if (!length(months) || !nzchar(months[[1]])) return(NULL)
+    def <- fpa_bs_table_months(
+      months, "exercise",
+      config = shiny::isolate(pack()$config),
+      status = shiny::isolate(pack()$finance$period_status)
+    )
+    i1 <- match(def[[1]], months)
+    i2 <- match(def[[length(def)]], months)
+    if (is.na(i1)) i1 <- 1L
+    if (is.na(i2)) i2 <- length(months)
+    labs <- vapply(months, fpa_ym_fr, character(1))
+    shiny::tags$div(
+      class = "fpa-bs-cols",
+      shiny::tags$div(
+        class = "fpa-bs-presets",
+        shiny::actionButton("bs_pre_exercise", fpa_screen("bs_preset_exercise"), class = "btn fpa-bs-pre"),
+        shiny::actionButton("bs_pre_around", fpa_screen("bs_preset_around"), class = "btn fpa-bs-pre"),
+        shiny::actionButton("bs_pre_closes", fpa_screen("bs_preset_closes"), class = "btn fpa-bs-pre"),
+        shiny::actionButton("bs_pre_pair", fpa_screen("bs_preset_pair"), class = "btn fpa-bs-pre")
+      ),
+      shiny::sliderInput("bs_span", fpa_screen("bs_span"), min = 1L, max = length(months), value = c(i1, i2), step = 1L, width = "100%"),
+      shiny::selectInput(
+        "bs_add_month", fpa_screen("bs_add_month"),
+        choices = stats::setNames(c("", months), c("\u2014", labs)),
+        selected = "", selectize = FALSE
+      )
+    )
+  })
+
+  output$bs_col_chips <- shiny::renderUI({
+    key <- bs_period_key()
+    months <- strsplit(key, "\n", fixed = TRUE)[[1]]
+    cur <- bs_shown()
+    shown <- if (is.null(cur)) {
+      fpa_bs_table_months(
+        months, "exercise",
+        config = shiny::isolate(pack()$config),
+        status = shiny::isolate(pack()$finance$period_status)
+      )
+    } else {
+      months[months %in% as.character(cur)]
+    }
+    if (!length(shown)) return(NULL)
+    shiny::tags$div(
+      class = "fpa-bs-chips",
+      lapply(shown, function(m) {
+        shiny::tags$button(
+          type = "button", class = "fpa-bs-chip",
+          onclick = sprintf("Shiny.setInputValue('bs_drop_month', {m:'%s', t:Date.now()}, {priority:'event'})", m),
+          paste0(fpa_ym_fr(m), " \u00d7")
+        )
+      })
+    )
+  })
+
+  shiny::observeEvent(input$bs_span, {
+    if (isTRUE(bs_span_hold())) return()
+    months <- shiny::isolate(bs_table_months())
+    i <- suppressWarnings(as.integer(input$bs_span))
+    if (length(i) != 2L || !length(months) || any(is.na(i))) return()
+    a <- months[[max(1L, min(i[[1]], length(months)))]]
+    b <- months[[max(1L, min(i[[2]], length(months)))]]
+    bs_shown(fpa_bs_table_months(months, "range", pair = c(a, b)))
+  }, ignoreInit = TRUE)
+
+  shiny::observeEvent(input$bs_pre_exercise, {
+    months <- shiny::isolate(bs_table_months())
+    bs_apply_pick(fpa_bs_table_months(months, "exercise", config = pack()$config, status = pack()$finance$period_status))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$bs_pre_around, {
+    months <- shiny::isolate(bs_table_months())
+    bs_apply_pick(fpa_bs_table_months(months, "around"))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$bs_pre_closes, {
+    months <- shiny::isolate(bs_table_months())
+    bs_apply_pick(fpa_bs_table_months(months, "closes", config = pack()$config))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$bs_pre_pair, {
+    months <- shiny::isolate(bs_table_months())
+    pair <- c(as.character(input$bs_cmp_a %||% ""), as.character(input$bs_cmp_b %||% ""))
+    bs_apply_pick(fpa_bs_table_months(months, "pair", pair = pair, config = pack()$config, status = pack()$finance$period_status))
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$bs_add_month, {
+    m <- as.character(input$bs_add_month %||% "")
+    if (!nzchar(m)) return()
+    months <- shiny::isolate(bs_table_months())
+    cur <- bs_shown()
+    if (is.null(cur)) cur <- fpa_bs_table_months(months, "exercise", config = pack()$config, status = pack()$finance$period_status)
+    bs_shown(months[months %in% unique(c(as.character(cur), m))])
+    shiny::updateSelectInput(session, "bs_add_month", selected = "")
+  }, ignoreInit = TRUE)
+  shiny::observeEvent(input$bs_drop_month, {
+    got <- input$bs_drop_month
+    m <- if (is.list(got)) as.character(got$m %||% "") else as.character(got %||% "")
+    if (!nzchar(m)) return()
+    months <- shiny::isolate(bs_table_months())
+    cur <- bs_shown()
+    if (is.null(cur)) cur <- fpa_bs_table_months(months, "exercise", config = pack()$config, status = pack()$finance$period_status)
+    nxt <- setdiff(as.character(cur), m)
+    if (!length(nxt)) return()
+    bs_shown(months[months %in% nxt])
+  }, ignoreInit = TRUE)
+
   output$bs_table <- shiny::renderUI({
     bs <- bs_view()
     if (is.null(bs) || !nrow(bs)) return(shiny::tags$p("Pas de bilan."))
@@ -29589,7 +29743,8 @@ server <- function(input, output, session) {
     scope <- if (length(nature) > 0L) as.character(input$bs_op_fin_scope %||% "all") else "all"
     fpa_shiny_bs_grid(
       bs, pack()$finance$period_status, input$bs_mode,
-      nature = nature, show_op_fin = show, scope = scope
+      nature = nature, show_op_fin = show, scope = scope,
+      shown = bs_shown(), config = cfg
     )
   })
 
