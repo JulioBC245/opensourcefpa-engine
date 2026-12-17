@@ -15474,7 +15474,7 @@ ui <- bslib::page_navbar(
     ),
     shiny::conditionalPanel(
       "input.synth_hero_mode == 'cash' || input.synth_hero_mode == null",
-      fpa_scn_host("cashline", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_cash_line", height = "560px") else shiny::plotOutput("plot_cash_line", height = "560px")),
+      fpa_scn_host("cashline", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_cash_line", height = "440px") else shiny::plotOutput("plot_cash_line", height = "440px")),
       shiny::tags$p(class = "fpa-bs-cmp-note", fpa_screen("synth_cash_marks")),
       shiny::uiOutput("synth_cash_closed"),
       shiny::div(
@@ -15969,7 +15969,7 @@ ui <- bslib::page_navbar(
         -webkit-overflow-scrolling:touch;
       }
       #pnl_cone, #pnl_cone .html-widget, #pnl_cone .js-plotly-plot, #pnl_cone .plot-container {
-        height: 540px !important; min-height: 540px !important; flex: 0 0 540px !important;
+        height: 400px !important; min-height: 400px !important; flex: 0 0 400px !important;
         width: 100% !important; max-width: 100% !important; overflow: visible !important;
       }
       .fpa-pnl-curve { position:relative; height:28px; min-width:0; }
@@ -16067,7 +16067,15 @@ ui <- bslib::page_navbar(
       .fpa-years .checkbox input[type='checkbox'] {
         position:static !important; margin:0 !important; flex:0 0 auto; accent-color:#1f4e5f;
       }
-      #pnl_cone, #plot_cash_line { margin:0 0 18px; }
+      .fpa-cone-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 8px; align-items:center; }
+      .fpa-cone-legend button {
+        display:inline-flex; align-items:center; gap:6px; border:0; background:transparent;
+        padding:0; cursor:pointer; font-size:12px; font-weight:600; color:#0f2f3a;
+      }
+      .fpa-cone-legend i { width:16px; height:3px; border-radius:2px; display:inline-block; }
+      .fpa-cone-legend i.is-fill { height:8px; border-radius:2px; }
+      .fpa-cone-legend button.is-off { opacity:0.35; }
+      #pnl_cone, #plot_cash_line { margin:0 0 8px; }
       .fpa-years-chart { margin:0 0 14px; }
       .fpa-years-label { font-size:12px; font-weight:700; color:#0f2f3a; text-transform:uppercase; letter-spacing:.04em; margin-right:4px; }
       .fpa-season { margin:0 0 10px; padding:8px 12px; border:1px solid #d6e1e5; border-radius:8px; background:#f4f8f9; }
@@ -16092,7 +16100,7 @@ ui <- bslib::page_navbar(
     shiny::div(
       class = "fpa-chart-open",
       shiny::uiOutput("pnl_year_picks"),
-      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "540px")),
+      fpa_scn_host("cone", plot = TRUE, dock_above = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("pnl_cone", height = "400px")),
       shiny::uiOutput("pnl_cone_note")
     ),
     shiny::uiOutput("pnl_season"),
@@ -26808,13 +26816,13 @@ server <- function(input, output, session) {
         annotations = annotations,
         yaxis = y_ax,
         xaxis = list(
-          title = "", tickangle = -45, type = "date", automargin = TRUE,
+          title = "", tickangle = -45, type = "date", automargin = FALSE,
           tickmode = "array", tickvals = cash$xday, ticktext = as.character(cash$periode),
           range = if (is.finite(win$start) && is.finite(win$end)) c(as.character(win$start), as.character(win$end)) else NULL,
           autorange = !(is.finite(win$start) && is.finite(win$end)),
           uirevision = paste0("cash-win-", win_id),
           rangeslider = list(
-            visible = TRUE, thickness = 0.08,
+            visible = TRUE, thickness = 0.12,
             bgcolor = "#f4f8f8", bordercolor = "#d6e1e5", borderwidth = 1
           )
         ),
@@ -26822,14 +26830,14 @@ server <- function(input, output, session) {
           orientation = "h", x = 0, y = 1.14, xanchor = "left", yanchor = "bottom",
           bgcolor = "rgba(255,255,255,0.92)", borderwidth = 0, font = list(size = 13, color = "#0f2f3a")
         ),
-        margin = list(t = 60, b = 120, l = 64, r = 16)
+        margin = list(t = 60, b = 80, l = 64, r = 16)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
         function(el) {
           function fit() {
             var w = el.parentElement ? el.parentElement.clientWidth : 0;
-            if (w > 80 && window.Plotly) Plotly.relayout(el, {width: w, height: 560});
+            if (w > 80 && window.Plotly) Plotly.relayout(el, {width: w, height: 440});
           }
           function inWindow(t, x0, x1) {
             if (!isFinite(x0) || !isFinite(x1)) return true;
@@ -28974,15 +28982,12 @@ server <- function(input, output, session) {
           ticktext = tk$text,
           showgrid = FALSE,
           rangeslider = list(
-            visible = TRUE, thickness = 0.08,
+            visible = TRUE, thickness = 0.12,
             bgcolor = "#f4f8f8", bordercolor = "#d6e1e5", borderwidth = 1
           )
         ),
-        legend = list(
-          orientation = "h", x = 0, y = 1.12, xanchor = "left", yanchor = "bottom",
-          bgcolor = "rgba(255,255,255,0.92)", font = list(size = 12, color = "#0f2f3a")
-        ),
-        margin = list(t = 64, b = 120, r = if (length(pace_ann)) 124 else 20)
+        showlegend = FALSE,
+        margin = list(t = 36, b = 72, r = if (length(pace_ann)) 124 else 20)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
       htmlwidgets::onRender(chart, "
@@ -29002,11 +29007,52 @@ server <- function(input, output, session) {
               tv = tv.filter(function(_, i) { return i % 2 === 0; });
               tt = tt.filter(function(_, i) { return i % 2 === 0; });
             }
-            var upd = {width: w, height: 540, 'xaxis.tickvals': tv, 'xaxis.ticktext': tt, 'legend.font.size': narrow ? 10 : 12};
+            var upd = {width: w, height: 400, 'xaxis.tickvals': tv, 'xaxis.ticktext': tt};
             (lay.annotations || []).forEach(function(a, i) {
               if (a.name === 'yr') upd['annotations[' + i + '].visible'] = !narrow;
             });
             Plotly.relayout(el, upd);
+            drawLegend();
+          }
+          function drawLegend() {
+            var box = document.getElementById('pnl_cone');
+            if (!box || !box.parentElement) return;
+            var bar = box.parentElement.querySelector('.fpa-cone-legend');
+            if (!bar) {
+              bar = document.createElement('div');
+              bar.className = 'fpa-cone-legend';
+              box.parentElement.insertBefore(bar, box);
+            }
+            while (bar.firstChild) bar.removeChild(bar.firstChild);
+            var seen = {};
+            (el.data || []).forEach(function(tr, i) {
+              if (!tr || tr.showlegend === false || !tr.name) return;
+              if (seen[tr.name]) return;
+              seen[tr.name] = 1;
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              if (tr.visible === false || tr.visible === 'legendonly') btn.className = 'is-off';
+              var sw = document.createElement('i');
+              var color = (tr.line && tr.line.color) || tr.fillcolor || '#1f4e5f';
+              sw.style.background = color;
+              if (tr.fillcolor && !(tr.line && tr.line.color)) sw.className = 'is-fill';
+              btn.appendChild(sw);
+              btn.appendChild(document.createTextNode(tr.name));
+              btn.addEventListener('click', function() {
+                var cur = el.data[i];
+                var vis = (cur && (cur.visible === false || cur.visible === 'legendonly')) ? true : 'legendonly';
+                var idx = [];
+                (el.data || []).forEach(function(other, j) {
+                  if (other.name === tr.name) idx.push(j);
+                  else if (tr.legendgroup && other.legendgroup === tr.legendgroup && other.showlegend === false) idx.push(j);
+                });
+                if (!idx.length) idx = [i];
+                var done = window.Plotly.restyle(el, {visible: vis}, idx);
+                if (done && done.then) done.then(function() { drawLegend(); });
+                else drawLegend();
+              });
+              bar.appendChild(btn);
+            });
           }
           function inWindow(t, x0, x1) {
             if (!isFinite(x0) || !isFinite(x1)) return true;
