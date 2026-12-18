@@ -859,3 +859,115 @@ fpa_driver_adopt_why_text <- function(code) {
     ""
   )
 }
+
+# Relative error of the seasonal revenue model on each closed month, judged
+# only with months that were already closed. Fewer than six usable errors
+# means the cone keeps the scenario band and does not invent a percentile.
+fpa_pnl_rev_residuals <- function(months, actual, history = NULL) {
+  months <- substr(as.character(months), 1, 7)
+  actual <- suppressWarnings(as.numeric(actual))
+  if (length(actual) != length(months)) return(numeric(0))
+  ok <- is.finite(actual)
+  if (sum(ok) < 6L) return(numeric(0))
+  pnl <- data.frame(periode = months, REV = ifelse(ok, actual, NA_real_), stringsAsFactors = FALSE)
+  if (!is.null(history) && nrow(history) && all(c("periode", "REV") %in% names(history))) {
+    h <- data.frame(
+      periode = substr(as.character(history$periode), 1, 7),
+      REV = suppressWarnings(as.numeric(history$REV)),
+      stringsAsFactors = FALSE
+    )
+    h <- h[grepl("^[0-9]{4}-[0-9]{2}$", h$periode) & is.finite(h$REV) & !h$periode %in% pnl$periode, , drop = FALSE]
+    if (nrow(h)) pnl <- rbind(pnl, h)
+  }
+  pnl <- pnl[order(pnl$periode), , drop = FALSE]
+  closed <- pnl$periode[is.finite(pnl$REV)]
+  err <- numeric(0)
+  for (p in closed) {
+    prior <- closed[closed < p]
+    if (!length(prior)) next
+    est <- tryCatch(fpa_seasonal_month(pnl, pnl, "REV", p, prior), error = function(e) NA_real_)
+    act <- pnl$REV[[match(p, pnl$periode)]]
+    if (!is.finite(est) || abs(est) < 1 || !is.finite(act)) next
+    err <- c(err, (act - est) / est)
+  }
+  err <- err[is.finite(err)]
+  if (length(err) >= 6L) {
+    attr(err, "method") <- "seasonal"
+    return(err)
+  }
+  # One closed year has no prior January for the seasonal model. The error is
+  # then the month against the mean of the closed months before it.
+  vals <- pnl$REV[match(closed, pnl$periode)]
+  trail <- numeric(0)
+  if (length(vals) >= 2L) {
+    for (i in seq_along(vals)[-1]) {
+      est <- mean(vals[seq_len(i - 1L)])
+      if (!is.finite(est) || abs(est) < 1 || !is.finite(vals[[i]])) next
+      trail <- c(trail, (vals[[i]] - est) / est)
+    }
+  }
+  trail <- trail[is.finite(trail)]
+  if (length(trail) >= 6L) {
+    attr(trail, "method") <- "trailing"
+    return(trail)
+  }
+  numeric(0)
+}
+
+# Residual bootstrap of those relative errors, then a shift so the median
+# sits on the engine path. The seed is restored so the books do not move.
+fpa_pnl_quantile_fan <- function(point, increment, residuals, n = 2000L, seed = 42L) {
+  point <- as.numeric(point)
+  increment <- as.numeric(increment)
+  residuals <- as.numeric(residuals)
+  residuals <- residuals[is.finite(residuals)]
+  k <- length(point)
+  blank <- list(
+    ok = FALSE, p10 = point, p25 = point, p50 = point, p75 = point, p90 = point,
+    n = 0L, n_resid = length(residuals)
+  )
+  if (k < 1L || length(increment) != k || length(residuals) < 6L) return(blank)
+  n <- as.integer(n)
+  if (!is.finite(n) || n < 50L) n <- 2000L
+  had <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = .GlobalEnv) else NULL
+  on.exit({
+    if (had) assign(".Random.seed", old, envir = .GlobalEnv)
+    else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) rm(".Random.seed", envir = .GlobalEnv)
+  }, add = TRUE)
+  set.seed(as.integer(seed))
+  idx <- sample.int(length(residuals), n * k, replace = TRUE)
+  draws <- matrix(residuals[idx], nrow = n, ncol = k)
+  acc <- numeric(n)
+  shock <- matrix(0, nrow = n, ncol = k)
+  for (j in seq_len(k)) {
+    acc <- acc + draws[, j] * increment[[j]]
+    shock[, j] <- acc
+  }
+  sims <- sweep(shock, 2, point, "+")
+  q <- apply(sims, 2, stats::quantile, probs = c(0.1, 0.25, 0.5, 0.75, 0.9), names = FALSE, type = 7)
+  shift <- point - q[3, ]
+  p10 <- q[1, ] + shift
+  p25 <- q[2, ] + shift
+  p75 <- q[4, ] + shift
+  p90 <- q[5, ] + shift
+  # A later draw can tighten a finite sample. The displayed band never narrows,
+  # and it stays centred on the engine path.
+  if (k > 1L) {
+    for (j in 2:k) {
+      if ((p90[[j]] - p10[[j]]) + 1e-8 < (p90[[j - 1]] - p10[[j - 1]])) {
+        p10[[j]] <- point[[j]] - (point[[j - 1]] - p10[[j - 1]])
+        p90[[j]] <- point[[j]] + (p90[[j - 1]] - point[[j - 1]])
+      }
+      if ((p75[[j]] - p25[[j]]) + 1e-8 < (p75[[j - 1]] - p25[[j - 1]])) {
+        p25[[j]] <- point[[j]] - (point[[j - 1]] - p25[[j - 1]])
+        p75[[j]] <- point[[j]] + (p75[[j - 1]] - point[[j - 1]])
+      }
+    }
+  }
+  list(
+    ok = TRUE,
+    p10 = p10, p25 = p25, p50 = point, p75 = p75, p90 = p90,
+    n = n, n_resid = length(residuals)
+  )
+}
