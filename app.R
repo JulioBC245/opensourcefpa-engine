@@ -6730,7 +6730,7 @@ fpa_pnl_closed_year_rev <- function(pnl, before) {
 #' Cumulative revenue per calendar year, restarting each January.
 #' Closed months are banked; open months carry the low-to-high ribbon; the
 #' budget is drawn only on months that have one.
-fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = character(), today = Sys.Date()) {
+fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = character(), today = Sys.Date(), residuals = NULL) {
   months <- as.character(months)
   month_end <- function(p) {
     d <- as.Date(paste0(p, "-01"))
@@ -6750,6 +6750,7 @@ fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = char
     fan_c <- numeric()
     fan_lo <- numeric()
     fan_hi <- numeric()
+    fan_unc <- numeric()
     bud_x <- as.Date(character())
     bud_y <- numeric()
     for (i in idx) {
@@ -6779,24 +6780,29 @@ fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = char
           fan_c <- c(fan_c, cum_b)
           fan_lo <- c(fan_lo, cum_b)
           fan_hi <- c(fan_hi, cum_b)
+          fan_unc <- c(fan_unc, 0)
           cum_b <- cum_b + b * u
           cum_lo <- cum_lo + lo * u
           cum_hi <- cum_hi + hi * u
+          unc_end <- b * u
         } else {
           if (!length(fan_x)) {
             fan_x <- if (length(bank_x)) bank_x[[length(bank_x)]] else as.Date(paste0(months[[i]], "-01"))
             fan_c <- cum_b
             fan_lo <- cum_lo
             fan_hi <- cum_hi
+            fan_unc <- c(fan_unc, 0)
           }
           cum_b <- cum_b + b
           cum_lo <- cum_lo + lo
           cum_hi <- cum_hi + hi
+          unc_end <- b
         }
         fan_x <- c(fan_x, end_i)
         fan_c <- c(fan_c, cum_b)
         fan_lo <- c(fan_lo, cum_lo)
         fan_hi <- c(fan_hi, cum_hi)
+        fan_unc <- c(fan_unc, unc_end)
       }
       if (is.finite(bud_m[[i]])) {
         cum_bud <- cum_bud + bud_m[[i]]
@@ -6813,8 +6819,21 @@ fpa_pnl_cone_years <- function(months, path_m, low_m, high_m, bud_m, open = char
       bud_x <- c(year_start, bud_x)
       bud_y <- c(0, bud_y)
     }
+    use_q <- FALSE
+    p10 <- p25 <- p75 <- p90 <- numeric()
+    if (length(residuals) >= 6L && length(fan_c) > 0L && length(fan_c) == length(fan_unc)) {
+      q <- fpa_pnl_quantile_fan(fan_c, fan_unc, residuals)
+      if (isTRUE(q$ok) && length(q$p10) == length(fan_c)) {
+        use_q <- TRUE
+        p10 <- q$p10
+        p25 <- q$p25
+        p75 <- q$p75
+        p90 <- q$p90
+      }
+    }
     out[[y]] <- list(
       bank_x = bank_x, bank_y = bank_y, fan_x = fan_x, fan_c = fan_c, fan_lo = fan_lo, fan_hi = fan_hi,
+      fan_unc = fan_unc, fan_p10 = p10, fan_p25 = p25, fan_p75 = p75, fan_p90 = p90, quantiles = use_q,
       bud_x = bud_x, bud_y = bud_y, last = months[[idx[[length(idx)]]]]
     )
   }
@@ -16075,6 +16094,16 @@ ui <- bslib::page_navbar(
       .fpa-cone-legend i { width:16px; height:3px; border-radius:2px; display:inline-block; }
       .fpa-cone-legend i.is-fill { height:8px; border-radius:2px; }
       .fpa-cone-legend button.is-off { opacity:0.35; }
+      #pnl_cone { position:relative; }
+      .fpa-cone-readout {
+        position:absolute; top:6px; left:64px; z-index:6; text-align:right; pointer-events:none;
+        background:rgba(255,255,255,0.94); border:1px solid #d6e1e5; border-radius:8px;
+        padding:5px 8px; font-size:12px; line-height:1.35; color:#0f2f3a; max-width:220px;
+        font-variant-numeric:tabular-nums;
+      }
+      .fpa-cone-readout .is-h { font-weight:700; color:#1f4e5f; margin-bottom:2px; }
+      .fpa-cone-readout .is-mid { font-weight:750; }
+      .fpa-cone-readout.is-above { position:static; display:inline-block; margin:0 0 6px; max-width:100%; }
       #pnl_cone, #plot_cash_line { margin:0 0 8px; }
       .fpa-years-chart { margin:0 0 14px; }
       .fpa-years-label { font-size:12px; font-weight:700; color:#0f2f3a; text-transform:uppercase; letter-spacing:.04em; margin-right:4px; }
@@ -28691,7 +28720,23 @@ server <- function(input, output, session) {
       }
       # A closed month is banked. An open month stays in the ribbon,
       # even when its last calendar day is already past.
-      cones <- fpa_pnl_cone_years(all_months, rev_of(v$pnl), rev_of(v$low), rev_of(v$high), bud_m, v$open, today)
+      hist <- pack()$finance$pnl
+      if (is.null(hist) || !nrow(hist) || !"REV" %in% names(hist)) hist <- v$pnl
+      hist_m <- as.character(hist$periode)
+      hist_v <- suppressWarnings(as.numeric(hist$REV))
+      open_m <- substr(as.character(v$open), 1, 7)
+      hist_v[substr(hist_m, 1, 7) %in% open_m] <- NA_real_
+      prior_rev <- fpa_shiny_hist_rev(pack()$config, pack()$paths)
+      history <- NULL
+      if (length(prior_rev)) {
+        history <- data.frame(
+          periode = unlist(lapply(prior_rev, names), use.names = FALSE),
+          REV = unlist(prior_rev, use.names = FALSE),
+          stringsAsFactors = FALSE
+        )
+      }
+      residuals <- fpa_pnl_rev_residuals(hist_m, hist_v, history)
+      cones <- fpa_pnl_cone_years(all_months, rev_of(v$pnl), rev_of(v$low), rev_of(v$high), bud_m, v$open, today, residuals)
       inside <- function(x) !is.na(x) & x >= win_start & x <= win_end + 1
       clip <- function(x, ...) {
         keep <- inside(x)
@@ -28708,40 +28753,35 @@ server <- function(input, output, session) {
       for (y in intersect(names(cones), win_years)) {
         if (!fpa_shiny_year_on(y, year, input, default = TRUE)) next
         s <- cones[[y]]
-        f <- clip(s$fan_x, s$fan_c, s$fan_lo, s$fan_hi)
+        use_q <- isTRUE(s$quantiles) && length(s$fan_p10) == length(s$fan_x)
+        f <- if (use_q) clip(s$fan_x, s$fan_c, s$fan_p10, s$fan_p25, s$fan_p75, s$fan_p90) else clip(s$fan_x, s$fan_c, s$fan_lo, s$fan_hi)
         if (identical(y, year)) cone_fan <- list(x = s$fan_x, c = s$fan_c)
         if (length(f$x)) {
           fc <- f[[2]]
-          flo <- f[[3]]
-          fhi <- f[[4]]
-          mid_lo <- fc - 0.5 * (fc - flo)
-          mid_hi <- fc + 0.5 * (fhi - fc)
-          hover <- paste0(
-            "<b>", format(f$x, "%d %b %Y"), "</b><br>",
-            vapply(seq_along(fc), function(i) {
-              paste(
-                fpa_screen("cone_hover_line", eur(fc[[i]])),
-                fpa_screen("cone_hover_band", eur(flo[[i]]), eur(fhi[[i]])),
-                sep = "<br>"
-              )
-            }, character(1))
-          )
-          chart <- plotly::add_ribbons(
-            chart, x = f$x, ymin = flo, ymax = fhi,
-            name = fpa_screen("cone_legend_band"), legendgroup = "band", showlegend = !band_shown,
-            line = list(width = 0), fillcolor = "rgba(31,78,95,0.12)", hoverinfo = "skip"
-          )
-          chart <- plotly::add_ribbons(
-            chart, x = f$x, ymin = mid_lo, ymax = mid_hi,
-            name = fpa_screen("cone_legend_mid"), legendgroup = "mid", showlegend = !band_shown,
-            line = list(width = 0), fillcolor = "rgba(31,78,95,0.28)", hoverinfo = "skip"
-          )
+          if (use_q) {
+            chart <- plotly::add_ribbons(
+              chart, x = f$x, ymin = f[[3]], ymax = f[[6]],
+              name = fpa_screen("cone_legend_p80"), legendgroup = "band", showlegend = !band_shown,
+              line = list(width = 0), fillcolor = "rgba(140,148,152,0.18)", hoverinfo = "skip"
+            )
+            chart <- plotly::add_ribbons(
+              chart, x = f$x, ymin = f[[4]], ymax = f[[5]],
+              name = fpa_screen("cone_legend_p50"), legendgroup = "mid", showlegend = !band_shown,
+              line = list(width = 0), fillcolor = "rgba(90,98,102,0.32)", hoverinfo = "skip"
+            )
+          } else {
+            chart <- plotly::add_ribbons(
+              chart, x = f$x, ymin = f[[3]], ymax = f[[4]],
+              name = fpa_screen("cone_legend_band"), legendgroup = "band", showlegend = !band_shown,
+              line = list(width = 0), fillcolor = "rgba(31,78,95,0.12)", hoverinfo = "skip"
+            )
+          }
           band_shown <- TRUE
           chart <- plotly::add_trace(
             chart, x = f$x, y = fc, type = "scatter", mode = "lines",
             name = fpa_screen("cone_legend_line", y), legendgroup = y,
             line = list(color = "#1f4e5f", width = 2, dash = "dot"),
-            text = hover, hoverinfo = "text"
+            hoverinfo = "skip"
           )
         }
         bk <- clip(s$bank_x, s$bank_y)
@@ -28750,7 +28790,7 @@ server <- function(input, output, session) {
             chart, x = bk$x, y = bk[[2]], type = "scatter", mode = "lines",
             name = paste("Réalisé", y), legendgroup = y,
             line = list(color = "#0f2f3a", width = 3),
-            hoverinfo = "x+y"
+            hoverinfo = "skip"
           )
         }
         bd <- clip(s$bud_x, s$bud_y)
@@ -28758,11 +28798,67 @@ server <- function(input, output, session) {
           chart <- plotly::add_trace(
             chart, x = bd$x, y = bd[[2]], type = "scatter", mode = "lines",
             name = "Budget voté", legendgroup = "budget", showlegend = !bud_shown,
-            line = list(color = "#e67e22", width = 2, dash = "dash")
+            line = list(color = "#e67e22", width = 2, dash = "dash"),
+            hoverinfo = "skip"
           )
           bud_shown <- TRUE
         }
       }
+      focus <- cones[[year]]
+      readout_pts <- list()
+      push_pt <- function(x, p10, p25, p50, p75, p90) {
+        if (!length(x)) return()
+        for (i in seq_along(x)) {
+          bud <- NA_real_
+          if (!is.null(focus$bud_x) && length(focus$bud_x)) {
+            hit <- which(focus$bud_x == x[[i]])
+            if (length(hit)) bud <- focus$bud_y[[hit[[1]]]]
+          }
+          readout_pts[[length(readout_pts) + 1]] <<- list(
+            d = as.character(x[[i]]),
+            lab = fpa_shiny_date_fr(x[[i]]),
+            p10 = unname(round(p10[[i]], 2)),
+            p25 = unname(round(p25[[i]], 2)),
+            p50 = unname(round(p50[[i]], 2)),
+            p75 = unname(round(p75[[i]], 2)),
+            p90 = unname(round(p90[[i]], 2)),
+            bud = if (is.finite(bud)) unname(round(bud, 2)) else NA_real_
+          )
+        }
+      }
+      if (!is.null(focus)) {
+        if (length(focus$bank_x)) push_pt(focus$bank_x, focus$bank_y, focus$bank_y, focus$bank_y, focus$bank_y, focus$bank_y)
+        taken <- as.character(focus$bank_x)
+        keep <- !(as.character(focus$fan_x) %in% taken)
+        if (isTRUE(focus$quantiles) && length(focus$fan_p10) == length(focus$fan_x)) {
+          push_pt(focus$fan_x[keep], focus$fan_p10[keep], focus$fan_p25[keep], focus$fan_c[keep], focus$fan_p75[keep], focus$fan_p90[keep])
+        } else if (length(focus$fan_x)) {
+          push_pt(focus$fan_x[keep], focus$fan_lo[keep], focus$fan_c[keep], focus$fan_c[keep], focus$fan_c[keep], focus$fan_hi[keep])
+        }
+      }
+      readout_def <- ""
+      if (length(readout_pts)) {
+        open_pts <- vapply(readout_pts, function(p) p$d, character(1))
+        fan_days <- as.character(focus$fan_x)
+        fan_days <- fan_days[!fan_days %in% as.character(focus$bank_x)]
+        readout_def <- if (length(fan_days)) fan_days[[length(fan_days)]] else open_pts[[length(open_pts)]]
+      }
+      cone_readout <- list(
+        q = isTRUE(focus$quantiles),
+        title = fpa_screen("cone_read_title"),
+        expected = fpa_screen("cone_read_expected"),
+        p90 = fpa_screen("cone_read_p90"),
+        p75 = fpa_screen("cone_read_p75"),
+        p25 = fpa_screen("cone_read_p25"),
+        p10 = fpa_screen("cone_read_p10"),
+        low = fpa_screen("cone_read_low"),
+        high = fpa_screen("cone_read_high"),
+        budget = if (isTRUE(show_budget)) fpa_screen("cone_read_budget") else "",
+        n_resid = length(residuals),
+        method = attr(residuals, "method") %||% "",
+        def = readout_def,
+        points = readout_pts
+      )
       hist_years <- fpa_shiny_hist_rev(pack()$config, pack()$paths)
       cone_months <- all_months[startsWith(all_months, year)]
       cone_ends <- as.Date(vapply(cone_months, function(p) as.character(month_end(p)), character(1)))
@@ -28987,6 +29083,7 @@ server <- function(input, output, session) {
           )
         ),
         showlegend = FALSE,
+        meta = list(fpaReadout = cone_readout),
         margin = list(t = 36, b = 72, r = if (length(pace_ann)) 124 else 20)
       )
       chart <- plotly::config(chart, displaylogo = FALSE, displayModeBar = TRUE)
@@ -29013,6 +29110,7 @@ server <- function(input, output, session) {
             });
             Plotly.relayout(el, upd);
             drawLegend();
+            if (el._fpaDrawRead) el._fpaDrawRead(null);
           }
           function drawLegend() {
             var box = document.getElementById('pnl_cone');
@@ -29132,6 +29230,92 @@ server <- function(input, output, session) {
             if (xchange) fitY(false);
           };
           el.on('plotly_relayout', el._fpaConeZoom);
+          function euroRead(n) {
+            var v = Math.round(+n);
+            if (!isFinite(v)) return '';
+            var neg = v < 0;
+            var s = String(Math.abs(v));
+            var out = '';
+            while (s.length > 3) { out = ' ' + s.slice(-3) + out; s = s.slice(0, -3); }
+            return (neg ? '-' : '') + s + out + ' €';
+          }
+          function drawRead(which) {
+            var box = document.getElementById('pnl_cone');
+            var info = (el.layout && el.layout.meta && el.layout.meta.fpaReadout) || null;
+            if (!box || !info) return;
+            var narrow = box.clientWidth > 0 && box.clientWidth < 520;
+            var host = narrow && box.parentElement ? box.parentElement : box;
+            var card = (box.parentElement || box).querySelector('.fpa-cone-readout');
+            if (!card) {
+              card = document.createElement('div');
+              card.className = 'fpa-cone-readout';
+            }
+            card.className = narrow ? 'fpa-cone-readout is-above' : 'fpa-cone-readout';
+            if (card.parentElement !== host) {
+              if (host === box) host.appendChild(card);
+              else {
+                var legend = host.querySelector('.fpa-cone-legend');
+                host.insertBefore(card, legend ? legend.nextSibling : box);
+              }
+            }
+            var pts = info.points || [];
+            if (!pts.length) { card.textContent = ''; return; }
+            var pt = pts[pts.length - 1];
+            var want = which ? String(which).slice(0, 10) : (info.def || '');
+            if (want) {
+              var best = null;
+              var bestD = 1e15;
+              var wantT = new Date(want).getTime();
+              for (var i = 0; i < pts.length; i++) {
+                var gap = Math.abs(new Date(pts[i].d).getTime() - wantT);
+                if (gap < bestD) { bestD = gap; best = pts[i]; }
+              }
+              if (best && bestD < 40 * 86400000) pt = best;
+              else {
+                for (var j = 0; j < pts.length; j++) {
+                  if (String(pts[j].d).slice(0, 10) === (info.def || '')) pt = pts[j];
+                }
+              }
+            }
+            card.textContent = '';
+            function line(txt, cls) {
+              var d = document.createElement('div');
+              if (cls) d.className = cls;
+              d.textContent = txt;
+              card.appendChild(d);
+            }
+            line((info.title || '') + ' · ' + (pt.lab || ''), 'is-h');
+            if (info.q) {
+              line((info.p90 || '') + '  ' + euroRead(pt.p90));
+              line((info.p75 || '') + '  ' + euroRead(pt.p75));
+              line((info.expected || '') + '  ' + euroRead(pt.p50), 'is-mid');
+              line((info.p25 || '') + '  ' + euroRead(pt.p25));
+              line((info.p10 || '') + '  ' + euroRead(pt.p10));
+            } else {
+              line((info.high || '') + '  ' + euroRead(pt.p90));
+              line((info.expected || '') + '  ' + euroRead(pt.p50), 'is-mid');
+              line((info.low || '') + '  ' + euroRead(pt.p10));
+            }
+            if (info.budget && isFinite(+pt.bud)) line(info.budget + '  ' + euroRead(pt.bud));
+          }
+          if (!el._fpaRead) {
+            el._fpaRead = true;
+            el.on('plotly_hover', function(ev) {
+              var x = ev && ev.points && ev.points.length ? ev.points[0].x : null;
+              drawRead(x);
+            });
+            el.on('plotly_unhover', function() { drawRead(null); });
+            el.addEventListener('mousemove', function(ev) {
+              var xa = el._fullLayout && el._fullLayout.xaxis;
+              if (!xa || !isFinite(xa._offset) || !isFinite(xa._length)) return;
+              var xpx = ev.clientX - el.getBoundingClientRect().left - xa._offset;
+              if (xpx < 0 || xpx > xa._length) return;
+              drawRead(xa.p2d(xpx));
+            });
+            el.addEventListener('mouseleave', function() { drawRead(null); });
+          }
+          el._fpaDrawRead = drawRead;
+          drawRead(null);
           if (!el._fpaConeResize) {
             el._fpaConeResize = true;
             window.addEventListener('resize', fit);

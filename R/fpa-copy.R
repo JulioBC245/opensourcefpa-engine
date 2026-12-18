@@ -2004,6 +2004,17 @@ fpa_copy <- list(
   cone_legend_line = c(fr = "Attendu %s", en = "Expected %s"),
   cone_hover_line = c(fr = "Attendu : %s EUR", en = "Expected: %s EUR"),
   cone_hover_band = c(fr = "De prudent à ambitieux : %s à %s EUR", en = "From cautious to ambitious: %s to %s EUR"),
+  cone_legend_p80 = c(fr = "Intervalle 80 % (P10–P90)", en = "80% interval (P10–P90)"),
+  cone_legend_p50 = c(fr = "Intervalle 50 % (P25–P75)", en = "50% interval (P25–P75)"),
+  cone_read_title = c(fr = "Prévision", en = "Forecast"),
+  cone_read_p90 = c(fr = "P90 (++)", en = "P90 (++)"),
+  cone_read_p75 = c(fr = "P75  (+)", en = "P75  (+)"),
+  cone_read_expected = c(fr = ">>> Attendu", en = ">>> Expected"),
+  cone_read_p25 = c(fr = "P25  (−)", en = "P25  (−)"),
+  cone_read_p10 = c(fr = "P10 (−−)", en = "P10 (−−)"),
+  cone_read_budget = c(fr = "Budget voté", en = "Voted budget"),
+  cone_read_low = c(fr = "Prudent", en = "Cautious"),
+  cone_read_high = c(fr = "Ambitieux", en = "Ambitious"),
   imp_span_title = c(
     fr = "De prudent à ambitieux, résultat d'exploitation",
     en = "From cautious to ambitious, operating income"
