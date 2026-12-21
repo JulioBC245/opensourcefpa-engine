@@ -7518,22 +7518,21 @@ fpa_var_split <- function(sl, vol) {
   sl$phase <- NA_real_
   sl$unlinked <- NA_real_
   if (is.null(sl) || !nrow(sl) || !identical(as.character(sl$line_id[[1]]), "REV")) return(sl)
-  if (is.null(vol) || !nrow(vol) || !all(c("periode", "nuitees_budget", "tarif_budget") %in% names(vol))) return(sl)
+  if (is.null(vol) || !nrow(vol) || !"periode" %in% names(vol)) return(sl)
   if (!"unexplained" %in% names(sl)) return(sl)
   vp <- as.character(vol$periode)
   sl$q0 <- sl$p0 <- sl$q1 <- sl$p1 <- NA_real_
-  has_real <- all(c("nuitees_vendues", "tarif") %in% names(vol))
   for (i in seq_len(nrow(sl))) {
     j <- match(as.character(sl$periode[[i]]), vp)
     if (is.na(j)) next
-    q0 <- fpa_var_num(vol$nuitees_budget[[j]])
-    p0 <- fpa_var_num(vol$tarif_budget[[j]])
+    legs <- fpa_variance_rev_legs(vol[j, , drop = FALSE])
+    if (is.null(legs)) next
+    q0 <- legs[[3]]
+    p0 <- legs[[4]]
     sl$q0[[i]] <- q0
     sl$p0[[i]] <- p0
-    if (has_real) {
-      sl$q1[[i]] <- fpa_var_num(vol$nuitees_vendues[[j]])
-      sl$p1[[i]] <- fpa_var_num(vol$tarif[[j]])
-    }
+    sl$q1[[i]] <- legs[[1]]
+    sl$p1[[i]] <- legs[[2]]
     b <- fpa_var_num(sl$budget[[i]])
     u <- fpa_var_num(sl$unexplained[[i]])
     if (!all(is.finite(c(q0, p0, b, u)))) next
@@ -8345,14 +8344,13 @@ fpa_var_heat_ui <- function(v, sel_line = NULL, sel_month = "", vol = NULL) {
   oi_in <- intersect(fpa_var_oi_lines, lines)
   oi <- if (length(oi_in)) colSums(mat[oi_in, , drop = FALSE]) else NULL
   qp <- matrix(NA_real_, nrow = length(lines), ncol = length(periods), dimnames = list(lines, periods))
-  if (!is.null(vol) && "REV" %in% lines && all(c("periode", "nuitees_budget", "tarif_budget") %in% names(vol))) {
+  if (!is.null(vol) && "REV" %in% lines && "periode" %in% names(vol)) {
     vp <- as.character(vol$periode)
     for (j in seq_along(periods)) {
       hit <- match(periods[[j]], vp)
       if (is.na(hit)) next
-      q0 <- fpa_var_num(vol$nuitees_budget[[hit]])
-      p0 <- fpa_var_num(vol$tarif_budget[[hit]])
-      if (is.finite(q0) && is.finite(p0)) qp["REV", periods[[j]]] <- q0 * p0
+      legs <- fpa_variance_rev_legs(vol[hit, , drop = FALSE])
+      if (!is.null(legs)) qp["REV", periods[[j]]] <- legs[[3]] * legs[[4]]
     }
   }
   sum_win <- function(row, mask) {

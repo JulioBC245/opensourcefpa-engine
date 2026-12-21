@@ -36,6 +36,32 @@ stopifnot(abs(row$volume - 25) < 1e-9)
 stopifnot(abs(row$mix - 1) < 1e-9)
 stopifnot(abs(row$unexplained) < 1e-9)
 
+# Factory quantity and price, same identities. tarif is the fallback price.
+qty <- data.frame(
+  periode = "2024-02",
+  quantite = 10, prix = 13,
+  quantite_budget = 8, prix_budget = 12.5,
+  stringsAsFactors = FALSE
+)
+qty_cfg <- list(mechanisms = list(qty_x_price = TRUE))
+qty_split <- fpa_variance_decompose(plain, qty, qty_cfg)
+qty_row <- qty_split[qty_split$periode == "2024-02", , drop = FALSE]
+stopifnot(abs(qty_row$price - 4) < 1e-9)
+stopifnot(abs(qty_row$volume - 25) < 1e-9)
+stopifnot(abs(qty_row$mix - 1) < 1e-9)
+stopifnot(abs(qty_row$unexplained) < 1e-9)
+
+tarif_only <- qty
+tarif_only$prix <- NULL
+tarif_only$prix_budget <- NULL
+tarif_only$tarif <- 13
+tarif_only$tarif_budget <- 12.5
+tarif_split <- fpa_variance_decompose(plain, tarif_only, qty_cfg)
+tarif_row <- tarif_split[tarif_split$periode == "2024-02", , drop = FALSE]
+stopifnot(abs(tarif_row$price - 4) < 1e-9)
+stopifnot(abs(tarif_row$volume - 25) < 1e-9)
+stopifnot(abs(tarif_row$mix - 1) < 1e-9)
+
 # Sign convention: unfavourable revenue (shortfall) is negative.
 stopifnot(fpa_variance_signed("REV", -500) < 0)
 # Unfavourable expense (overrun: actual - budget > 0) is negative after sign.
@@ -92,5 +118,30 @@ rest_df$variance <- c(5000, 2000, 4000, -500)
 gap <- fpa_variance_rest_of_year(rest_df, "REV", status, abs_floor = 1000)
 stopifnot(grepl("2024-11", gap, fixed = TRUE))
 stopifnot(!grepl("sous le seuil", gap, fixed = TRUE))
+
+# A factory book can name volumes.csv in extra_files and leave paths$ops_other empty.
+vol_dir <- tempfile("fpa-vol-")
+dir.create(vol_dir)
+vol_file <- file.path(vol_dir, "volumes.csv")
+utils::write.csv(
+  data.frame(
+    periode = "2024-02", item = "groupe",
+    quantite = 10, prix = 13, quantite_budget = 8, prix_budget = 12.5,
+    stringsAsFactors = FALSE
+  ),
+  vol_file, row.names = FALSE
+)
+decl_cfg <- list(
+  mechanisms = list(qty_x_price = TRUE),
+  paths = list(working_root_hint = vol_dir),
+  extra_files = list(list(path = vol_file))
+)
+decl <- fpa_read_volumes(decl_cfg, fpa_paths(decl_cfg))
+stopifnot(isTRUE(decl$ok))
+stopifnot(identical(basename(decl$path), "volumes.csv"))
+decl_legs <- fpa_variance_rev_legs(decl$data)
+stopifnot(abs(decl_legs[[1]] - 10) < 1e-9)
+stopifnot(abs(decl_legs[[4]] - 12.5) < 1e-9)
+unlink(vol_dir, recursive = TRUE)
 
 message("PASS variance")

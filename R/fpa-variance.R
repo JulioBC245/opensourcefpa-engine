@@ -45,14 +45,14 @@ fpa_variance_build <- function(pnl, budget, volumes = NULL, config = NULL, statu
     v_act <- c(v_act, as.numeric(col[match(b_per[keep], pnl_per)]))
     v_bud <- c(v_bud, as.numeric(b$montant[keep]))
   }
-  if (!is.null(volumes) && nrow(volumes) &&
-      all(c("periode", "nuitees_budget", "tarif_budget") %in% names(volumes)) &&
-      "REV" %in% names(pnl)) {
+  if (!is.null(volumes) && nrow(volumes) && "periode" %in% names(volumes) && "REV" %in% names(pnl)) {
     have <- v_per[v_line == "REV"]
     for (i in seq_len(nrow(volumes))) {
       p <- as.character(volumes$periode[[i]])
-      q0 <- suppressWarnings(as.numeric(volumes$nuitees_budget[[i]]))
-      p0 <- suppressWarnings(as.numeric(volumes$tarif_budget[[i]]))
+      legs <- fpa_variance_rev_legs(volumes[i, , drop = FALSE])
+      if (is.null(legs)) next
+      q0 <- legs[[3]]
+      p0 <- legs[[4]]
       if (!nzchar(p) || !(p %in% pnl_per) || p %in% have) next
       if (!is.finite(q0) || !is.finite(p0)) next
       v_per <- c(v_per, p)
@@ -91,6 +91,27 @@ fpa_variance_tag_status <- function(var_df, status = NULL) {
   var_df
 }
 
+#' Quantity and price for one revenue month. Hotel nights win when they are
+#' complete. Otherwise quantity times price, and tarif when prix is absent.
+fpa_variance_rev_legs <- function(sl) {
+  if (is.null(sl) || !nrow(sl)) return(NULL)
+  num <- function(col) {
+    if (!col %in% names(sl)) return(NA_real_)
+    suppressWarnings(as.numeric(sl[[col]][[1]]))
+  }
+  if (all(c("nuitees_vendues", "tarif", "nuitees_budget", "tarif_budget") %in% names(sl))) {
+    hotel <- c(num("nuitees_vendues"), num("tarif"), num("nuitees_budget"), num("tarif_budget"))
+    if (all(is.finite(hotel))) return(hotel)
+  }
+  if (!all(c("quantite", "quantite_budget") %in% names(sl))) return(NULL)
+  p1 <- num("prix")
+  if (!is.finite(p1)) p1 <- num("tarif")
+  p0 <- num("prix_budget")
+  if (!is.finite(p0)) p0 <- num("tarif_budget")
+  legs <- c(num("quantite"), p1, num("quantite_budget"), p0)
+  if (all(is.finite(legs))) legs else NULL
+}
+
 #' Price, volume and mix only for revenue when the mechanism is on and both
 #' the actual and the budget carry a quantity and a price. Otherwise the
 #' whole gap stays unexplained.
@@ -108,20 +129,19 @@ fpa_variance_decompose <- function(var_df, volumes, config) {
     p <- var_df$periode[[i]]
     sl <- volumes[volumes$periode == p, , drop = FALSE]
     if (!nrow(sl)) next
-    if (all(c("nuitees_vendues", "tarif", "nuitees_budget", "tarif_budget") %in% names(sl))) {
-      q1 <- as.numeric(sl$nuitees_vendues[[1]])
-      p1 <- as.numeric(sl$tarif[[1]])
-      q0 <- as.numeric(sl$nuitees_budget[[1]])
-      p0 <- as.numeric(sl$tarif_budget[[1]])
-      if (all(is.finite(c(q1, p1, q0, p0)))) {
-        price <- q0 * (p1 - p0)
-        volume <- p0 * (q1 - q0)
-        mix <- (q1 - q0) * (p1 - p0)
-        var_df$price[[i]] <- price
-        var_df$volume[[i]] <- volume
-        var_df$mix[[i]] <- mix
-        var_df$unexplained[[i]] <- var_df$variance[[i]] - price - volume - mix
-      }
+    legs <- fpa_variance_rev_legs(sl)
+    if (!is.null(legs)) {
+      q1 <- legs[[1]]
+      p1 <- legs[[2]]
+      q0 <- legs[[3]]
+      p0 <- legs[[4]]
+      price <- q0 * (p1 - p0)
+      volume <- p0 * (q1 - q0)
+      mix <- (q1 - q0) * (p1 - p0)
+      var_df$price[[i]] <- price
+      var_df$volume[[i]] <- volume
+      var_df$mix[[i]] <- mix
+      var_df$unexplained[[i]] <- var_df$variance[[i]] - price - volume - mix
     }
   }
   if (fpa_mechanism_on(config, "headcount_x_cost")) {
