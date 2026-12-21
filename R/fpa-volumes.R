@@ -1,7 +1,29 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-volumes.R — volumes.csv, mechanism-gated columns
-# LAST CHANGE: 2026-09-18 — L1/L2
+# LAST CHANGE: 2026-12-21 — volumes file declared in extra_files
+
+#' A volumes csv named in extra_files, when paths$ops_other is empty.
+#' The history file volumes.csv wins over a budget copy.
+fpa_volumes_declared_path <- function(config, paths = fpa_paths(config)) {
+  hits <- character(0)
+  for (ex in config$extra_files %||% list()) {
+    p <- as.character(ex$path %||% "")
+    if (length(p) != 1L || !nzchar(p)) next
+    if (!grepl("^volumes.*\\.csv$", basename(p), ignore.case = TRUE)) next
+    resolved <- p
+    if (!file.exists(resolved) && exists("fpa_resolve_beside", mode = "function")) {
+      beside <- tryCatch(fpa_resolve_beside(p, config, paths), error = function(e) NA_character_)
+      if (length(beside) == 1L && !is.na(beside) && nzchar(beside)) resolved <- beside
+    }
+    if (file.exists(resolved)) hits <- c(hits, normalizePath(resolved, winslash = "/", mustWork = FALSE))
+  }
+  hits <- unique(hits)
+  if (!length(hits)) return(NA_character_)
+  exact <- hits[tolower(basename(hits)) == "volumes.csv"]
+  pool <- if (length(exact)) exact else hits
+  pool[[which.max(file.info(pool)$size)]]
+}
 
 #' Read ops volumes if any ops mechanism is on.
 fpa_read_volumes <- function(config, paths = fpa_paths(config)) {
@@ -19,6 +41,9 @@ fpa_read_volumes <- function(config, paths = fpa_paths(config)) {
     local[[which.max(file.info(local)$size)]]
   } else {
     fpa_resolve_path(config, "ops_other", paths)
+  }
+  if (is.na(path) || !nzchar(as.character(path)) || !file.exists(path)) {
+    path <- fpa_volumes_declared_path(config, paths)
   }
   if (is.na(path) || !nzchar(as.character(path)) || !file.exists(path)) {
     return(list(ok = FALSE, path = path, data = NULL, error = "missing"))
