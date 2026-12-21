@@ -10480,13 +10480,26 @@ fpa_shiny_bs_map_card <- function(bs, period, kicker) {
   )
 }
 
-#' Millions, one decimal, for the bridge header and the pills in the gap.
+#' Bridge header and gap pills. A million and above stays in millions.
+#' Below that, thousands, then euros, so a small change is not written 0,0 M €.
 fpa_shiny_bs_meur <- function(v, signed = FALSE) {
-  if (!is.finite(v)) return("–")
-  num <- formatC(abs(v) / 1e6, format = "f", digits = 1, decimal.mark = ",", big.mark = " ")
-  if (!signed) return(paste0(num, " M €"))
-  mark <- if (v > 0.5) "+" else if (v < -0.5) "\u2212" else ""
-  paste0(mark, num, " M €")
+  v <- suppressWarnings(as.numeric(v)[[1]])
+  if (!length(v) || !is.finite(v)) return("–")
+  a <- abs(v)
+  if (a >= 1e6) {
+    num <- formatC(a / 1e6, format = "f", digits = 1, decimal.mark = ",", big.mark = " ")
+    unit <- " M €"
+  } else if (a >= 1e3) {
+    num <- formatC(round(a / 1e3), format = "d", big.mark = " ")
+    unit <- " k€"
+  } else {
+    num <- formatC(round(a), format = "d", big.mark = " ")
+    unit <- " €"
+  }
+  zero <- identical(gsub(" ", "", num, fixed = TRUE), "0") || identical(num, "0,0")
+  if (!isTRUE(signed) || zero) return(paste0(num, unit))
+  mark <- if (v > 0) "+" else "\u2212"
+  paste0(mark, num, unit)
 }
 
 #' One side, two periods, on one shared scale. The taller period fills the frame.
