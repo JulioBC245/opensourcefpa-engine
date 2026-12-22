@@ -175,6 +175,73 @@ fpa_variance_signed <- function(line_id, variance) {
   v * s
 }
 
+#' Absolute path of one configured book file, or empty.
+fpa_variance_book_path <- function(config, paths, role) {
+  raw <- ""
+  if (!is.null(config) && !is.null(config$paths)) raw <- as.character(config$paths[[role]] %||% "")
+  if (length(raw) == 1L && nzchar(raw) && file.exists(raw)) {
+    return(normalizePath(raw, winslash = "/", mustWork = FALSE))
+  }
+  if (exists("fpa_resolve_path", mode = "function")) {
+    hit <- tryCatch(fpa_resolve_path(config, role, paths), error = function(e) NA_character_)
+    if (length(hit) == 1L && !is.na(hit) && nzchar(hit) && file.exists(hit)) {
+      return(normalizePath(hit, winslash = "/", mustWork = FALSE))
+    }
+  }
+  ""
+}
+
+#' Volumes file the variance split actually reads, including extra_files.
+fpa_variance_volumes_path <- function(config, paths = NULL) {
+  if (is.null(paths) && exists("fpa_paths", mode = "function")) {
+    paths <- tryCatch(fpa_paths(config), error = function(e) NULL)
+  }
+  got <- tryCatch(fpa_read_volumes(config, paths), error = function(e) NULL)
+  path <- if (!is.null(got)) as.character(got$path %||% "") else ""
+  if (length(path) == 1L && nzchar(path) && !identical(path, "NA") && file.exists(path)) {
+    return(normalizePath(path, winslash = "/", mustWork = FALSE))
+  }
+  ""
+}
+
+#' Files that feed one variance cause. Price, volume and mix start from volumes.
+#' The other sections start from the monthly P&L and the budget, then volumes when that file is active.
+fpa_variance_source_files <- function(config, paths = NULL, cause = "", line = "REV") {
+  if (is.null(paths) && exists("fpa_paths", mode = "function")) {
+    paths <- tryCatch(fpa_paths(config), error = function(e) NULL)
+  }
+  cause <- as.character(cause %||% "")
+  line <- as.character(line %||% "")
+  vol <- fpa_variance_volumes_path(config, paths)
+  pnl <- fpa_variance_book_path(config, paths, "pnl_monthly")
+  if (!nzchar(pnl)) pnl <- fpa_variance_book_path(config, paths, "pnl_actuals")
+  bud <- fpa_variance_book_path(config, paths, "budget")
+  rows <- list()
+  add <- function(path, role) {
+    if (!nzchar(path)) return()
+    if (length(rows) && path %in% vapply(rows, function(r) r$path, character(1))) return()
+    rows[[length(rows) + 1L]] <<- list(path = path, name = basename(path), role = role)
+  }
+  if (cause %in% c("price", "volume", "mix")) {
+    add(vol, "volumes")
+    add(bud, "budget")
+    add(pnl, "pnl")
+  } else {
+    add(pnl, "pnl")
+    add(bud, "budget")
+    if (line %in% c("REV", "PAYROLL", "")) add(vol, "volumes")
+  }
+  if (!length(rows)) {
+    return(data.frame(path = character(), name = character(), role = character(), stringsAsFactors = FALSE))
+  }
+  data.frame(
+    path = vapply(rows, function(r) r$path, character(1)),
+    name = vapply(rows, function(r) r$name, character(1)),
+    role = vapply(rows, function(r) r$role, character(1)),
+    stringsAsFactors = FALSE
+  )
+}
+
 fpa_variance_driver_labels <- function() {
   c(
     price = "prix", volume = "volume", mix = "mix",

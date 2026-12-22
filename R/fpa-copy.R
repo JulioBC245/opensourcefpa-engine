@@ -418,6 +418,11 @@ fpa_copy <- list(
     fr = "L'axe commence à %s EUR, pas à zéro, pour que les écarts restent lisibles.",
     en = "The axis starts at %s EUR, not at zero, so the variances stay readable."
   ),
+  var_src_files = c(fr = "Fichiers", en = "Files"),
+  var_src_volumes = c(fr = "Volumes", en = "Volumes"),
+  var_src_budget = c(fr = "Budget", en = "Budget"),
+  var_src_pnl = c(fr = "Compte de résultat mensuel", en = "Monthly income statement"),
+  var_src_preview = c(fr = "Aperçu en lecture seule.", en = "Read-only preview."),
   var_parts_title = c(fr = "Ce qui explique l'écart", en = "What explains the variance"),
   var_parts_lead = c(
     fr = "Les causes de l'écart de l'année, de la plus grande à la plus petite. Cliquez une cause pour voir son calcul et les fichiers lus.",
