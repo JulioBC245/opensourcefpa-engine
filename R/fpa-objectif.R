@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-objectif.R — Year-end target: manual levers or auto mixes, reverse solve.
-# LAST CHANGE: 2026-09-30 — fiscal close is the next one; operating income read for the year and for the close month
+# LAST CHANGE: 2026-12-22 — file preview lands on the current fiscal year
 # Closed months stay locked (line scales hit forecast only). The answer is a
 # mathematical condition on the chosen levers, not proof that the market will move.
 
@@ -47,6 +47,58 @@ fpa_pnl_window_start <- function(periods, config = NULL, status = NULL, span = 1
   start <- as.character(if (is.null(ye)) "" else ye$fy_start %||% "")
   if (length(start) == 1L && nzchar(start) && start %in% pers) return(start)
   fallback
+}
+
+#' YYYY-MM from a preview cell, or "".
+fpa_preview_ym <- function(x) {
+  s <- trimws(as.character(x %||% ""))
+  if (length(s) != 1L || is.na(s) || !grepl("^[0-9]{4}-[0-9]{2}", s)) return("")
+  substr(s, 1L, 7L)
+}
+
+#' Period column of a preview table, or "".
+fpa_preview_period_col <- function(df) {
+  if (is.null(df) || !ncol(df)) return("")
+  nms <- names(df)
+  hit <- nms[tolower(nms) %in% c("periode", "period")]
+  if (length(hit)) hit[[1]] else ""
+}
+
+#' Row to land on when a preview spans several calendar years.
+#' First row of the current fiscal year. The newest dated row when that year is absent.
+#' 0 when there is no period column or only one year.
+fpa_preview_fy_row <- function(df, config = NULL, status = NULL) {
+  if (is.null(df) || !nrow(df)) return(0L)
+  col <- fpa_preview_period_col(df)
+  if (!nzchar(col)) return(0L)
+  ym <- vapply(seq_len(nrow(df)), function(i) fpa_preview_ym(df[[col]][[i]]), "")
+  years <- unique(substr(ym[nzchar(ym)], 1L, 4L))
+  if (length(years) < 2L) return(0L)
+  pers <- unique(ym[nzchar(ym)])
+  ye <- tryCatch(fpa_year_end_info(config %||% list(), status, pers), error = function(e) NULL)
+  fy <- if (is.null(ye)) character() else as.character(ye$months %||% character())
+  if (!length(fy) && !is.null(ye) && nzchar(ye$close %||% "")) fy <- fpa_fy_months(ye$close)
+  hit <- which(ym %in% fy)
+  if (length(hit)) return(as.integer(hit[[1]]))
+  dated <- which(nzchar(ym))
+  if (length(dated)) as.integer(dated[[length(dated)]]) else as.integer(nrow(df))
+}
+
+#' Rows shown in a preview, keeping the fiscal-year landing row inside the cap.
+fpa_preview_slice <- function(df, cap = 200L, config = NULL, status = NULL) {
+  n <- if (is.null(df)) 0L else as.integer(nrow(df))
+  cap <- suppressWarnings(as.integer(cap)[1])
+  if (!is.finite(cap) || cap < 1L) cap <- max(1L, n)
+  land <- fpa_preview_fy_row(df, config, status)
+  if (n <= cap) {
+    return(list(df = df, fy_row = land, cut = FALSE, n = n, start = 1L))
+  }
+  start <- 1L
+  if (land > cap) start <- max(1L, min(land, n - cap + 1L))
+  end <- min(n, start + cap - 1L)
+  shown <- df[start:end, , drop = FALSE]
+  fy <- if (land >= start && land <= end) as.integer(land - start + 1L) else 0L
+  list(df = shown, fy_row = fy, cut = TRUE, n = n, start = start)
 }
 
 #' Next fiscal close on or after the last closed month, and the month that can
