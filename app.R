@@ -7872,10 +7872,7 @@ fpa_var_pv_src_body <- function(files) {
         shiny::tags$button(
           type = "button",
           class = "fpa-file-link",
-          onclick = sprintf(
-            "Shiny.setInputValue('oi_file',{periode:'',file:'%s',kind:'pnl',line:'REV'},{priority:'event'})",
-            safe
-          ),
+          onclick = sub("^event.stopPropagation(); ", "", fpa_var_file_click(f$path, "REV")),
           name
         )
       ),
@@ -8669,7 +8666,94 @@ fpa_var_hero_ui <- function(v) {
   )
 }
 
-fpa_var_parts_ui <- function(sl) {
+fpa_var_file_role <- function(role) {
+  key <- switch(as.character(role %||% ""),
+    volumes = "var_src_volumes",
+    budget = "var_src_budget",
+    pnl = "var_src_pnl",
+    ""
+  )
+  if (nzchar(key)) fpa_screen(key) else as.character(role %||% "")
+}
+
+fpa_var_file_click <- function(path, line) {
+  safe <- gsub("[^A-Za-z0-9._/ -]", "", gsub("\\\\", "/", as.character(path %||% "")))
+  sprintf(
+    "event.stopPropagation(); Shiny.setInputValue('oi_file',{periode:'',file:'%s',kind:'pnl',line:'%s'},{priority:'event'})",
+    safe, gsub("[^A-Za-z0-9_]", "", as.character(line %||% ""))
+  )
+}
+
+fpa_var_files_ui <- function(config, paths, cause, line) {
+  files <- tryCatch(fpa_variance_source_files(config, paths, cause, line), error = function(e) NULL)
+  if (is.null(files) || !nrow(files)) return(NULL)
+  root <- if (!is.null(config)) config$paths$working_root_hint %||% "" else ""
+  chips <- lapply(seq_len(nrow(files)), function(i) {
+    rel <- fpa_shiny_rel_path(files$path[[i]], root)
+    if (!nzchar(rel)) rel <- files$name[[i]]
+    shiny::tags$button(
+      type = "button",
+      class = "fpa-var-file",
+      title = rel,
+      onclick = fpa_var_file_click(rel, line),
+      files$name[[i]]
+    )
+  })
+  shiny::tags$div(
+    class = "fpa-var-files",
+    shiny::tags$span(class = "fpa-var-files-lab", fpa_screen("var_src_files")),
+    chips
+  )
+}
+
+fpa_var_preview_path <- function(config, paths, raw) {
+  raw <- gsub("\\\\", "/", trimws(as.character(raw %||% "")))
+  if (!nzchar(raw) || is.null(config)) return("")
+  root <- config$paths$working_root_hint %||% ""
+  allowed <- character()
+  for (cause in c("price", "months")) {
+    got <- tryCatch(fpa_variance_source_files(config, paths, cause, "REV"), error = function(e) NULL)
+    if (!is.null(got) && nrow(got)) allowed <- c(allowed, got$path)
+  }
+  pay <- tryCatch(fpa_variance_source_files(config, paths, "rate", "PAYROLL"), error = function(e) NULL)
+  if (!is.null(pay) && nrow(pay)) allowed <- c(allowed, pay$path)
+  allowed <- unique(allowed[nzchar(allowed)])
+  if (!length(allowed)) return("")
+  want <- tolower(raw)
+  for (path in allowed) {
+    rel <- tolower(fpa_shiny_rel_path(path, root))
+    if (identical(tolower(gsub("\\\\", "/", path)), want) || identical(rel, want) || identical(tolower(basename(path)), want)) {
+      return(path)
+    }
+  }
+  ""
+}
+
+fpa_shiny_var_preview_modal <- function(path) {
+  name <- basename(path)
+  got <- tryCatch(fpa_raw_preview_frame(path), error = function(e) NULL)
+  body <- if (!is.null(got) && is.null(got$error) && !is.null(got$data)) {
+    shiny::tags$div(class = "fpa-var-preview", fpa_shiny_preview_table(got$data))
+  } else {
+    shiny::tags$p(fpa_screen("kpi_file_missing"))
+  }
+  shiny::modalDialog(
+    title = name,
+    easyClose = TRUE,
+    size = "xl",
+    footer = shiny::tags$button(
+      type = "button",
+      class = "fpa-go-btn",
+      `data-dismiss` = "modal",
+      `data-bs-dismiss` = "modal",
+      fpa_screen("kpi_close")
+    ),
+    shiny::tags$p(class = "fpa-file-lead", paste(fpa_screen("var_src_preview"), path)),
+    body
+  )
+}
+
+fpa_var_parts_ui <- function(sl, config = NULL, paths = NULL) {
   parts <- fpa_var_parts(sl)
   head <- shiny::tags$p(class = "fpa-var-lead", fpa_screen("var_parts_lead"))
   named <- Filter(function(p) isTRUE(p$named) || p$id %in% c("phase", "unlinked"), parts)
@@ -8677,11 +8761,14 @@ fpa_var_parts_ui <- function(sl) {
   ord <- order(-vapply(parts, function(p) abs(p$v), numeric(1)))
   parts <- parts[ord]
   denom <- sum(vapply(parts, function(p) abs(p$v), numeric(1)))
+  line <- as.character(sl$line_id[[1]])
   rows <- lapply(parts, function(p) {
     share <- if (denom > 0) abs(p$v) / denom else 0
-    shiny::tags$button(
-      type = "button",
+    cause <- if (p$id %in% c("unlinked", "phase", "unexp")) "unexp" else p$id
+    shiny::tags$div(
       class = paste("fpa-var-part", if (p$v < 0) "is-neg" else "is-pos"),
+      role = "button",
+      tabindex = "0",
       onclick = sprintf("Shiny.setInputValue('var_card','%s',{priority:'event'})", p$modal),
       shiny::tags$span(class = "fpa-var-part-top",
         shiny::tags$span(class = "fpa-var-part-sign", if (p$v < 0) "\u2212" else "+"),
@@ -8692,7 +8779,8 @@ fpa_var_parts_ui <- function(sl) {
       shiny::tags$span(class = "fpa-var-part-txt",
         fpa_screen(p$tip), " ",
         shiny::tags$em(fpa_screen("var_part_share", formatC(100 * share, format = "f", digits = 0)))
-      )
+      ),
+      fpa_var_files_ui(config, paths, cause, line)
     )
   })
   shiny::tagList(
@@ -18063,6 +18151,17 @@ ui <- bslib::page_navbar(
       .fpa-var-part.is-neg .fpa-var-part-bar span { background:#8c3a3a; }
       .fpa-var-part-txt { font-size:12.5px; color:#3d4c54; line-height:1.4; }
       .fpa-var-part-txt em { font-style:normal; color:#5c6b73; white-space:nowrap; }
+      .fpa-var-files { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 0; }
+      .fpa-var-files-lab { font-size:12px; font-weight:700; color:#5c6b73; }
+      .fpa-var-file {
+        border:1px solid #1f4e5f; border-radius:8px; background:#fff; color:#1f4e5f;
+        font-size:12px; font-weight:600; padding:2px 8px; cursor:pointer; line-height:1.4;
+      }
+      .fpa-var-file:hover { background:#e7f0f3; }
+      .fpa-var-preview { max-height:60vh; overflow:auto; }
+      .fpa-var-preview .fpa-file-edit td, .fpa-var-preview .fpa-file-edit th {
+        max-width:none; white-space:nowrap;
+      }
       .fpa-var-table tr { cursor:pointer; }
       .fpa-var-table tr:hover td { background:#e7f0f3 !important; }
       .fpa-var-table tr.is-sel td { background:#fdf0dc !important; box-shadow:inset 0 2px 0 #c47b2b, inset 0 -2px 0 #c47b2b; }
@@ -18392,7 +18491,8 @@ ui <- bslib::page_navbar(
         shiny::uiOutput("var_fact_bridge", inline = TRUE),
         shiny::uiOutput("var_bridge_head"),
         fpa_scn_host("land", plot = TRUE, if (FPA_HAS_PLOTLY) plotly::plotlyOutput("plot_var_bridge", height = "330px") else shiny::plotOutput("plot_var_bridge", height = "330px")),
-        shiny::uiOutput("var_bridge_cap")
+        shiny::uiOutput("var_bridge_cap"),
+        shiny::uiOutput("var_bridge_files")
       ),
       fpa_var_fold(
         "parts", fpa_screen("var_parts_title"),
@@ -18402,7 +18502,8 @@ ui <- bslib::page_navbar(
       fpa_var_fold(
         "months", fpa_screen("var_tbl_title"),
         shiny::uiOutput("var_fact_months", inline = TRUE),
-        fpa_scn_host("months", shiny::uiOutput("var_table"))
+        fpa_scn_host("months", shiny::uiOutput("var_table")),
+        shiny::uiOutput("var_months_files")
       ),
       fpa_var_fold(
         "commentary", fpa_screen("cmt_fold"),
@@ -24523,8 +24624,14 @@ server <- function(input, output, session) {
     if (!kind %in% c("pnl", "cash", "bs")) kind <- "pnl"
     p <- pack()
     if (!isTRUE(p$ok) || !nzchar(file)) return()
+    raw_file <- as.character(input$oi_file$file %||% "")
     sheet <- fpa_file_edit_sheet(p$config, file, p$paths)
-    if (!isTRUE(sheet$ok)) return()
+    if (!isTRUE(sheet$ok)) {
+      path <- fpa_var_preview_path(p$config, p$paths, raw_file)
+      if (!nzchar(path) || !file.exists(path)) return()
+      shiny::showModal(fpa_shiny_var_preview_modal(path))
+      return()
+    }
     fe_sheet(sheet)
     fe_back(periode)
     fe_kind(kind)
@@ -32091,7 +32198,22 @@ server <- function(input, output, session) {
   output$var_parts <- shiny::renderUI({
     sl <- cur_sl()
     if (is.null(sl)) return(NULL)
-    fpa_var_parts_ui(sl)
+    p <- pack()
+    fpa_var_parts_ui(sl, p$config, p$paths)
+  })
+
+  output$var_bridge_files <- shiny::renderUI({
+    sl <- cur_sl()
+    if (is.null(sl)) return(NULL)
+    p <- pack()
+    fpa_var_files_ui(p$config, p$paths, "months", as.character(sl$line_id[[1]]))
+  })
+
+  output$var_months_files <- shiny::renderUI({
+    sl <- cur_sl()
+    if (is.null(sl)) return(NULL)
+    p <- pack()
+    fpa_var_files_ui(p$config, p$paths, "months", as.character(sl$line_id[[1]]))
   })
 
   output$var_table <- shiny::renderUI({
@@ -32102,12 +32224,15 @@ server <- function(input, output, session) {
 
   shiny::observeEvent(input$var_pv_src, {
     p <- pack()
-    got <- if (isTRUE(p$ok)) tryCatch(fpa_read_volumes(p$config, p$paths), error = function(e) NULL) else NULL
+    got <- if (isTRUE(p$ok)) tryCatch(fpa_variance_source_files(p$config, p$paths, "price", "REV"), error = function(e) NULL) else NULL
     files <- list()
-    path <- if (!is.null(got)) as.character(got$path %||% "") else ""
-    if (length(path) == 1L && nzchar(path) && !identical(path, "NA")) {
-      rel <- fpa_shiny_rel_path(path, p$config$paths$working_root_hint %||% "")
-      if (nzchar(rel)) files <- list(list(path = rel, role = fpa_screen("var_pv_src_role")))
+    if (!is.null(got) && nrow(got)) {
+      root <- p$config$paths$working_root_hint %||% ""
+      files <- lapply(seq_len(nrow(got)), function(i) {
+        rel <- fpa_shiny_rel_path(got$path[[i]], root)
+        if (!nzchar(rel)) rel <- got$name[[i]]
+        list(path = rel, role = fpa_var_file_role(got$role[[i]]))
+      })
     }
     shiny::showModal(shiny::modalDialog(
       title = fpa_screen("var_pv_src"),
@@ -32218,25 +32343,23 @@ server <- function(input, output, session) {
         fpa_shiny_scn_pair(eur(tot_var), fpa_screen("var_col_variance"))
       )
     }
-    keys <- c("pnl_actuals", "pnl_monthly", "budget")
-    if (line %in% c("REV", "PAYROLL")) keys <- c(keys, "ops_other")
-    files <- fpa_shiny_scn_files_for(pack()$config, keys)
-    file_rows <- lapply(files, function(f) {
-      name <- basename(f$path)
-      safe <- gsub("[^A-Za-z0-9._-]", "", name)
+    p <- pack()
+    cause <- if (nzchar(which)) which else "months"
+    got <- tryCatch(fpa_variance_source_files(p$config, p$paths, cause, line), error = function(e) NULL)
+    root <- p$config$paths$working_root_hint %||% ""
+    file_rows <- if (is.null(got) || !nrow(got)) list() else lapply(seq_len(nrow(got)), function(i) {
+      rel <- fpa_shiny_rel_path(got$path[[i]], root)
+      if (!nzchar(rel)) rel <- got$name[[i]]
       shiny::tags$tr(
         shiny::tags$td(
           shiny::tags$button(
             type = "button",
             class = "fpa-file-link",
-            onclick = sprintf(
-              "Shiny.setInputValue('oi_file',{periode:'',file:'%s',kind:'pnl',line:'%s'},{priority:'event'})",
-              safe, gsub("[^A-Za-z0-9_]", "", line)
-            ),
-            name
+            onclick = sub("^event.stopPropagation(); ", "", fpa_var_file_click(rel, line)),
+            got$name[[i]]
           )
         ),
-        shiny::tags$td(f$role)
+        shiny::tags$td(fpa_var_file_role(got$role[[i]]))
       )
     })
     shiny::showModal(shiny::modalDialog(
