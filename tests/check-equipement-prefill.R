@@ -15,22 +15,24 @@ fpa_lang_set <- if (exists("fpa_lang_set", mode = "function")) fpa_lang_set else
 
 # 1. Scaling by company size.
 same <- fpa_equipement_scaled_example(8000000)
-check("8 000 000 € gives the website values", same$scaled && same$factor == 1 &&
-  same$price == 120000 && same$loan == 104000 && same$margin == 3500 && same$savings == 3000)
+check("8 000 000 € gives the example values", same$scaled && same$factor == 1 &&
+  same$price == 1200000 && same$loan == 1040000 && same$margin == 35000 && same$savings == 30000)
 two <- fpa_equipement_scaled_example(16000000)
-check("16 000 000 € doubles price, loan, margin and savings", two$price == 240000 && two$loan == 208000 &&
-  two$margin == 7000 && two$savings == 6000)
+check("16 000 000 € doubles price, loan, margin and savings", two$price == 2400000 && two$loan == 2080000 &&
+  two$margin == 70000 && two$savings == 60000)
 check("rate, loan term, life, method and delay do not scale", two$rate == 4.5 && two$term == 5 && two$life == 7 &&
   identical(two$method, "lin") && two$delay == 8)
 odd <- fpa_equipement_scaled_example(8333333)
-check("amounts round to whole euros", odd$price == 125000 && odd$loan == 108333 && odd$margin == 3646 && odd$savings == 3125)
+check("amounts round to whole euros", odd$price == 1250000 && odd$loan == 1083333 && odd$margin == 36458 && odd$savings == 31250)
 none <- fpa_equipement_scaled_example(NA)
-check("no revenue keeps the website values, not scaled", !none$scaled && none$factor == 1 && none$price == 120000)
+check("no revenue keeps the example values, not scaled", !none$scaled && none$factor == 1 && none$price == 1200000)
 check("a zero or negative revenue is not a size", !fpa_equipement_scaled_example(0)$scaled && !fpa_equipement_scaled_example(-5)$scaled)
-small <- fpa_equipement_scaled_example(50000)
+small <- fpa_equipement_scaled_example(5000)
 check("a tiny company is held at the 1 000 € price floor and says so", small$price == 1000 && "price" %in% small$capped && small$loan <= small$price)
 big <- fpa_equipement_scaled_example(500000000)
 check("a large company is held at the 5 000 000 € field limit", big$price == 5000000 && big$loan == 5000000 && "price" %in% big$capped)
+mid <- fpa_equipement_scaled_example(877173)
+check("a factory near 877 173 € opens near 131 576 €, not 13 158 €", mid$price == 131576 && mid$loan == 114032)
 check("a normal size has nothing capped", !length(two$capped))
 
 note <- fpa_equipement_example_note(two, "fr")
@@ -48,7 +50,7 @@ ca <- fpa_copper_map(list(config = res$config, finance = list(pnl = res$pnl, per
 fx <- fpa_equipement_scaled_example(ca)
 cat(sprintf("FIXTURE revenue %.0f factor %.4f price %d loan %d margin %d savings %d\n", ca, fx$factor, fx$price, fx$loan, fx$margin, fx$savings))
 check("the fixture has a revenue and a scaled example", is.finite(ca) && ca > 0 && fx$scaled)
-check("fixture price is the website price times the factor, in whole euros", fx$price == round(120000 * ca / 8000000) && fx$price == round(fx$price))
+check("fixture price is the example price times the factor, in whole euros", fx$price == min(5000000, max(1000, round(1200000 * ca / 8000000))) && fx$price == round(fx$price))
 
 # 3. Impact counts equipment operating income as EBIT.
 item <- list(
