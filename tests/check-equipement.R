@@ -83,7 +83,7 @@ check("missing price, rate, margin and savings stay empty", all(is.na(c(mapped$p
 cfg <- fpa_ensure_fixtures()
 built <- fpa_run(cfg, write = FALSE, stop_on_error = FALSE)
 ex <- fpa_equipement_map(built)
-check("Exemple SAS does not receive the website equipment defaults", all(is.na(c(ex$price, ex$down, ex$rate, ex$margin, ex$savings))) && !(isTRUE(ex$price == 120000) || isTRUE(ex$margin == 3500)))
+check("Exemple SAS does not receive the website equipment defaults", all(is.na(c(ex$price, ex$down, ex$rate, ex$margin, ex$savings))) && !(isTRUE(ex$price == 1200000) || isTRUE(ex$margin == 35000)))
 
 cat(sprintf("PASS %d FAIL %d\n", pass, fail))
 quit(status = if (fail) 1L else 0L)

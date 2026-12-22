@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-equipement.R — Equipment on a loan: instalment, depreciation, result, break-even, purchase month.
-# LAST CHANGE: 2026-12-03
+# LAST CHANGE: 2026-12-22 — example price, loan, margin and savings carry one more zero
 #
 # Line-by-line port of the website formula (fpa-web lib/events/equipementCalc.ts).
 # Amounts stay in cents inside the loops and come back in euros. Vectors are
@@ -10,13 +10,13 @@
 
 FPA_EQUIP_SLIDER_MONTHS <- 18L
 FPA_EQUIP_DEFAULTS <- list(
-  price = 120000, loan = 104000, rate = 4.5, term = 5, life = 7,
-  margin = 3500, savings = 3000, delay = 8, method = "lin"
+  price = 1200000, loan = 1040000, rate = 4.5, term = 5, life = 7,
+  margin = 35000, savings = 30000, delay = 8, method = "lin"
 )
 FPA_EQUIP_LIMITS <- list(
   price = c(1000, 5000000, 1000), loan = c(0, 5000000, 1000), rate = c(0, 12, 0.05),
-  term = c(1, 10, 1), life = c(1, 20, 1), margin = c(0, 1000000, 500),
-  savings = c(0, 1000000, 500), delay = c(0, 52, 1)
+  term = c(1, 10, 1), life = c(1, 20, 1), margin = c(0, 10000000, 500),
+  savings = c(0, 10000000, 500), delay = c(0, 52, 1)
 )
 #' Annual revenue of the website example company (fpa-web lib/events/registry.ts, smeScaleTurnoverEur).
 FPA_EQUIP_WEB_TURNOVER <- 8000000
