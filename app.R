@@ -8759,11 +8759,43 @@ fpa_var_preview_path <- function(config, paths, raw) {
   ""
 }
 
-fpa_shiny_var_preview_modal <- function(path) {
+fpa_shiny_preview_land_js <- function() {
+  shiny::tags$script(shiny::HTML("(function(){
+    function land(box){
+      if(!box) return;
+      var row = box.querySelector('tr.fpa-preview-fy');
+      var th = box.querySelector('thead th');
+      if(!row) return;
+      var head = th ? th.getBoundingClientRect().height : 0;
+      var pad = box.querySelector('.fpa-preview-pad');
+      if(!pad){
+        pad = document.createElement('div');
+        pad.className = 'fpa-preview-pad';
+        box.appendChild(pad);
+      }
+      pad.style.height = Math.max(0, box.clientHeight - head) + 'px';
+      var delta = row.getBoundingClientRect().top - box.getBoundingClientRect().top - head;
+      box.scrollTop = Math.max(0, box.scrollTop + delta);
+    }
+    function all(){
+      document.querySelectorAll('.fpa-preview-scroll, .fpa-raw-wrap').forEach(land);
+    }
+    all();
+    setTimeout(all, 60);
+    setTimeout(all, 220);
+    setTimeout(all, 500);
+    if(!window.__fpaPreviewLand){
+      window.__fpaPreviewLand = true;
+      document.addEventListener('shown.bs.modal', function(){ setTimeout(all, 30); });
+    }
+  })();"))
+}
+
+fpa_shiny_var_preview_modal <- function(path, config = NULL, status = NULL) {
   name <- basename(path)
   got <- tryCatch(fpa_raw_preview_frame(path), error = function(e) NULL)
   body <- if (!is.null(got) && is.null(got$error) && !is.null(got$data)) {
-    shiny::tags$div(class = "fpa-var-preview", fpa_shiny_preview_table(got$data))
+    shiny::tags$div(class = "fpa-var-preview", fpa_shiny_preview_table(got$data, config = config, status = status))
   } else {
     shiny::tags$p(fpa_screen("kpi_file_missing"))
   }
@@ -11911,28 +11943,36 @@ fpa_shiny_under_input <- function(p, path) {
   startsWith(tolower(full), tolower(root_n))
 }
 
-fpa_shiny_preview_table <- function(df, cap = 200L) {
+fpa_shiny_preview_table <- function(df, cap = 200L, config = NULL, status = NULL) {
   if (is.null(df) || !ncol(df) || !nrow(df)) return(shiny::tags$p(fpa_screen("kpi_file_empty")))
-  shown <- if (nrow(df) > cap) df[seq_len(cap), , drop = FALSE] else df
-  shiny::tags$div(
-    style = "max-height:60vh; overflow:auto;",
-    shiny::tags$table(
-      class = "fpa-file-edit",
-      shiny::tags$thead(shiny::tags$tr(lapply(names(shown), shiny::tags$th))),
-      shiny::tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
-        row_lab <- fpa_file_row_label(shown[i, , drop = FALSE])
-        shiny::tags$tr(lapply(names(shown), function(nm) {
-          v <- shown[[nm]][[i]]
-          text <- fpa_file_cell_text(row_lab, v)
-          num_v <- suppressWarnings(as.numeric(v))
-          cls <- c(
-            if (is.numeric(shown[[nm]]) || is.finite(num_v)) "num",
-            if (is.finite(num_v) && num_v < 0) "neg"
+  slice <- fpa_preview_slice(df, cap, config, status)
+  shown <- slice$df
+  fy <- as.integer(slice$fy_row %||% 0L)
+  shiny::tagList(
+    shiny::tags$div(
+      class = "fpa-preview-scroll",
+      shiny::tags$table(
+        class = "fpa-file-edit",
+        shiny::tags$thead(shiny::tags$tr(lapply(names(shown), shiny::tags$th))),
+        shiny::tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
+          row_lab <- fpa_file_row_label(shown[i, , drop = FALSE])
+          shiny::tags$tr(
+            class = if (fy > 0L && i == fy) "fpa-preview-fy" else NULL,
+            lapply(names(shown), function(nm) {
+              v <- shown[[nm]][[i]]
+              text <- fpa_file_cell_text(row_lab, v)
+              num_v <- suppressWarnings(as.numeric(v))
+              cls <- c(
+                if (is.numeric(shown[[nm]]) || is.finite(num_v)) "num",
+                if (is.finite(num_v) && num_v < 0) "neg"
+              )
+              shiny::tags$td(class = if (length(cls)) paste(cls, collapse = " ") else NULL, text)
+            })
           )
-          shiny::tags$td(class = if (length(cls)) paste(cls, collapse = " ") else NULL, text)
         }))
-      }))
-    )
+      )
+    ),
+    if (fy > 0L) fpa_shiny_preview_land_js()
   )
 }
 
@@ -11949,7 +11989,7 @@ fpa_shiny_kpi_back <- function(kpi_back) {
   )
 }
 
-fpa_shiny_file_edit_modal <- function(sheet, periode = "", saved = "", kind = "pnl", line = "", kpi_back = "") {
+fpa_shiny_file_edit_modal <- function(sheet, periode = "", saved = "", kind = "pnl", line = "", kpi_back = "", config = NULL, status = NULL) {
   kind <- if (as.character(kind %||% "") %in% c("pnl", "cash", "bs")) as.character(kind) else "pnl"
   line <- gsub("[^A-Za-z0-9_]", "", as.character(line %||% ""))
   back <- if (nzchar(kpi_back)) {
@@ -11980,31 +12020,9 @@ fpa_shiny_file_edit_modal <- function(sheet, periode = "", saved = "", kind = "p
       NULL
     }
     if (!is.null(got) && is.null(got$error) && !is.null(got$data) && nrow(got$data)) {
-      df <- got$data
-      cap <- 200L
-      shown <- if (nrow(df) > cap) df[seq_len(cap), , drop = FALSE] else df
       preview <- shiny::tagList(
         preview,
-        shiny::tags$div(
-          style = "max-height:60vh; overflow:auto;",
-          shiny::tags$table(
-            class = "fpa-file-edit",
-            shiny::tags$thead(shiny::tags$tr(lapply(names(shown), shiny::tags$th))),
-            shiny::tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
-              row_lab <- fpa_file_row_label(shown[i, , drop = FALSE])
-              shiny::tags$tr(lapply(names(shown), function(nm) {
-                v <- shown[[nm]][[i]]
-                text <- fpa_file_cell_text(row_lab, v)
-                num_v <- suppressWarnings(as.numeric(v))
-                cls <- c(
-                  if (is.numeric(shown[[nm]]) || is.finite(num_v)) "num",
-                  if (is.finite(num_v) && num_v < 0) "neg"
-                )
-                shiny::tags$td(class = if (length(cls)) paste(cls, collapse = " ") else NULL, text)
-              }))
-            }))
-          )
-        )
+        fpa_shiny_preview_table(got$data, config = config, status = status)
       )
     }
     return(shiny::modalDialog(
@@ -12546,7 +12564,7 @@ fpa_shiny_manual_file <- function(df, edit = FALSE, note = "", guide = "") {
   )
 }
 
-fpa_shiny_raw_modal <- function(config, node_id, edit = FALSE, note = "", cash = NULL) {
+fpa_shiny_raw_modal <- function(config, node_id, edit = FALSE, note = "", cash = NULL, status = NULL) {
   manual <- identical(as.character(node_id %||% ""), "manual:ledger")
   sid <- sub("^src:", "", as.character(node_id %||% ""))
   src <- NULL
@@ -12591,8 +12609,10 @@ fpa_shiny_raw_modal <- function(config, node_id, edit = FALSE, note = "", cash =
       df <- got$data
       n <- nrow(df)
       cap <- 800L
-      cut <- n > cap
-      shown <- if (cut) df[seq_len(cap), , drop = FALSE] else df
+      slice <- fpa_preview_slice(df, cap, config, status)
+      shown <- slice$df
+      cut <- isTRUE(slice$cut)
+      fy <- as.integer(slice$fy_row %||% 0L)
       cols <- names(shown)
       editing <- isTRUE(edit) && is_csv
       is_num_col <- function(col) {
@@ -12620,7 +12640,7 @@ fpa_shiny_raw_modal <- function(config, node_id, edit = FALSE, note = "", cash =
             white-space:nowrap; padding:6px 10px; font-size:13px; line-height:1.35;
             border-bottom:1px solid #e6edef; border-right:1px solid #eef3f4; vertical-align:middle;
           }
-          .fpa-raw-wrap th { position:sticky; top:0; background:#1f4e5f; color:#fff; z-index:2; font-weight:600; }
+          .fpa-raw-wrap thead th { position:sticky; top:0; background:#fff; z-index:2; font-weight:600; border-bottom:1px solid #d9d2c5; box-shadow:0 1px 0 #d9d2c5; }
           .fpa-raw-wrap td.num { text-align:right; font-variant-numeric:tabular-nums; }
           .fpa-raw-wrap th.lab, .fpa-raw-wrap td.lab {
             position:sticky; left:0; text-align:left; min-width:14rem; max-width:18rem;
@@ -12647,7 +12667,7 @@ fpa_shiny_raw_modal <- function(config, node_id, edit = FALSE, note = "", cash =
             shiny::tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
               sec <- isTRUE(section_row(i))
               shiny::tags$tr(
-                class = if (sec) "is-section" else NULL,
+                class = paste(c(if (sec) "is-section", if (fy > 0L && i == fy) "fpa-preview-fy"), collapse = " "),
                 lapply(seq_along(shown), function(j) {
                   v <- shown[[j]][[i]]
                   num <- isTRUE(num_cols[[j]])
@@ -12667,7 +12687,8 @@ fpa_shiny_raw_modal <- function(config, node_id, edit = FALSE, note = "", cash =
               )
             }))
           )
-        )
+        ),
+        if (fy > 0L) fpa_shiny_preview_land_js()
       )
     }
   }
@@ -13124,7 +13145,7 @@ fpa_shiny_chain_page <- function(config, evidence = NULL, selected = "", series 
       .fpa-raw-wrap th, .fpa-raw-wrap td {
         white-space:nowrap; padding:5px 12px; font-size:12.5px; border-bottom:1px solid #e6edef;
       }
-      .fpa-raw-wrap th { position:sticky; top:0; background:#1f4e5f; color:#fff; z-index:2; font-weight:600; }
+      .fpa-raw-wrap thead th { position:sticky; top:0; background:#fff; z-index:2; font-weight:600; border-bottom:1px solid #d9d2c5; box-shadow:0 1px 0 #d9d2c5; }
       .fpa-raw-wrap td.num { text-align:right; font-variant-numeric:tabular-nums; }
       .fpa-raw-wrap .form-group { margin:0; }
       .fpa-raw-wrap .form-control {
@@ -14162,6 +14183,12 @@ ui <- bslib::page_navbar(
       .fpa-file-lead { margin:0 0 10px; line-height:1.45; color:#1a2b32; }
       .fpa-file-edit { width:100%; border-collapse:collapse; font-size:13px; }
       .fpa-file-edit th { text-align:left; background:#1f4e5f; color:#fff; padding:6px 8px; font-weight:600; white-space:normal; }
+      .fpa-preview-scroll { max-height:60vh; overflow:auto; }
+      .fpa-preview-scroll .fpa-file-edit { border-collapse:separate; border-spacing:0; }
+      .fpa-preview-scroll .fpa-file-edit thead th {
+        position:sticky; top:0; z-index:2; background:#fff;
+        border-bottom:1px solid #d9d2c5; box-shadow:0 1px 0 #d9d2c5;
+      }
       .fpa-file-edit td {
         padding:3px 8px; border-bottom:1px solid #e6edef; white-space:normal;
         vertical-align:top; line-height:1.35; max-width:220px;
@@ -24659,7 +24686,7 @@ server <- function(input, output, session) {
     if (!isTRUE(sheet$ok)) {
       path <- fpa_var_preview_path(p$config, p$paths, raw_file)
       if (!nzchar(path) || !file.exists(path)) return()
-      shiny::showModal(fpa_shiny_var_preview_modal(path))
+      shiny::showModal(fpa_shiny_var_preview_modal(path, p$config, p$finance$period_status))
       return()
     }
     fe_sheet(sheet)
@@ -24667,7 +24694,7 @@ server <- function(input, output, session) {
     fe_kind(kind)
     fe_line(line)
     fe_kpi("")
-    shiny::showModal(fpa_shiny_file_edit_modal(sheet, periode, "", kind, line))
+    shiny::showModal(fpa_shiny_file_edit_modal(sheet, periode, "", kind, line, config = p$config, status = p$finance$period_status))
   })
 
   shiny::observeEvent(input$fe_save, {
@@ -24682,7 +24709,8 @@ server <- function(input, output, session) {
     shiny::showModal(fpa_shiny_file_edit_modal(
       fresh, fe_back(),
       if (isTRUE(res$ok)) fpa_screen("oi_file_saved", res$n) else "",
-      fe_kind(), fe_line(), fe_kpi()
+      fe_kind(), fe_line(), fe_kpi(),
+      config = p$config, status = p$finance$period_status
     ))
   })
 
@@ -24719,13 +24747,13 @@ server <- function(input, output, session) {
     cfg <- pack()$config
     if (is.null(cfg)) return()
     raw_node(as.character(input$raw_file %||% ""))
-    shiny::showModal(fpa_shiny_raw_modal(cfg, raw_node(), cash = manual_cash_now()))
+    shiny::showModal(fpa_shiny_raw_modal(cfg, raw_node(), cash = manual_cash_now(), status = pack()$finance$period_status))
   })
 
   shiny::observeEvent(input$raw_unlock, {
     cfg <- pack()$config
     if (is.null(cfg) || !nzchar(raw_node())) return()
-    shiny::showModal(fpa_shiny_raw_modal(cfg, raw_node(), edit = TRUE, cash = manual_cash_now()))
+    shiny::showModal(fpa_shiny_raw_modal(cfg, raw_node(), edit = TRUE, cash = manual_cash_now(), status = pack()$finance$period_status))
   }, ignoreInit = TRUE)
 
   shiny::observeEvent(input$raw_save, {
@@ -26050,7 +26078,7 @@ server <- function(input, output, session) {
         fe_sheet(sheet)
         fe_kpi(back)
         fe_back("")
-        shiny::showModal(fpa_shiny_file_edit_modal(sheet, "", "", "pnl", "", back))
+        shiny::showModal(fpa_shiny_file_edit_modal(sheet, "", "", "pnl", "", back, config = p$config, status = p$finance$period_status))
         return()
       }
     }
@@ -26064,12 +26092,12 @@ server <- function(input, output, session) {
           df <- rbind(df, data.frame(Libelle = it$label, Date = it$date, Montant = fpa_shiny_eur(signed), stringsAsFactors = FALSE))
         }
       }
-      shiny::showModal(fpa_shiny_file_view_modal(title, fpa_screen("kpi_file_json"), fpa_shiny_preview_table(df), back))
+      shiny::showModal(fpa_shiny_file_view_modal(title, fpa_screen("kpi_file_json"), fpa_shiny_preview_table(df, config = p$config, status = p$finance$period_status), back))
       return()
     }
     got <- tryCatch(fpa_raw_preview_frame(path), error = function(e) NULL)
     lead <- if (ext %in% c("xlsx", "xlsm")) fpa_screen("oi_file_csv") else fpa_screen("kpi_file_ro")
-    body <- if (!is.null(got) && is.null(got$error)) fpa_shiny_preview_table(got$data) else shiny::tags$p(fpa_screen("kpi_file_missing"))
+    body <- if (!is.null(got) && is.null(got$error)) fpa_shiny_preview_table(got$data, config = p$config, status = p$finance$period_status) else shiny::tags$p(fpa_screen("kpi_file_missing"))
     shiny::showModal(fpa_shiny_file_view_modal(title, lead, body, back))
   }, ignoreInit = TRUE)
 
