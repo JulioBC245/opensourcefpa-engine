@@ -532,6 +532,78 @@ fpa_copy <- list(
     fr = "Mois de prévision non découpés, %s : leurs nuitées et leur tarif sont ceux du budget.",
     en = "Forecast months not split, %s: their nights and rate are the budget ones."
   ),
+  var_eq_price_qty = c(
+    fr = "Sur chaque mois, le prix est la quantité budgétée multipliée par l'écart de prix. Le carton est la somme de ces mois.",
+    en = "Each month, price is budget quantity times the price gap. The card is the sum of those months."
+  ),
+  var_eq_volume_qty = c(
+    fr = "Sur chaque mois, le volume est le prix budgété multiplié par l'écart de quantité. Le carton est la somme de ces mois.",
+    en = "Each month, volume is the budget price times the quantity gap. The card is the sum of those months."
+  ),
+  var_eq_mix_qty = c(
+    fr = "Sur chaque mois, le mix est l'écart de quantité multiplié par l'écart de prix. Le carton est la somme de ces mois.",
+    en = "Each month, mix is the quantity gap times the price gap. The card is the sum of those months."
+  ),
+  var_s_phase_qty = c(
+    fr = "Le phasage du budget en explique %s : sur l'année, le budget du compte de résultat compte %s EUR, alors que quantité × prix budgétés donnent %s EUR, répartis selon la saison.",
+    en = "Budget phasing explains %s: over the year, the income-statement budget holds %s EUR, while budgeted quantity × price give %s EUR, spread by season."
+  ),
+  var_s_unlinked_qty = c(
+    fr = "Il reste %s EUR sans explication, dont %s EUR en %s : ce mois-là, le compte de résultat dit %s EUR alors que quantité × prix réalisés donnent %s EUR.",
+    en = "%s EUR remain unexplained, of which %s EUR in %s: that month, the income statement says %s EUR while actual quantity × price give %s EUR."
+  ),
+  var_plot_vol_budget_qty = c(fr = "Quantité × prix budgétés", en = "Budgeted quantity × price"),
+  var_plot_level_vol_qty = c(
+    fr = "La ligne en pointillé est quantité × prix budgétés : l'écart entre les deux lignes est le phasage du budget.",
+    en = "The dotted line is budgeted quantity × price: the gap between both lines is the budget phasing."
+  ),
+  var_pt_price_qty = c(
+    fr = "Le prix réalisé s'écarte du prix budgété, appliqué aux quantités du budget.",
+    en = "The actual price differs from the budgeted price, applied to budgeted quantities."
+  ),
+  var_pt_volume_qty = c(
+    fr = "Les quantités vendues s'écartent du budget, au prix budgété.",
+    en = "Quantities sold differ from budget, at the budgeted price."
+  ),
+  var_pt_mix_qty = c(
+    fr = "L'effet croisé : l'écart de quantité multiplié par l'écart de prix.",
+    en = "The cross effect: the quantity gap times the price gap."
+  ),
+  var_pt_phase_qty = c(
+    fr = "Le budget du compte de résultat est réparti autrement que quantité × prix budgétés. C'est un écart de calendrier, pas de performance.",
+    en = "The income-statement budget is spread differently from budgeted quantity × price. It is a timing gap, not a performance gap."
+  ),
+  var_pt_unlinked_qty = c(
+    fr = "La part du compte de résultat qui ne se retrouve pas dans quantité × prix réalisés.",
+    en = "The part of the income statement that is not found in actual quantity × price."
+  ),
+  var_pv_lead_qty = c(
+    fr = "Chaque mois compare deux choses au budget : la quantité vendue et le prix moyen. L'effet volume valorise l'écart de quantité au prix budgété. L'effet prix applique l'écart de prix aux quantités du budget. Le mix est le produit des deux écarts. Le calcul est écrit sous chaque montant.",
+    en = "Each month compares two things with the budget: quantity sold and the average price. The volume effect values the quantity gap at the budgeted price. The price effect applies the price gap to the budgeted quantities. Mix is the product of both gaps. The calculation is written under each amount."
+  ),
+  var_pv_src_lead_qty = c(
+    fr = "La quantité vendue, le prix, la quantité du budget et le prix du budget sont lus dans ce fichier. Le prix, le volume et le mix sont le calcul écrit sous chaque montant.",
+    en = "Quantity sold, the price, budget quantity and the budget price are read from this file. Price, volume and mix are the calculation written under each amount."
+  ),
+  var_pv_src_cols_qty = c(
+    fr = "Colonnes lues : quantité vendue, prix, quantité du budget, prix du budget.",
+    en = "Columns read: quantity sold, price, budget quantity, budget price."
+  ),
+  var_pv_src_role_qty = c(fr = "Quantité et prix", en = "Quantity and price"),
+  var_pv_top_price_qty = c(fr = "Sur ces mois, le prix pèse plus que la quantité.", en = "Over these months, the price weighs more than the quantity."),
+  var_pv_top_volume_qty = c(fr = "Sur ces mois, la quantité pèse plus que le prix.", en = "Over these months, the quantity weighs more than the price."),
+  var_pv_rate_line_qty = c(fr = "Prix sous le budget : %s. Au-dessus : %s.", en = "Price under budget: %s. Above: %s."),
+  var_pv_qty_line_qty = c(fr = "Quantité sous le budget : %s. Au-dessus : %s.", en = "Quantity under budget: %s. Above: %s."),
+  var_pv_col_qty_qty = c(fr = "Quantité, budget puis vendue", en = "Quantity, budget then sold"),
+  var_pv_col_rate_qty = c(fr = "Prix moyen en EUR, budget puis réalisé", en = "Average price in EUR, budget then actual"),
+  var_pv_rest_qty = c(
+    fr = "Le reste de l'écart du mois, le phasage du budget et la part non reliée, ne vient ni du prix ni de la quantité. Il figure dans le graphique au-dessus et dans le tableau Mois par mois.",
+    en = "The rest of the month's variance, budget phasing and the unreconciled part, comes from neither the price nor the quantity. It is in the chart above and in the Month by month table."
+  ),
+  var_pv_fc_qty = c(
+    fr = "Mois de prévision non découpés, %s : leurs quantités et leur prix sont ceux du budget.",
+    en = "Forecast months not split, %s: their quantities and price are the budget ones."
+  ),
   var_fold_open_all = c(fr = "Tout ouvrir", en = "Expand all"),
   var_fold_close_all = c(fr = "Tout replier", en = "Collapse all"),
   var_heat_fact = c(

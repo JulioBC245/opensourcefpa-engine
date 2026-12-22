@@ -7522,10 +7522,13 @@ fpa_var_split <- function(sl, vol) {
   if (!"unexplained" %in% names(sl)) return(sl)
   vp <- as.character(vol$periode)
   sl$q0 <- sl$p0 <- sl$q1 <- sl$p1 <- NA_real_
+  hotel_any <- FALSE
   for (i in seq_len(nrow(sl))) {
     j <- match(as.character(sl$periode[[i]]), vp)
     if (is.na(j)) next
-    legs <- fpa_variance_rev_legs(vol[j, , drop = FALSE])
+    row <- vol[j, , drop = FALSE]
+    if (isTRUE(fpa_variance_rev_hotel(row))) hotel_any <- TRUE
+    legs <- fpa_variance_rev_legs(row)
     if (is.null(legs)) next
     q0 <- legs[[3]]
     p0 <- legs[[4]]
@@ -7539,13 +7542,31 @@ fpa_var_split <- function(sl, vol) {
     sl$phase[[i]] <- q0 * p0 - b
     sl$unlinked[[i]] <- u - sl$phase[[i]]
   }
-  if (!any(is.finite(sl$phase))) return(sl)
+  if (!any(is.finite(sl$phase))) {
+    attr(sl, "fpa_pv_hotel") <- hotel_any
+    return(sl)
+  }
   miss <- !is.finite(sl$phase)
   sl$phase[miss] <- 0
   u_all <- fpa_var_num(sl$unexplained)
   u_all[!is.finite(u_all)] <- 0
   sl$unlinked[miss] <- u_all[miss]
+  attr(sl, "fpa_pv_hotel") <- hotel_any
   sl
+}
+
+#' Hotel nights-and-rate wording only when the volumes file actually used that split.
+fpa_var_is_hotel <- function(sl) {
+  isTRUE(attr(sl, "fpa_pv_hotel"))
+}
+
+#' Factory books read quantity and price. Hotel books keep nights and rate.
+fpa_var_say <- function(key, hotel, ...) {
+  if (!isTRUE(hotel)) {
+    alt <- paste0(key, "_qty")
+    if (!is.null(fpa_copy[[alt]])) key <- alt
+  }
+  fpa_screen(key, ...)
 }
 
 fpa_var_has_split <- function(sl) "phase" %in% names(sl) && any(is.finite(fpa_var_num(sl$phase)))
@@ -7564,7 +7585,7 @@ fpa_var_fmt_num <- function(x, digits, signed = FALSE, fixed = FALSE) {
 fpa_var_qty_s <- function(x, signed = FALSE) fpa_var_fmt_num(x, 1, signed)
 fpa_var_rate_s <- function(x, signed = FALSE, fixed = FALSE) fpa_var_fmt_num(x, 2, signed, fixed)
 
-#' Months whose price and volume split comes from nights and rate, read off the volumes file.
+#' Months whose price and volume split comes from the volumes file.
 fpa_var_pv_frame <- function(sl) {
   if (is.null(sl) || !nrow(sl) || !all(c("q0", "p0", "q1", "p1", "price", "volume") %in% names(sl))) return(NULL)
   line <- as.character(sl$line_id[[1]])
@@ -7618,6 +7639,7 @@ fpa_var_pv_ui <- function(sl, sel_month = "") {
   if (is.null(f)) return(NULL)
   r <- f$rows
   line <- as.character(sl$line_id[[1]])
+  hotel <- fpa_var_is_hotel(sl)
   esc <- function(x) gsub("[^A-Za-z0-9_-]", "", x)
   cl <- r[!r$fc, , drop = FALSE]
   tot_p <- sum(r$price); tot_v <- sum(r$volume); tot_m <- sum(r$mix)
@@ -7629,12 +7651,12 @@ fpa_var_pv_ui <- function(sl, sel_month = "") {
   if (nrow(cl)) {
     cp <- sum(cl$price); cv <- sum(cl$volume); cm <- sum(cl$mix)
     sentences <- c(sentences, fpa_screen("var_pv_year", fpa_var_span(cl$periode), fpa_var_eur_s(cp), fpa_var_eur_s(cv), fpa_var_eur_s(cm), fpa_var_eur_s(cp + cv + cm)))
-    if (max(abs(cp), abs(cv)) >= 0.5) sentences <- c(sentences, fpa_screen(if (abs(cp) >= abs(cv)) "var_pv_top_price" else "var_pv_top_volume"))
+    if (max(abs(cp), abs(cv)) >= 0.5) sentences <- c(sentences, fpa_var_say(if (abs(cp) >= abs(cv)) "var_pv_top_price" else "var_pv_top_volume", hotel))
     rd <- vapply(seq_len(nrow(cl)), function(i) fpa_var_pv_dir(cl$p1[[i]], cl$p0[[i]], 0.005), character(1))
     qd <- vapply(seq_len(nrow(cl)), function(i) fpa_var_pv_dir(cl$q1[[i]], cl$q0[[i]], 0.05), character(1))
     sentences <- c(sentences,
-      fpa_screen("var_pv_rate_line", months_of(rd == "down"), months_of(rd == "up")),
-      fpa_screen("var_pv_qty_line", months_of(qd == "down"), months_of(qd == "up"))
+      fpa_var_say("var_pv_rate_line", hotel, months_of(rd == "down"), months_of(rd == "up")),
+      fpa_var_say("var_pv_qty_line", hotel, months_of(qd == "down"), months_of(qd == "up"))
     )
   }
   eff_td <- function(v, sub) shiny::tags$td(
@@ -7676,7 +7698,7 @@ fpa_var_pv_ui <- function(sl, sel_month = "") {
   )
   shiny::tags$section(
     class = "fpa-pv",
-    shiny::tags$p(class = "fpa-var-lead", fpa_screen("var_pv_lead")),
+    shiny::tags$p(class = "fpa-var-lead", fpa_var_say("var_pv_lead", hotel)),
     shiny::tags$p(
       class = "fpa-pv-src",
       shiny::tags$button(
@@ -7692,8 +7714,8 @@ fpa_var_pv_ui <- function(sl, sel_month = "") {
       shiny::tags$table(
         shiny::tags$thead(shiny::tags$tr(
           shiny::tags$th(fpa_screen("var_pv_col_month")),
-          shiny::tags$th(fpa_screen("var_pv_col_qty")),
-          shiny::tags$th(fpa_screen("var_pv_col_rate")),
+          shiny::tags$th(fpa_var_say("var_pv_col_qty", hotel)),
+          shiny::tags$th(fpa_var_say("var_pv_col_rate", hotel)),
           shiny::tags$th(fpa_screen("var_pv_col_vol")),
           shiny::tags$th(fpa_screen("var_pv_col_price")),
           shiny::tags$th(fpa_screen("var_pv_col_mix")),
@@ -7702,8 +7724,8 @@ fpa_var_pv_ui <- function(sl, sel_month = "") {
         shiny::tags$tbody(rows, total)
       )
     ),
-    shiny::tags$p(class = "fpa-var-note", fpa_screen("var_pv_rest")),
-    if (length(f$idle)) shiny::tags$p(class = "fpa-var-note", fpa_screen("var_pv_fc", fpa_var_span(f$idle)))
+    shiny::tags$p(class = "fpa-var-note", fpa_var_say("var_pv_rest", hotel)),
+    if (length(f$idle)) shiny::tags$p(class = "fpa-var-note", fpa_var_say("var_pv_fc", hotel, fpa_var_span(f$idle)))
   )
 }
 
@@ -7863,7 +7885,7 @@ fpa_var_pv_fig <- function(sl, sel = "") {
 }
 
 #' Popup body: the volumes file that feeds the price and volume card.
-fpa_var_pv_src_body <- function(files) {
+fpa_var_pv_src_body <- function(files, hotel = TRUE) {
   rows <- lapply(files, function(f) {
     name <- basename(f$path)
     safe <- gsub("[^A-Za-z0-9._-]", "", name)
@@ -7881,8 +7903,8 @@ fpa_var_pv_src_body <- function(files) {
   })
   shiny::div(
     class = "fpa-scn-trace",
-    shiny::tags$p(class = "fpa-file-lead", fpa_screen("var_pv_src_lead")),
-    shiny::tags$p(class = "fpa-var-note", fpa_screen("var_pv_src_cols")),
+    shiny::tags$p(class = "fpa-file-lead", fpa_var_say("var_pv_src_lead", hotel)),
+    shiny::tags$p(class = "fpa-var-note", fpa_var_say("var_pv_src_cols", hotel)),
     if (length(rows)) {
       shiny::tags$table(
         shiny::tags$thead(shiny::tags$tr(
@@ -7913,10 +7935,14 @@ fpa_var_parts <- function(sl) {
     list(id = "rate", col = "rate", lab = "var_col_rate", tip = "var_pt_rate", modal = "rate"),
     list(id = "head", col = "headcount", lab = "var_col_head", tip = "var_pt_head", modal = "head")
   )
+  hotel <- fpa_var_is_hotel(sl)
+  defs[[1]]$tip <- if (hotel) "var_pt_price" else "var_pt_price_qty"
+  defs[[2]]$tip <- if (hotel) "var_pt_volume" else "var_pt_volume_qty"
+  defs[[3]]$tip <- if (hotel) "var_pt_mix" else "var_pt_mix_qty"
   rest <- if (fpa_var_has_split(sl)) {
     list(
-      list(id = "phase", col = "phase", lab = "var_part_phase", tip = "var_pt_phase", modal = "unexp"),
-      list(id = "unlinked", col = "unlinked", lab = "var_part_unlinked", tip = "var_pt_unlinked", modal = "unexp")
+      list(id = "phase", col = "phase", lab = "var_part_phase", tip = if (hotel) "var_pt_phase" else "var_pt_phase_qty", modal = "unexp"),
+      list(id = "unlinked", col = "unlinked", lab = "var_part_unlinked", tip = if (hotel) "var_pt_unlinked" else "var_pt_unlinked_qty", modal = "unexp")
     )
   } else {
     list(list(id = "unexp", col = "unexplained", lab = "var_col_unexplained", tip = "var_pt_unexp", modal = "unexp"))
@@ -8001,7 +8027,7 @@ fpa_var_story <- function(sl, vol = NULL) {
     line <- as.character(sl$line_id[[1]])
     ph <- sum(fpa_var_sg(line, sl$phase), na.rm = TRUE)
     ph_raw <- sum(fpa_var_num(sl$phase), na.rm = TRUE)
-    if (abs(ph) > 0.5) out <- c(out, fpa_screen("var_s_phase", fpa_var_eur_s(ph), fpa_var_eur(s$budget), fpa_var_eur(s$budget + ph_raw)))
+    if (abs(ph) > 0.5) out <- c(out, fpa_var_say("var_s_phase", fpa_var_is_hotel(sl), fpa_var_eur_s(ph), fpa_var_eur(s$budget), fpa_var_eur(s$budget + ph_raw)))
     un <- fpa_var_sg(line, sl$unlinked)
     un[!is.finite(un)] <- 0
     tu <- sum(un)
@@ -8011,7 +8037,7 @@ fpa_var_story <- function(sl, vol = NULL) {
       act <- fpa_var_num(sl$actual[[k]])
       qp <- act - fpa_var_num(sl$unlinked[[k]])
       out <- c(out, if (abs(big) >= 0.5 * abs(tu) && abs(big) >= 500 && is.finite(qp)) {
-        fpa_screen("var_s_unlinked", fpa_var_eur_s(tu), fpa_var_eur_s(big), fpa_shiny_scn_month_lab(sl$periode[[k]]), fpa_var_eur(act), fpa_var_eur(qp))
+        fpa_var_say("var_s_unlinked", fpa_var_is_hotel(sl), fpa_var_eur_s(tu), fpa_var_eur_s(big), fpa_shiny_scn_month_lab(sl$periode[[k]]), fpa_var_eur(act), fpa_var_eur(qp))
       } else {
         fpa_screen("var_s_unlinked_small", fpa_var_eur_s(tu))
       })
@@ -8299,13 +8325,13 @@ fpa_var_pair_tip <- function(actual, budget, sign, cell) {
 }
 
 #' Same rows as the level chart: actual, budget, and budgeted quantity x rate when it exists.
-fpa_var_level_tip <- function(title, actual, budget, ecart, qp = NULL) {
+fpa_var_level_tip <- function(title, actual, budget, ecart, qp = NULL, hotel = TRUE) {
   rows <- c(
     fpa_var_tip_row(fpa_screen("var_plot_actual"), paste(fpa_var_eur(actual), "EUR")),
     fpa_var_tip_row(fpa_screen("var_plot_budget"), paste(fpa_var_eur(budget), "EUR"), rule = TRUE)
   )
   q <- fpa_var_num(qp)[1]
-  if (is.finite(q)) rows <- c(rows, fpa_var_tip_row(fpa_screen("var_plot_vol_budget"), paste(fpa_var_eur(q), "EUR")))
+  if (is.finite(q)) rows <- c(rows, fpa_var_tip_row(fpa_var_say("var_plot_vol_budget", hotel), paste(fpa_var_eur(q), "EUR")))
   rows <- c(rows, fpa_var_tip_row(fpa_screen("var_col_variance"), paste(fpa_var_eur_s(ecart), "EUR"), rule = TRUE))
   fpa_var_tip_html(title, rows)
 }
@@ -8350,6 +8376,10 @@ fpa_var_heat_ui <- function(v, sel_line = NULL, sel_month = "", vol = NULL) {
       if (!is.null(legs)) qp["REV", periods[[j]]] <- legs[[3]] * legs[[4]]
     }
   }
+  hotel <- FALSE
+  if (!is.null(vol) && nrow(vol)) {
+    hotel <- any(vapply(seq_len(nrow(vol)), function(i) fpa_variance_rev_hotel(vol[i, , drop = FALSE]), logical(1)))
+  }
   sum_win <- function(row, mask) {
     z <- row[mask]
     z <- z[is.finite(z)]
@@ -8383,7 +8413,7 @@ fpa_var_heat_ui <- function(v, sel_line = NULL, sel_month = "", vol = NULL) {
     has_q <- any(is.finite(qp[ln, ]))
     level <- function(mask, ecart, title) {
       q <- if (has_q) sum_win(qp[ln, ], mask) else NULL
-      fpa_var_level_tip(title, sum_win(act[ln, ], mask), sum_win(bud[ln, ], mask), ecart, q)
+      fpa_var_level_tip(title, sum_win(act[ln, ], mask), sum_win(bud[ln, ], mask), ecart, q, hotel)
     }
     shiny::tags$tr(
       class = paste(c("fpa-vh-row", if (identical(ln, sel_line)) "is-on"), collapse = " "),
@@ -8397,7 +8427,7 @@ fpa_var_heat_ui <- function(v, sel_line = NULL, sel_month = "", vol = NULL) {
         q <- if (has_q && is.finite(qp[ln, p])) qp[ln, p] else NULL
         cell(
           x[[j]],
-          fpa_var_level_tip(fpa_var_tip_title(fpa_shiny_scn_month_lab(p), is_fc[[j]]), act[ln, p], bud[ln, p], x[[j]], q),
+          fpa_var_level_tip(fpa_var_tip_title(fpa_shiny_scn_month_lab(p), is_fc[[j]]), act[ln, p], bud[ln, p], x[[j]], q, hotel),
           cls = c(if (is_fc[[j]]) "is-fc", if (identical(ln, sel_line) && identical(p, sel_month)) "is-sel"),
           onclick = pick_js(ln, p),
           html = TRUE
@@ -8864,7 +8894,7 @@ fpa_var_table_ui <- function(sl, sel_month = "") {
           shiny::tags$th(fpa_screen("var_col_periode")),
           shiny::tags$th(if (any(fc)) fpa_screen("var_col_actual_fc") else fpa_screen("var_col_actual")),
           shiny::tags$th(fpa_screen("var_col_budget")),
-          if (split) shiny::tags$th(class = "is-qp", fpa_screen("var_plot_vol_budget")),
+          if (split) shiny::tags$th(class = "is-qp", fpa_var_say("var_plot_vol_budget", fpa_var_is_hotel(sl))),
           shiny::tags$th(fpa_screen("var_col_variance")),
           shiny::tags$th(fpa_screen("var_col_pct")),
           lapply(unname(comp), function(k) shiny::tags$th(class = "is-comp", fpa_screen(k))),
@@ -9009,7 +9039,7 @@ fpa_var_main_fig <- function(sl, mode = "gap", sel = "") {
     )
     if (has_split) {
       p <- plotly::add_trace(
-        p, x = xl, y = qp, type = "scatter", mode = "lines+markers", name = fpa_screen("var_plot_vol_budget"),
+        p, x = xl, y = qp, type = "scatter", mode = "lines+markers", name = fpa_var_say("var_plot_vol_budget", fpa_var_is_hotel(sl)),
         line = list(color = "#0f2f3a", width = 1.5, dash = "dash"), marker = list(color = "#0f2f3a", size = 5, symbol = "circle-open"),
         hoverinfo = "none"
       )
@@ -9019,7 +9049,7 @@ fpa_var_main_fig <- function(sl, mode = "gap", sel = "") {
         fpa_var_tip_row(fpa_screen("var_plot_actual"), paste(fpa_var_eur(act[[i]]), "EUR")),
         fpa_var_tip_row(fpa_screen("var_plot_budget"), paste(fpa_var_eur(bud[[i]]), "EUR"), rule = TRUE)
       )
-      if (has_split) rows <- c(rows, fpa_var_tip_row(fpa_screen("var_plot_vol_budget"), paste(fpa_var_eur(qp[[i]]), "EUR")))
+      if (has_split) rows <- c(rows, fpa_var_tip_row(fpa_var_say("var_plot_vol_budget", fpa_var_is_hotel(sl)), paste(fpa_var_eur(qp[[i]]), "EUR")))
       fpa_var_tip_html(fpa_var_tip_title(hov[[i]], fc[[i]]), rows)
     }, character(1))
     ytitle <- "EUR"
@@ -32175,7 +32205,7 @@ server <- function(input, output, session) {
     if (is.null(sl)) return(NULL)
     mode <- as.character(input$var_mode %||% "gap")
     txt <- if (identical(mode, "level")) {
-      paste(c(fpa_screen("var_plot_level_cap"), if (fpa_var_has_split(sl)) fpa_screen("var_plot_level_vol")), collapse = " ")
+      paste(c(fpa_screen("var_plot_level_cap"), if (fpa_var_has_split(sl)) fpa_var_say("var_plot_level_vol", fpa_var_is_hotel(sl))), collapse = " ")
     } else {
       fpa_screen("var_plot_gap_cap", fpa_shiny_scn_month_lab(sl$periode[[1]]))
     }
@@ -32240,7 +32270,7 @@ server <- function(input, output, session) {
       size = "l",
       footer = shiny::modalButton(fpa_screen("scn_close")),
       fpa_shiny_scn_trace_style(),
-      fpa_var_pv_src_body(files)
+      fpa_var_pv_src_body(files, fpa_var_is_hotel(cur_sl()))
     ))
   }, ignoreInit = TRUE)
 
@@ -32294,9 +32324,9 @@ server <- function(input, output, session) {
     tot_act <- sum(suppressWarnings(as.numeric(sl$actual)), na.rm = TRUE)
     tot_bud <- sum(suppressWarnings(as.numeric(sl$budget)), na.rm = TRUE)
     parts <- list(
-      list(id = "price", lab = fpa_screen("var_col_price"), v = signed_sum("price"), note = "var_eq_price"),
-      list(id = "volume", lab = fpa_screen("var_col_volume"), v = signed_sum("volume"), note = "var_eq_volume"),
-      list(id = "mix", lab = fpa_screen("var_col_mix"), v = signed_sum("mix"), note = "var_eq_mix"),
+      list(id = "price", lab = fpa_screen("var_col_price"), v = signed_sum("price"), note = if (fpa_var_is_hotel(sl)) "var_eq_price" else "var_eq_price_qty"),
+      list(id = "volume", lab = fpa_screen("var_col_volume"), v = signed_sum("volume"), note = if (fpa_var_is_hotel(sl)) "var_eq_volume" else "var_eq_volume_qty"),
+      list(id = "mix", lab = fpa_screen("var_col_mix"), v = signed_sum("mix"), note = if (fpa_var_is_hotel(sl)) "var_eq_mix" else "var_eq_mix_qty"),
       list(id = "rate", lab = fpa_screen("var_col_rate"), v = signed_sum("rate"), note = "var_eq_rate"),
       list(id = "head", lab = fpa_screen("var_col_head"), v = signed_sum("headcount"), note = "var_eq_head"),
       list(id = "unexp", lab = fpa_screen("var_col_unexplained"), v = signed_sum("unexplained"), note = "var_eq_unexp")

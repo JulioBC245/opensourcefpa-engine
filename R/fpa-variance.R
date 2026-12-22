@@ -91,6 +91,17 @@ fpa_variance_tag_status <- function(var_df, status = NULL) {
   var_df
 }
 
+#' TRUE when this volumes row carries a complete hotel nights-and-rate split.
+fpa_variance_rev_hotel <- function(sl) {
+  if (is.null(sl) || !nrow(sl)) return(FALSE)
+  need <- c("nuitees_vendues", "tarif", "nuitees_budget", "tarif_budget")
+  if (!all(need %in% names(sl))) return(FALSE)
+  hotel <- vapply(need, function(col) {
+    suppressWarnings(as.numeric(sl[[col]][[1]]))
+  }, numeric(1))
+  all(is.finite(hotel))
+}
+
 #' Quantity and price for one revenue month. Hotel nights win when they are
 #' complete. Otherwise quantity times price, and tarif when prix is absent.
 fpa_variance_rev_legs <- function(sl) {
