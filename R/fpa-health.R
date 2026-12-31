@@ -580,3 +580,93 @@ fpa_health_fold_band <- function(id, value) {
     switch(zone, low = "act", mid = "hold", "watch")
   }
 }
+
+#' Calendar day on the Europe/Paris clock, even when the process TZ differs.
+fpa_local_today <- function(now = Sys.time(), tz = "Europe/Paris") {
+  as.Date(format(as.POSIXct(now), tz = tz, format = "%Y-%m-%d"))
+}
+
+#' Milliseconds until the next local midnight, plus a safety margin so the
+#' timer never fires before the date actually rolls.
+fpa_ms_until_midnight <- function(now = Sys.time(), tz = "Europe/Paris", margin_ms = 1000) {
+  now <- as.POSIXct(now)
+  today <- fpa_local_today(now, tz)
+  nxt <- as.POSIXct(paste(today + 1L, "00:00:00"), tz = tz)
+  ms <- as.numeric(difftime(nxt, now, units = "secs")) * 1000
+  if (!is.finite(ms) || ms < 0) ms <- 0
+  as.integer(ceiling(ms) + as.numeric(margin_ms)[[1]])
+}
+
+#' Output folders, backups, hidden files and temp files stay out of the watch.
+fpa_watch_ignore_path <- function(path) {
+  p <- tolower(gsub("\\\\", "/", as.character(path %||% "")))
+  if (!nzchar(p)) return(TRUE)
+  base <- basename(p)
+  if (startsWith(base, ".") || startsWith(base, "~")) return(TRUE)
+  if (grepl("\\.(tmp|temp|swp)$", base)) return(TRUE)
+  if (grepl("/_fpa/work(/|$)", p) || grepl("/_fpa/reports(/|$)", p)) return(TRUE)
+  if (grepl("/work(/|$)", p) || grepl("/reports(/|$)", p) || grepl("/exports(/|$)", p)) return(TRUE)
+  if (grepl("/backups(/|$)", p) || identical(base, "backups")) return(TRUE)
+  FALSE
+}
+
+fpa_watch_list_files <- function(dir) {
+  if (!nzchar(dir %||% "") || !dir.exists(dir)) return(character())
+  files <- list.files(dir, recursive = TRUE, full.names = TRUE, all.files = TRUE, include.dirs = FALSE)
+  files <- files[file.exists(files)]
+  files[!vapply(files, fpa_watch_ignore_path, logical(1))]
+}
+
+#' Folders and files whose size or mtime means the books may have changed.
+fpa_watch_targets <- function(config_path, paths = NULL, config = NULL) {
+  dirs <- character()
+  files <- character()
+  working <- ""
+  if (!is.null(paths)) {
+    working <- as.character(paths$working %||% "")
+    dirs <- c(dirs, as.character(paths$input %||% ""))
+  }
+  if (nzchar(config_path %||% "") && file.exists(config_path)) {
+    files <- c(files, config_path)
+    if (!nzchar(working)) working <- dirname(config_path)
+    local_cfg <- file.path(dirname(config_path), "fpa-config.local.json")
+    if (file.exists(local_cfg)) files <- c(files, local_cfg)
+  }
+  if (nzchar(working)) {
+    dirs <- c(dirs, file.path(working, "input"), file.path(working, "drivers"), file.path(working, "config"))
+    root_files <- list.files(working, full.names = TRUE, all.files = FALSE, include.dirs = FALSE)
+    keep_ext <- grepl("\\.(csv|xls|xlsx|xlsm|json)$", root_files, ignore.case = TRUE)
+    files <- c(files, root_files[keep_ext])
+  }
+  if (!is.null(config) && !is.null(config$paths)) {
+    for (nm in names(config$paths)) {
+      raw <- as.character(config$paths[[nm]] %||% "")
+      if (nzchar(raw) && file.exists(raw) && !dir.exists(raw)) files <- c(files, raw)
+    }
+  }
+  dirs <- unique(dirs[nzchar(dirs) & dir.exists(dirs)])
+  files <- unique(files[nzchar(files) & file.exists(files)])
+  files <- files[!vapply(files, fpa_watch_ignore_path, logical(1))]
+  list(dirs = dirs, files = files)
+}
+
+fpa_watch_fingerprint <- function(config_path, paths = NULL, config = NULL) {
+  tgt <- fpa_watch_targets(config_path, paths, config)
+  collected <- unique(c(unlist(lapply(tgt$dirs, fpa_watch_list_files), use.names = FALSE), tgt$files))
+  collected <- collected[nzchar(collected) & file.exists(collected)]
+  collected <- collected[!vapply(collected, fpa_watch_ignore_path, logical(1))]
+  if (!length(collected)) return("")
+  collected <- sort(normalizePath(collected, winslash = "/", mustWork = FALSE))
+  info <- file.info(collected, extra_cols = FALSE)
+  paste(
+    collected,
+    sprintf("%.0f", info$size),
+    sprintf("%.0f", as.numeric(info$mtime) * 1000),
+    sep = ":",
+    collapse = "|"
+  )
+}
+
+fpa_files_banner_visible <- function(initial, current, loaded = TRUE) {
+  isTRUE(loaded) && nzchar(as.character(initial %||% "")) && !identical(as.character(initial), as.character(current %||% ""))
+}

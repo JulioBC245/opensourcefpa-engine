@@ -12513,7 +12513,7 @@ fpa_shiny_manual_file <- function(df, edit = FALSE, note = "", guide = "") {
           fpa_mark_amount(shiny::numericInput(paste0("maned_amt_", i), fpa_screen("out_amount"), value = amt, min = 0, step = 100, width = "100%")),
           shiny::dateInput(
             paste0("maned_date_", i), fpa_screen("out_when"),
-            value = if (is.finite(d_eff)) d_eff else Sys.Date(),
+            value = if (is.finite(d_eff)) d_eff else fpa_local_today(),
             format = "dd/mm/yyyy", language = "fr", width = "100%"
           ),
           shiny::selectInput(
@@ -12524,7 +12524,7 @@ fpa_shiny_manual_file <- function(df, edit = FALSE, note = "", guide = "") {
             condition = sprintf("input.maned_nat_%d == 'decalage'", i),
             shiny::dateInput(
               paste0("maned_prev_", i), fpa_screen("man_prevue"),
-              value = if (is.finite(d_prev)) d_prev else Sys.Date(),
+              value = if (is.finite(d_prev)) d_prev else fpa_local_today(),
               format = "dd/mm/yyyy", language = "fr", width = "100%"
             )
           ),
@@ -15584,7 +15584,20 @@ ui <- bslib::page_navbar(
         shiny::tags$span(class = "fpa-menu-cur")
       )
     ),
-    shiny::tags$div(id = "fpa-menu", class = "fpa-menu", hidden = "hidden")
+    shiny::tags$div(id = "fpa-menu", class = "fpa-menu", hidden = "hidden"),
+    shiny::tags$style(HTML("
+      .fpa-files-banner {
+        display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px;
+        margin:0; padding:8px 16px; background:#f6f1df; color:#0f2f3a;
+        border-bottom:1px solid #e0d3a8; font-size:13.5px; line-height:1.35;
+      }
+      .fpa-files-banner p { margin:0; flex:1 1 220px; }
+      .fpa-files-banner .btn, .fpa-files-banner button {
+        flex:0 0 auto; background:#1f4e5f; color:#fff; border:1px solid #1f4e5f;
+        border-radius:8px; font-weight:600; padding:4px 12px;
+      }
+    ")),
+    shiny::uiOutput("files_watch_banner")
   ),
   bslib::nav_panel(
     title = fpa_screen("loc_summary"),
@@ -16958,7 +16971,7 @@ ui <- bslib::page_navbar(
           shiny::tags$p(fpa_screen("out_balance_one")),
           shiny::div(
             class = "fpa-out-row",
-            shiny::dateInput("out_asof", fpa_screen("out_asof"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "150px"),
+            shiny::dateInput("out_asof", fpa_screen("out_asof"), value = fpa_local_today(), format = "dd/mm/yyyy", language = "fr", width = "150px"),
             fpa_mark_amount(shiny::numericInput("out_open", fpa_screen("out_open"), value = NA_real_, step = 100, width = "180px")),
             shiny::actionButton(
               "out_save_btn", fpa_screen("out_save_btn"),
@@ -17001,7 +17014,7 @@ ui <- bslib::page_navbar(
               ),
               shiny::textInput("out_label", fpa_screen("out_label"), width = "180px"),
               fpa_mark_amount(shiny::numericInput("out_amount", fpa_screen("out_amount"), value = NA_real_, min = 0, step = 100, width = "140px")),
-              shiny::dateInput("out_when", fpa_screen("out_when"), value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "140px")
+              shiny::dateInput("out_when", fpa_screen("out_when"), value = fpa_local_today(), format = "dd/mm/yyyy", language = "fr", width = "140px")
             ),
             shiny::conditionalPanel(
               condition = "input.out_nature == 'decalage'",
@@ -17009,7 +17022,7 @@ ui <- bslib::page_navbar(
                 class = "fpa-out-row",
                 shiny::dateInput(
                   "out_prevue", fpa_screen("man_prevue"),
-                  value = Sys.Date(), format = "dd/mm/yyyy", language = "fr", width = "160px"
+                  value = fpa_local_today(), format = "dd/mm/yyyy", language = "fr", width = "160px"
                 )
               )
             ),
@@ -19825,6 +19838,12 @@ fpa_shiny_cash_plus10 <- function(pnl, assum_wide, config, status) {
 
 server <- function(input, output, session) {
   screen_busy <- shiny::reactiveVal(FALSE)
+  today <- shiny::reactive({
+    shiny::invalidateLater(fpa_ms_until_midnight(), session)
+    fpa_local_today()
+  })
+  date_touched <- shiny::reactiveValues(out_asof = FALSE, out_when = FALSE, out_prevue = FALSE)
+  today_seen <- shiny::reactiveVal(fpa_local_today())
   init_cfg <- fpa_shiny_find_config()
   cfg_path <- shiny::reactiveVal(init_cfg)
   boot_lang <- fpa_lang_read_config(init_cfg)
@@ -19963,6 +19982,58 @@ server <- function(input, output, session) {
   })
   p_boot <- fpa_shiny_load(init_cfg)
   pack <- shiny::reactiveVal(p_boot)
+  shiny::observeEvent(input$out_asof, { date_touched$out_asof <- TRUE }, ignoreInit = TRUE)
+  shiny::observeEvent(input$out_when, { date_touched$out_when <- TRUE }, ignoreInit = TRUE)
+  shiny::observeEvent(input$out_prevue, { date_touched$out_prevue <- TRUE }, ignoreInit = TRUE)
+  shiny::observe({
+    day <- today()
+    prev <- shiny::isolate(today_seen())
+    if (identical(day, prev)) return()
+    today_seen(day)
+    if (!isTRUE(shiny::isolate(date_touched$out_asof))) {
+      shiny::updateDateInput(session, "out_asof", value = day)
+    }
+    if (!isTRUE(shiny::isolate(date_touched$out_when))) {
+      shiny::updateDateInput(session, "out_when", value = day)
+    }
+    if (!isTRUE(shiny::isolate(date_touched$out_prevue))) {
+      shiny::updateDateInput(session, "out_prevue", value = day)
+    }
+  })
+  watch_ms <- suppressWarnings(as.integer(getOption("fpa.watch.interval_ms", 180000L)))
+  if (!is.finite(watch_ms) || watch_ms < 1000L) watch_ms <- 180000L
+  files_fp0 <- shiny::reactiveVal("")
+  files_loaded <- shiny::reactiveVal(FALSE)
+  files_fp <- shiny::reactivePoll(
+    watch_ms, session,
+    checkFunc = function() {
+      p <- shiny::isolate(pack())
+      fpa_watch_fingerprint(p$config_path %||% shiny::isolate(cfg_path()), p$paths, p$config)
+    },
+    valueFunc = function() {
+      p <- shiny::isolate(pack())
+      fpa_watch_fingerprint(p$config_path %||% shiny::isolate(cfg_path()), p$paths, p$config)
+    }
+  )
+  shiny::observe({
+    fp <- files_fp()
+    if (!isTRUE(files_loaded())) {
+      files_fp0(fp)
+      files_loaded(TRUE)
+    }
+  })
+  output$files_watch_banner <- shiny::renderUI({
+    if (!isTRUE(fpa_files_banner_visible(files_fp0(), files_fp(), files_loaded()))) return(NULL)
+    shiny::tags$div(
+      class = "fpa-files-banner",
+      role = "status",
+      shiny::tags$p(fpa_screen("files_watch_banner")),
+      shiny::actionButton("files_watch_reload", fpa_screen("files_watch_reload"))
+    )
+  })
+  shiny::observeEvent(input$files_watch_reload, {
+    session$reload()
+  }, ignoreInit = TRUE)
   hire <- shiny::reactiveValues(
     gross = NA_real_, rate = NA_real_, margin = NA_real_, savings = NA_real_, ramp = 4L, start_idx = 0L,
     echo = list(), err = list(), hints = list(missing = c("gross", "rate"))
@@ -20522,7 +20593,7 @@ server <- function(input, output, session) {
   })
   shiny::observeEvent(input$copper_save, {
     h <- copper$hints
-    period <- if (nzchar(h$year %||% "")) h$year else format(Sys.Date(), "%Y")
+    period <- if (nzchar(h$year %||% "")) h$year else format(today(), "%Y")
     copper$saved <- isTRUE(fpa_copper_csv_write(h$path %||% "", period, "copper", copper$tonnes, copper$price))
   }, ignoreInit = TRUE)
   shiny::observe({
@@ -21843,7 +21914,7 @@ server <- function(input, output, session) {
   output$header_year <- shiny::renderUI({
     p <- pack()
     cfg <- if (isTRUE(p$ok)) p$config else list()
-    clock <- fpa_header_clock(cfg, Sys.Date())
+    clock <- fpa_header_clock(cfg, today())
     left_txt <- if (clock$left <= 0L) {
       fpa_screen("hdr_month_last")
     } else if (identical(clock$left, 1L)) {
@@ -22583,11 +22654,11 @@ server <- function(input, output, session) {
     )
   })
   rep_txt_cone <- shiny::reactive({
-    today <- Sys.Date()
-    month_end <- seq(as.Date(format(today, "%Y-%m-01")), by = "month", length.out = 2L)[[2]] - 1
+    day <- today()
+    month_end <- seq(as.Date(format(day, "%Y-%m-01")), by = "month", length.out = 2L)[[2]] - 1
     tryCatch(
-      fpa_screen("pnl_cone_dates", format(today, "%d/%m/%Y"), format(month_end, "%d/%m/%Y")),
-      error = function(e) paste("Cône au", format(today, "%d/%m/%Y"))
+      fpa_screen("pnl_cone_dates", format(day, "%d/%m/%Y"), format(month_end, "%d/%m/%Y")),
+      error = function(e) paste("Cône au", format(day, "%d/%m/%Y"))
     )
   })
   rep_txt_wf <- shiny::reactive({
@@ -22624,7 +22695,7 @@ server <- function(input, output, session) {
     book <- tryCatch(pnl_wf_book(), error = function(e) NULL)
     if (is.null(book) || !nrow(book)) return(plotly::plotly_empty())
     years <- fpa_pnl_wf_years(book)
-    prefer <- format(Sys.Date(), "%Y")
+    prefer <- format(today(), "%Y")
     ordered <- unique(c(prefer, rev(years)))
     for (y in ordered) {
       span <- fpa_pnl_wf_span(book, y, c(1L, 12L))
@@ -24532,7 +24603,7 @@ server <- function(input, output, session) {
     if (!isTRUE(p$ok) || !isTRUE(out_loaded())) return()
     saved <- tryCatch(fpa_outlook_read(p$config), error = function(e) NULL)
     opening <- suppressWarnings(as.numeric(saved$opening %||% NA_real_))
-    as_of <- fpa_outlook_date(saved$as_of %||% Sys.Date())
+    as_of <- fpa_outlook_date(saved$as_of %||% today())
     if (!is.finite(opening)) {
       ents <- entries %||% tryCatch(journal_entries(), error = function(e) list())
       declared <- tryCatch(fpa_synth_latest_declared(ents), error = function(e) NULL)
@@ -25457,7 +25528,7 @@ server <- function(input, output, session) {
     floor <- tryCatch(fpa_cash_floor_read(p$config), error = function(e) 0)
     vol <- tryCatch(fpa_shiny_volumes(p$config, p$paths), error = function(e) NULL)
     fpa_synthese_model(
-      p$config, fin, saved, floor, Sys.Date(),
+      p$config, fin, saved, floor, today(),
       journal_entries = journal_entries(),
       volumes = vol
     )
@@ -26660,11 +26731,11 @@ server <- function(input, output, session) {
       if (!is.finite(floor_v)) floor_v <- 0
       chart <- plotly::plot_ly()
       cash_ribbon <- NULL
-      today <- Sys.Date()
+      day <- today()
       if (isTRUE(v$ready) && !is.null(v$cash_low) && !is.null(v$cash_high) && length(v$open)) {
         pers <- as.character(v$cash_low$periode)
         central <- suppressWarnings(as.numeric(cash$cash_close[match(pers, as.character(cash$periode))]))
-        band <- fpa_shiny_band_remaining(pers, central, v$cash_low$cash_close, v$cash_high$cash_close, today)
+        band <- fpa_shiny_band_remaining(pers, central, v$cash_low$cash_close, v$cash_high$cash_close, day)
         idx <- which(pers %in% v$open)
         if (length(idx) && idx[[1]] > 1L) idx <- c(idx[[1]] - 1L, idx)
         if (length(idx) > 1L) {
@@ -26683,7 +26754,7 @@ server <- function(input, output, session) {
         cash_ribbon <- fpa_shiny_case_ribbon(p$finance$scenarios, p$finance$period_status, "cash_close")
         if (!is.null(cash_ribbon) && nrow(cash_ribbon)) {
           mid <- (cash_ribbon$ymin + cash_ribbon$ymax) / 2
-          band <- fpa_shiny_band_remaining(cash_ribbon$periode, mid, cash_ribbon$ymin, cash_ribbon$ymax, today)
+          band <- fpa_shiny_band_remaining(cash_ribbon$periode, mid, cash_ribbon$ymin, cash_ribbon$ymax, day)
           cash_ribbon$low <- band$low
           cash_ribbon$high <- band$high
           cash_ribbon$ymin <- pmin(band$low, band$high)
@@ -26699,8 +26770,8 @@ server <- function(input, output, session) {
           cash_ribbon$high <- cash_ribbon$ymax
         }
       }
-      month_end_today <- as.Date(fpa_shiny_month_end(format(today, "%Y-%m")))
-      today_txt <- format(today, "%Y-%m-%d")
+      month_end_today <- as.Date(fpa_shiny_month_end(format(day, "%Y-%m")))
+      today_txt <- format(day, "%Y-%m-%d")
       eom_txt <- format(month_end_today, "%Y-%m-%d")
       cash_at_day <- function(xday, y, at) {
         xday <- as.Date(xday)
@@ -26719,10 +26790,10 @@ server <- function(input, output, session) {
         if (!is.finite(span) || span <= 0) return(y[[i]])
         y[[i]] + as.numeric(at - xday[[i]]) / span * (y[[i + 1L]] - y[[i]])
       }
-      y_today <- cash_at_day(cash$xday, cash$cash_close, today)
+      y_today <- cash_at_day(cash$xday, cash$cash_close, day)
       if (!is.null(cash_ribbon) && nrow(cash_ribbon) > 1L && is.finite(y_today)) {
         if (!"xday" %in% names(cash_ribbon)) cash_ribbon$xday <- fpa_shiny_month_end(cash_ribbon$periode)
-        later <- cash_ribbon[as.Date(cash_ribbon$xday) > today, , drop = FALSE]
+        later <- cash_ribbon[as.Date(cash_ribbon$xday) > day, , drop = FALSE]
         if (nrow(later)) {
           mouth <- later[1, , drop = FALSE]
           anchor <- mouth
@@ -26788,13 +26859,13 @@ server <- function(input, output, session) {
       hover_act <- if (any(act)) hover[act] else character()
       fc_plot <- if (any(fc)) cash[fc, , drop = FALSE] else NULL
       hover_fc <- if (any(fc)) hover[fc] else character()
-      split_today <- is.finite(y_today) && any(act) && today > as.Date(cash$xday[[max(which(act))]]) && today <= month_end_today
+      split_today <- is.finite(y_today) && any(act) && day > as.Date(cash$xday[[max(which(act))]]) && day <= month_end_today
       if (split_today) {
         tip <- act_plot[nrow(act_plot), , drop = FALSE]
         tip$xday <- today_txt
         tip$periode <- today_txt
         tip$cash_close <- y_today
-        today_tip <- fpa_screen("pnl_cone_today", paste(as.integer(format(today, "%d")), fpa_shiny_month_short(format(today, "%Y-%m"))))
+        today_tip <- fpa_screen("pnl_cone_today", paste(as.integer(format(day, "%d")), fpa_shiny_month_short(format(day, "%Y-%m"))))
         act_plot <- rbind(act_plot, tip)
         hover_act <- c(hover_act, today_tip)
         if (!is.null(fc_plot)) {
@@ -26979,7 +27050,7 @@ server <- function(input, output, session) {
           )
         }))
       }
-      if (is.finite(month_end_today) && today < month_end_today) {
+      if (is.finite(month_end_today) && day < month_end_today) {
         short_d <- function(d) paste(as.integer(format(d, "%d")), fpa_shiny_month_short(format(d, "%Y-%m")))
         shapes <- c(shapes, list(
           list(
@@ -27002,7 +27073,7 @@ server <- function(input, output, session) {
           list(
             x = today_txt, y = 0.90, xref = "x", yref = "paper",
             xanchor = "right", yanchor = "top",
-            text = fpa_screen("pnl_cone_today", short_d(today)),
+            text = fpa_screen("pnl_cone_today", short_d(day)),
             showarrow = FALSE, font = list(size = 11, color = "#7f8c8d")
           ),
           list(
@@ -28013,7 +28084,7 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
 
   output$mgmt_report <- shiny::downloadHandler(
-    filename = function() paste0("rapport-", format(Sys.Date(), "%Y-%m"), ".txt"),
+    filename = function() paste0("rapport-", format(fpa_local_today(), "%Y-%m"), ".txt"),
     content = function(file) {
       p <- pack()
       cfg <- p$config
@@ -28757,19 +28828,19 @@ server <- function(input, output, session) {
   })
 
   output$pnl_cone_note <- shiny::renderUI({
-    today <- Sys.Date()
+    day <- today()
     month_end <- function(p) {
       d <- as.Date(paste0(p, "-01"))
       seq(d, by = "month", length.out = 2L)[[2]] - 1
     }
-    end <- month_end(format(today, "%Y-%m"))
+    end <- month_end(format(day, "%Y-%m"))
     v <- pnl_view()
     year <- fpa_pnl_cone_year(v$base, v$open)
     year_start <- fpa_cone_year_start(year)
     year_end <- if (is.na(year_start)) as.Date(NA) else seq(year_start, by = "year", length.out = 2L)[[2]]
-    today_in <- !is.na(year_start) && today >= year_start && today < year_end
+    today_in <- !is.na(year_start) && day >= year_start && day < year_end
     caption <- if (today_in || !nzchar(year)) {
-      fpa_screen("pnl_cone_dates", fpa_shiny_date_fr(today), fpa_shiny_date_fr(end))
+      fpa_screen("pnl_cone_dates", fpa_shiny_date_fr(day), fpa_shiny_date_fr(end))
     } else {
       fpa_screen("pnl_cone_closed", year)
     }
@@ -28869,7 +28940,7 @@ server <- function(input, output, session) {
     fig_pnl_cone <- shiny::reactive({
       v <- pnl_view()
       if (is.null(v$base) || !nrow(v$base)) return(plotly::plotly_empty())
-      today <- Sys.Date()
+      day <- today()
       year <- fpa_pnl_cone_year(v$base, v$open)
       if (!nzchar(year)) return(plotly::plotly_empty())
       all_months <- as.character(v$base$periode)
@@ -28912,7 +28983,7 @@ server <- function(input, output, session) {
         )
       }
       residuals <- fpa_pnl_rev_residuals(hist_m, hist_v, history)
-      cones <- fpa_pnl_cone_years(all_months, rev_of(v$pnl), rev_of(v$low), rev_of(v$high), bud_m, v$open, today, residuals)
+      cones <- fpa_pnl_cone_years(all_months, rev_of(v$pnl), rev_of(v$low), rev_of(v$high), bud_m, v$open, day, residuals)
       inside <- function(x) !is.na(x) & x >= win_start & x <= win_end + 1
       clip <- function(x, ...) {
         keep <- inside(x)
@@ -29173,8 +29244,8 @@ server <- function(input, output, session) {
           }
         }
       }
-      month_end_today <- month_end(format(today, "%Y-%m"))
-      today_in <- today >= win_start && today <= win_end
+      month_end_today <- month_end(format(day, "%Y-%m"))
+      today_in <- day >= win_start && day <= win_end
       jan <- grid_starts[format(grid_starts, "%m") == "01" & grid_starts > win_start]
       shapes <- lapply(grid_bounds, function(b) {
         list(
@@ -29201,11 +29272,11 @@ server <- function(input, output, session) {
       if (today_in) {
         shapes <- c(shapes, list(
           list(
-            type = "rect", x0 = today, x1 = month_end_today, y0 = 0, y1 = 1, yref = "paper",
+            type = "rect", x0 = day, x1 = month_end_today, y0 = 0, y1 = 1, yref = "paper",
             fillcolor = "rgba(31,78,95,0.11)", line = list(width = 0), layer = "below"
           ),
           list(
-            type = "line", x0 = today, x1 = today, y0 = 0, y1 = 1, yref = "paper",
+            type = "line", x0 = day, x1 = day, y0 = 0, y1 = 1, yref = "paper",
             line = list(color = "#7f8c8d", width = 1.5, dash = "dot")
           ),
           list(
@@ -29215,9 +29286,9 @@ server <- function(input, output, session) {
         ))
         ann <- c(ann, list(
           list(
-            x = today, y = 0.90, yref = "paper",
+            x = day, y = 0.90, yref = "paper",
             xanchor = "right", yanchor = "top",
-            text = fpa_screen("pnl_cone_today", short_d(today)),
+            text = fpa_screen("pnl_cone_today", short_d(day)),
             showarrow = FALSE, font = list(size = 11, color = "#7f8c8d")
           ),
           list(
@@ -29899,7 +29970,7 @@ server <- function(input, output, session) {
 
   out_refresh_items <- function(cfg, as_of = NULL) {
     if (is.null(cfg)) return(list())
-    when <- as_of %||% Sys.Date()
+    when <- as_of %||% today()
     fpa_manual_outlook_items(cfg, when, 4L)
   }
 
@@ -30301,7 +30372,7 @@ server <- function(input, output, session) {
     }
     notes <- list()
     as_of_d <- fpa_outlook_date(roll$as_of)
-    if (is.finite(as_of_d) && as_of_d > Sys.Date()) {
+    if (is.finite(as_of_d) && as_of_d > today()) {
       notes[[length(notes) + 1L]] <- shiny::tags$p(fpa_screen("out_asof_planned", fmt(roll$as_of)))
     }
     if (identical(roll$opening_source, "modeled")) {
