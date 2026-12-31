@@ -27542,6 +27542,8 @@ server <- function(input, output, session) {
   })
 
   output$pnl_partner <- shiny::renderUI({
+    # DEFAULT: these folds live on Scénarios. Keep suspendWhenHidden = FALSE so a closed fold does not flash empty, but wait until that tab is shown.
+    shiny::req(identical(input$main_nav, "Scénarios"))
     p <- pack()
     fin <- p$finance
     open_all <- fpa_shiny_open_months(fin$pnl, fin$period_status)
@@ -27631,6 +27633,7 @@ server <- function(input, output, session) {
   })
 
   output$pnl_drivers <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Scénarios"))
     p <- pack()
     fin <- p$finance
     open <- fpa_shiny_open_months(fin$pnl, fin$period_status)
@@ -28339,6 +28342,7 @@ server <- function(input, output, session) {
   })
 
   output$pnl_ranges <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Scénarios"))
     p <- pack()
     ranges <- fpa_shiny_ranges(p$config)
     pnl <- p$finance$pnl
@@ -32385,6 +32389,7 @@ server <- function(input, output, session) {
   })
 
   output$var_pv_on <- shiny::reactive({
+    shiny::req(identical(input$main_nav, "Écarts"))
     sl <- cur_sl()
     !is.null(sl) && !is.null(fpa_var_pv_frame(sl))
   })
@@ -32397,7 +32402,10 @@ server <- function(input, output, session) {
   })
 
   card_facts <- shiny::reactive(fpa_var_card_facts(variance_view(), cur_sl()))
-  fact_out <- function(key) shiny::renderUI(card_facts()[[key]])
+  fact_out <- function(key) shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Écarts"))
+    card_facts()[[key]]
+  })
   output$var_fact_hero <- fact_out("hero")
   output$var_fact_heat <- fact_out("heat")
   output$var_fact_line <- fact_out("line")
@@ -34821,7 +34829,10 @@ server <- function(input, output, session) {
 
   close_steps <- shiny::reactive(fpa_close_steps(close_st(), close_drift()))
 
-  output$close_fact_steps <- shiny::renderUI(fpa_close_steps_fact(close_st(), close_steps()))
+  output$close_fact_steps <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Clôture"))
+    fpa_close_steps_fact(close_st(), close_steps())
+  })
   output$close_steps <- shiny::renderUI(fpa_close_steps_ui(close_st(), close_steps()))
 
   close_pair <- shiny::reactive({
@@ -34877,12 +34888,14 @@ server <- function(input, output, session) {
   })
 
   output$close_cmp_on <- shiny::reactive({
+    shiny::req(identical(input$main_nav, "Clôture"))
     cmp <- close_cmp()
     !is.null(cmp) && length(cmp$moved) > 0L
   })
   shiny::outputOptions(output, "close_cmp_on", suspendWhenHidden = FALSE)
 
   output$close_fact_cmp <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Clôture"))
     st <- close_st()
     pr <- close_pair()
     if (is.null(st)) return(fpa_screen("close_fact_wait"))
@@ -34942,6 +34955,7 @@ server <- function(input, output, session) {
   }
 
   output$close_fact_reg <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Clôture"))
     st <- close_st()
     if (is.null(st)) return(fpa_screen("close_fact_wait"))
     fpa_close_reg_fact(st)
@@ -34952,7 +34966,10 @@ server <- function(input, output, session) {
     fpa_close_register_ui(st)
   })
 
-  output$close_fact_lock <- shiny::renderUI(fpa_close_lock_fact(close_st(), close_drift()))
+  output$close_fact_lock <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Clôture"))
+    fpa_close_lock_fact(close_st(), close_drift())
+  })
   output$close_lock <- shiny::renderUI({
     st <- close_st()
     p <- pack()
@@ -34966,6 +34983,7 @@ server <- function(input, output, session) {
   })
 
   output$close_fact_bud <- shiny::renderUI({
+    shiny::req(identical(input$main_nav, "Clôture"))
     st <- close_st()
     if (is.null(st)) return(fpa_screen("close_fact_wait"))
     fpa_close_budget_fact(st$budget)
