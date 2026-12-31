@@ -1,7 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-run.R — Orchestrator: config → validate → P&L → WC → cash → BS → write
-# LAST CHANGE: 2026-09-21 — live P&L from monthly file when present
+# LAST CHANGE: 2026-12-31 — startup cache excludes exact output paths; mismatch recomputes; no getwd fallback
+
+# Path of this file when it was sourced. Used to hash the engine code that is actually running.
+.fpa_engine_run_file <- local({
+  found <- ""
+  n <- sys.nframe()
+  if (n >= 1L) {
+    for (i in n:1L) {
+      of <- sys.frame(i)$ofile
+      if (!is.null(of) && length(of) == 1L && nzchar(as.character(of))) {
+        found <- as.character(of)
+        break
+      }
+    }
+  }
+  if (!nzchar(found)) return("")
+  normalizePath(found, winslash = "/", mustWork = FALSE)
+})
 
 #' Run the L1/L2 engine.
 #' @param config_path Path to fpa-config.json
@@ -14,7 +31,7 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   config <- fpa_load_config(config_path)
   paths <- fpa_paths(config)
   config <- fpa_apply_local_overlay(config, paths)
-  cfg_files <- fpa_run_config_files(config_path, paths)
+  cfg_files <- fpa_run_config_files(config_path, paths, config)
   assum_file <- tryCatch(fpa_resolve_path(config, "assumptions", paths), error = function(e) NA_character_)
   fpa_run_memo("reconcile", c(cfg_files, assum_file), function() {
     fpa_assumptions_reconcile(config, paths, config_path)
@@ -24,18 +41,69 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   config <- fpa_apply_local_overlay(config, paths)
   fpa_scale_prepare(config, paths)
 
-  startup_fp <- fpa_startup_fingerprint(
-    config_path, config, paths, horizon_months, assumption_override, line_scale
-  )
-  cached <- fpa_startup_cache_get(startup_fp)
+  # Reconcile can rewrite the assumptions CSV and fpa-config.json. Stamp after that
+  # write, and before the run reads the financial inputs.
+  dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
+  dir.create(paths$reports, showWarnings = FALSE, recursive = TRUE)
+  cache_on <- fpa_startup_cache_ready()
+  startup_fp <- if (isTRUE(cache_on)) {
+    fpa_startup_fingerprint(
+      config_path, config, paths, horizon_months, assumption_override, line_scale,
+      stop_on_error = stop_on_error
+    )
+  } else {
+    ""
+  }
+  ext_before <- if (isTRUE(cache_on)) {
+    fpa_startup_fingerprint(
+      config_path, config, paths, horizon_months, assumption_override, line_scale,
+      stop_on_error = stop_on_error, include_self_written = FALSE
+    )
+  } else {
+    ""
+  }
+  cached <- if (isTRUE(cache_on)) {
+    fpa_startup_cache_lookup(
+      startup_fp, config_path, config, paths, horizon_months, assumption_override,
+      line_scale, stop_on_error
+    )
+  } else {
+    NULL
+  }
   if (is.list(cached) && !is.null(cached$pnl)) {
-    if (isTRUE(write)) {
-      dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
-      dir.create(paths$reports, showWarnings = FALSE, recursive = TRUE)
-      fpa_write_outputs(cached, cached$paths %||% paths)
-      tryCatch(fpa_provenance_write(cached$config %||% config, cached$paths %||% paths, config_path), error = function(e) NULL)
+    # Check the match before writing, because the write itself restamps the books.
+    state_ok <- fpa_startup_cache_state_matches(
+      cached, config_path, config, paths, horizon_months, assumption_override,
+      line_scale, stop_on_error
+    )
+    if (isTRUE(state_ok)) {
+      # A hit must not skip the caller's stop_on_error rule.
+      if (isTRUE(stop_on_error) && fpa_has_errors(cached$findings)) {
+        stop(fpa_format_findings(cached$findings), call. = FALSE)
+      }
+      if (isTRUE(write)) {
+        dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
+        dir.create(paths$reports, showWarnings = FALSE, recursive = TRUE)
+        fpa_write_outputs(cached, cached$paths %||% paths)
+        tryCatch(fpa_provenance_write(cached$config %||% config, cached$paths %||% paths, config_path), error = function(e) NULL)
+        fpa_startup_cache_refresh_warm(
+          config_path, config, paths, horizon_months, assumption_override, line_scale,
+          stop_on_error, cached
+        )
+      }
+      return(cached)
     }
-    return(cached)
+    # Mismatch: do not rewrite the pointer and do not return the stale bundle.
+    if (isTRUE(cache_on)) {
+      startup_fp <- fpa_startup_fingerprint(
+        config_path, config, paths, horizon_months, assumption_override, line_scale,
+        stop_on_error = stop_on_error
+      )
+      ext_before <- fpa_startup_fingerprint(
+        config_path, config, paths, horizon_months, assumption_override, line_scale,
+        stop_on_error = stop_on_error, include_self_written = FALSE
+      )
+    }
   }
 
   # Ensure work dirs
@@ -390,11 +458,29 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
     drivers = drivers,
     revenue_identity = revenue_identity
   )
+  ext_after <- if (isTRUE(cache_on)) {
+    fpa_startup_fingerprint(
+      config_path, config, paths, horizon_months, assumption_override, line_scale,
+      stop_on_error = stop_on_error, include_self_written = FALSE
+    )
+  } else {
+    ""
+  }
+  inputs_stable <- isTRUE(cache_on) && identical(ext_before, ext_after)
   if (write) {
     fpa_write_outputs(result, paths)
-    tryCatch(fpa_provenance_write(config, paths, config_path), error = function(e) NULL)
+    # If an external input changed during compute, do not stamp provenance to the new files.
+    if (!isTRUE(cache_on) || isTRUE(inputs_stable)) {
+      tryCatch(fpa_provenance_write(config, paths, config_path), error = function(e) NULL)
+    }
   }
-  fpa_startup_cache_put(startup_fp, result)
+  if (isTRUE(cache_on)) {
+    result <- fpa_startup_cache_store(
+      startup_fp, result, config_path, config, paths,
+      horizon_months, assumption_override, line_scale, stop_on_error,
+      inputs_stable = inputs_stable
+    )
+  }
   result
 }
 
@@ -482,10 +568,231 @@ fpa_run_memo <- function(tag, files, compute) {
   val
 }
 
-#' Files that shape the loaded configuration: the config and its local overlay.
-fpa_run_config_files <- function(config_path, paths) {
-  overlay <- file.path(paths$config_dir %||% dirname(config_path), "fpa-config.local.json")
-  c(config_path, overlay)
+#' Files that shape the loaded configuration: the config and the overlay the engine reads.
+#' The overlay lives next to fpa-config.json (or under _FPA/), not in the engine config/ folder.
+fpa_run_config_files <- function(config_path, paths, config = NULL) {
+  files <- as.character(config_path %||% "")
+  if (is.null(config) && nzchar(files[[1]]) && file.exists(files[[1]])) {
+    config <- tryCatch(fpa_load_config(files[[1]]), error = function(e) NULL)
+  }
+  if (is.list(config) && exists("fpa_local_overlay_path", mode = "function")) {
+    files <- c(files, fpa_local_overlay_path(config))
+  }
+  base <- ""
+  if (is.list(config) && nzchar(as.character(config$`.config_path` %||% ""))) {
+    base <- dirname(config$`.config_path`)
+  } else if (nzchar(as.character(config_path %||% ""))) {
+    base <- dirname(config_path)
+  }
+  if (nzchar(base)) {
+    files <- c(
+      files,
+      file.path(base, "fpa-config.local.json"),
+      file.path(base, "_FPA", "fpa-config.local.json")
+    )
+  }
+  unique(files[nzchar(files)])
+}
+
+#' Folder that holds the app.R and R/*.R of the code actually running.
+#' FPA_HOME and fpa_detect_root() can point at the data project, so they are not used.
+fpa_engine_code_root <- function() {
+  run_file <- as.character(.fpa_engine_run_file %||% "")
+  if (!nzchar(run_file) || !file.exists(run_file)) return("")
+  parent <- dirname(run_file)
+  r <- if (identical(tolower(basename(parent)), "r")) dirname(parent) else parent
+  app <- file.path(r, "app.R")
+  rdir <- file.path(r, "R")
+  if (file.exists(app) && dir.exists(rdir) &&
+      (file.exists(file.path(rdir, "fpa-run.R")) || file.exists(file.path(r, "fpa-engine.R")))) {
+    return(normalizePath(r, winslash = "/", mustWork = FALSE))
+  }
+  ""
+}
+
+#' Startup caching needs the running engine's app.R and R folder.
+fpa_startup_cache_ready <- function() {
+  root <- fpa_engine_code_root()
+  if (!nzchar(root)) return(FALSE)
+  file.exists(file.path(root, "app.R")) && dir.exists(file.path(root, "R"))
+}
+
+#' Content hash of app.R and every R/*.R file, sorted by path.
+fpa_engine_code_hash <- function(root = fpa_engine_code_root()) {
+  root <- as.character(root %||% "")
+  if (!nzchar(root)) return("")
+  app <- file.path(root, "app.R")
+  rdir <- file.path(root, "R")
+  if (!file.exists(app) || !dir.exists(rdir)) return("")
+  rfiles <- list.files(rdir, pattern = "\\.[Rr]$", full.names = TRUE, recursive = FALSE)
+  files <- unique(c(app, rfiles))
+  files <- files[nzchar(files)]
+  files <- files[order(tolower(gsub("\\\\", "/", files)))]
+  if (!length(files)) return("")
+  stamps <- vapply(files, function(fp) {
+    key <- gsub("\\\\", "/", fp)
+    if (!file.exists(fp)) return(paste0(key, "|missing"))
+    paste0(key, "|", unname(tools::md5sum(fp)))
+  }, character(1))
+  raw <- paste(stamps, collapse = "\n")
+  tmp <- tempfile("fpa-engine-hash-")
+  writeLines(enc2utf8(raw), tmp, useBytes = TRUE)
+  on.exit(unlink(tmp), add = TRUE)
+  unname(tools::md5sum(tmp))
+}
+
+#' Every path fpa_run() reads. Absent files stay in the list so adding one misses the cache.
+fpa_startup_input_files <- function(config_path, config, paths) {
+  files <- fpa_run_config_files(config_path, paths, config)
+  add <- function(path) {
+    path <- as.character(path %||% "")
+    if (length(path) != 1L || is.na(path) || !nzchar(path)) return(invisible(NULL))
+    # working_root_hint resolves to a folder. A directory mtime is not an input.
+    if (isTRUE(suppressWarnings(file.info(path)$isdir))) return(invisible(NULL))
+    files <<- c(files, path)
+    invisible(NULL)
+  }
+  # Nested assignment must stay inside this function, not leak to .GlobalEnv.
+  environment(add) <- environment()
+  if (!is.null(config$paths)) {
+    for (nm in names(config$paths)) {
+      raw <- as.character(config$paths[[nm]] %||% "")
+      if (!nzchar(raw)) next
+      resolved <- tryCatch(as.character(fpa_resolve_path(config, nm, paths)), error = function(e) raw)
+      add(resolved)
+    }
+  }
+  extras <- if (is.list(config)) config$extra_files else NULL
+  if (is.data.frame(extras)) extras <- split(extras, seq_len(nrow(extras)))
+  for (ex in extras %||% list()) {
+    if (!is.list(ex)) next
+    add(ex$path)
+  }
+  if (exists("fpa_assumptions_csv_path", mode = "function")) {
+    add(tryCatch(fpa_assumptions_csv_path(config, paths), error = function(e) ""))
+  }
+  if (exists("fpa_manual_path", mode = "function")) {
+    add(tryCatch(fpa_manual_path(config), error = function(e) ""))
+  }
+  if (exists("fpa_manual_apply_path", mode = "function")) {
+    add(tryCatch(fpa_manual_apply_path(config), error = function(e) ""))
+  }
+  if (exists("fpa_volumes_declared_path", mode = "function")) {
+    add(tryCatch(fpa_volumes_declared_path(config, paths), error = function(e) ""))
+  }
+  work <- as.character(paths$work %||% "")
+  if (nzchar(work)) {
+    add(file.path(work, "standing-lock.csv"))
+    add(file.path(work, "pnl-monthly.csv"))
+    add(file.path(work, "drivers", "driver-grades.csv"))
+    add(file.path(work, "drivers", "aligned-series.csv"))
+  }
+  cfg_base <- dirname(as.character(config_path %||% ""))
+  if (nzchar(cfg_base)) {
+    add(file.path(cfg_base, "config", "driver-confirmations.json"))
+  }
+  dirs <- unique(c(
+    as.character(paths$input %||% ""),
+    file.path(as.character(paths$working %||% ""), "drivers"),
+    file.path(as.character(paths$working %||% ""), "config"),
+    file.path(as.character(paths$working %||% ""), "input"),
+    work,
+    if (nzchar(work)) file.path(work, "drivers") else ""
+  ))
+  for (d in dirs) {
+    if (nzchar(d) && dir.exists(d)) {
+      listed <- list.files(d, recursive = TRUE, full.names = TRUE, all.files = FALSE)
+      listed <- listed[!fpa_startup_pure_output(listed, paths)]
+      if (length(listed)) {
+        is_dir <- vapply(listed, function(fp) isTRUE(file.info(fp)$isdir), logical(1))
+        listed <- listed[!is_dir]
+      }
+      files <- c(files, listed)
+    }
+  }
+  unique(files[nzchar(files)])
+}
+
+#' Normalize a path for exact cache-key comparison. Never match on a bare file name.
+fpa_startup_path_key <- function(path) {
+  path <- as.character(path %||% "")
+  if (!length(path)) return(character(0))
+  vapply(path, function(fp) {
+    if (length(fp) != 1L || is.na(fp) || !nzchar(fp)) return("")
+    n <- tryCatch(
+      normalizePath(fp, winslash = "/", mustWork = FALSE),
+      error = function(e) gsub("\\\\", "/", fp)
+    )
+    if (.Platform$OS.type == "windows") tolower(n) else n
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Exact write-only outputs under this project's work, reports and exports folders.
+fpa_startup_pure_output_paths <- function(paths) {
+  work <- as.character(paths$work %||% "")
+  reports <- as.character(paths$reports %||% "")
+  out <- character(0)
+  if (nzchar(work)) {
+    out <- c(out, file.path(work, c(
+      "pnl-monthly-long.csv",
+      "bs-monthly.csv",
+      "bs-monthly-long.csv",
+      "cash-bridge-monthly.csv",
+      "budget-monthly.csv",
+      "variance-monthly.csv",
+      "scenarios-monthly.csv",
+      "scenario-ranks.csv",
+      "line-drivers.csv",
+      "period-status.csv",
+      "revenue-identity.json",
+      "provenance.json",
+      "sensitivity.csv"
+    )))
+    if (dir.exists(work)) {
+      joined <- list.files(work, pattern = "^driver-.+\\.csv$", full.names = TRUE, recursive = FALSE)
+      if (length(joined)) out <- c(out, joined)
+    }
+  }
+  if (nzchar(reports)) out <- c(out, file.path(reports, "findings.csv"))
+  unique(out[nzchar(out)])
+}
+
+#' Files fpa_run writes and never reads. They must not sit in the cache key.
+#' Match the exact resolved path under work, reports or exports, never a bare name.
+fpa_startup_pure_output <- function(path, paths = NULL) {
+  path <- as.character(path %||% "")
+  if (!length(path)) return(logical(0))
+  if (is.null(paths)) return(rep(FALSE, length(path)))
+  keys <- fpa_startup_path_key(path)
+  pure <- fpa_startup_path_key(fpa_startup_pure_output_paths(paths))
+  work_key <- fpa_startup_path_key(as.character(paths$work %||% ""))
+  vapply(seq_along(path), function(i) {
+    key <- keys[[i]]
+    if (!nzchar(key)) return(FALSE)
+    if (key %in% pure) return(TRUE)
+    if (!nzchar(work_key)) return(FALSE)
+    parent <- fpa_startup_path_key(dirname(path[[i]]))
+    bn <- tolower(basename(path[[i]]))
+    identical(parent, work_key) && grepl("^driver-.+\\.csv$", bn)
+  }, logical(1))
+}
+
+#' Work files fpa_run both reads and may rewrite.
+fpa_startup_self_written_inputs <- function(paths) {
+  work <- as.character(paths$work %||% "")
+  if (!nzchar(work)) return(character(0))
+  c(
+    file.path(work, "pnl-monthly.csv"),
+    file.path(work, "standing-lock.csv")
+  )
+}
+
+fpa_startup_self_stamps <- function(paths) {
+  files <- fpa_startup_self_written_inputs(paths)
+  if (!length(files)) return(character(0))
+  stats <- vapply(files, fpa_file_stamp, character(1))
+  names(stats) <- vapply(files, function(fp) tolower(basename(fp)), character(1))
+  stats
 }
 
 fpa_file_stamp <- function(path) {
@@ -500,42 +807,31 @@ fpa_file_stamp <- function(path) {
   )
 }
 
-#' Stamp of config, overlay, declared sources and project input files.
-#' A change of path, size, mtime, or fpa-config.json produces a new key.
+#' Stamp of engine code, config, overlay, declared sources, work inputs and run arguments.
+#' A change of engine bytes, path, size, mtime, overlay, lock, stored books, or stop_on_error
+#' produces a new key. Missing files are stamped explicitly.
 fpa_startup_fingerprint <- function(config_path, config, paths,
                                     horizon_months = NULL,
                                     assumption_override = NULL,
-                                    line_scale = NULL) {
-  files <- fpa_run_config_files(config_path, paths)
-  if (!is.null(config$paths)) {
-    for (nm in names(config$paths)) {
-      raw <- as.character(config$paths[[nm]] %||% "")
-      if (!nzchar(raw)) next
-      resolved <- tryCatch(as.character(fpa_resolve_path(config, nm, paths)), error = function(e) raw)
-      files <- c(files, resolved)
-    }
+                                    line_scale = NULL,
+                                    stop_on_error = TRUE,
+                                    include_self_written = TRUE) {
+  files <- fpa_startup_input_files(config_path, config, paths)
+  if (!isTRUE(include_self_written)) {
+    self <- fpa_startup_path_key(fpa_startup_self_written_inputs(paths))
+    files <- files[!fpa_startup_path_key(files) %in% self]
   }
-  dirs <- unique(c(
-    as.character(paths$input %||% ""),
-    file.path(as.character(paths$working %||% ""), "drivers"),
-    file.path(as.character(paths$working %||% ""), "config"),
-    file.path(as.character(paths$working %||% ""), "input")
-  ))
-  for (d in dirs) {
-    if (nzchar(d) && dir.exists(d)) {
-      files <- c(files, list.files(d, recursive = TRUE, full.names = TRUE, all.files = FALSE))
-    }
-  }
-  files <- unique(files[nzchar(files) & file.exists(files)])
   stamps <- if (length(files)) vapply(files, fpa_file_stamp, character(1)) else character()
   flat <- function(x) {
     if (is.null(x) || !length(x)) return("")
     paste(names(x), vapply(x, function(v) paste(as.character(v), collapse = ","), character(1)), sep = "=", collapse = ";")
   }
   paste(
-    "startup-1",
+    "startup-4",
+    fpa_engine_code_hash(),
     format(Sys.Date()),
     as.character(horizon_months %||% ""),
+    as.character(isTRUE(stop_on_error)),
     flat(assumption_override),
     flat(line_scale),
     paste(sort(stamps), collapse = ";"),
@@ -543,14 +839,111 @@ fpa_startup_fingerprint <- function(config_path, config, paths,
   )
 }
 
+#' Short cache id. The full stamp can exceed R's 10000-byte environment name limit.
+fpa_startup_cache_id <- function(fingerprint) {
+  fingerprint <- as.character(fingerprint %||% "")
+  if (!nzchar(fingerprint)) return("")
+  if (exists("fpa_md5_text", mode = "function")) return(fpa_md5_text(fingerprint))
+  tmp <- tempfile("fpa-startup-key-")
+  writeLines(enc2utf8(fingerprint), tmp, useBytes = TRUE)
+  on.exit(unlink(tmp), add = TRUE)
+  unname(tools::md5sum(tmp))
+}
+
 fpa_startup_cache_get <- function(fingerprint) {
+  if (!fpa_startup_cache_ready()) return(NULL)
   if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(NULL)
-  fpa_excel_cache_get(paste("startup", fingerprint, sep = "|"))
+  fpa_excel_cache_get(paste("startup", fpa_startup_cache_id(fingerprint), sep = "|"))
 }
 
 fpa_startup_cache_put <- function(fingerprint, value) {
+  if (!fpa_startup_cache_ready()) return(invisible(value))
   if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(invisible(value))
-  fpa_excel_cache_put(paste("startup", fingerprint, sep = "|"), value)
+  fpa_excel_cache_put(paste("startup", fpa_startup_cache_id(fingerprint), sep = "|"), value)
+  invisible(value)
+}
+
+fpa_startup_warm_get <- function(warm_fp) {
+  if (!fpa_startup_cache_ready()) return(NULL)
+  if (!nzchar(warm_fp %||% "") || !fpa_excel_cache_on()) return(NULL)
+  fpa_excel_cache_get(paste("startup-warm", fpa_startup_cache_id(warm_fp), sep = "|"))
+}
+
+fpa_startup_warm_put <- function(warm_fp, value) {
+  if (!fpa_startup_cache_ready()) return(invisible(value))
+  if (!nzchar(warm_fp %||% "") || !fpa_excel_cache_on()) return(invisible(value))
+  fpa_excel_cache_put(paste("startup-warm", fpa_startup_cache_id(warm_fp), sep = "|"), value)
+  invisible(value)
+}
+
+#' Direct hit on the pre-compute key, or a warm hit when only self-written books moved
+#' to the stamps this cached run wrote.
+fpa_startup_cache_lookup <- function(startup_fp, config_path, config, paths,
+                                     horizon_months, assumption_override, line_scale,
+                                     stop_on_error) {
+  hit <- fpa_startup_cache_get(startup_fp)
+  if (is.list(hit) && !is.null(hit$pnl)) return(hit)
+  warm_fp <- fpa_startup_fingerprint(
+    config_path, config, paths, horizon_months, assumption_override, line_scale,
+    stop_on_error = stop_on_error, include_self_written = FALSE
+  )
+  warm <- fpa_startup_warm_get(warm_fp)
+  if (!is.list(warm) || !nzchar(as.character(warm$startup_fp %||% ""))) return(NULL)
+  if (!identical(fpa_startup_self_stamps(paths), warm$self_stamps)) return(NULL)
+  bundle <- fpa_startup_cache_get(warm$startup_fp)
+  if (is.list(bundle) && !is.null(bundle$pnl)) bundle else NULL
+}
+
+fpa_startup_cache_state_matches <- function(cached, config_path, config, paths,
+                                            horizon_months, assumption_override,
+                                            line_scale, stop_on_error) {
+  now_fp <- fpa_startup_fingerprint(
+    config_path, config, paths, horizon_months, assumption_override, line_scale,
+    stop_on_error = stop_on_error
+  )
+  stored_fp <- attr(cached, "startup_fp")
+  if (!is.null(stored_fp) && identical(now_fp, stored_fp)) return(TRUE)
+  warm_fp <- fpa_startup_fingerprint(
+    config_path, config, paths, horizon_months, assumption_override, line_scale,
+    stop_on_error = stop_on_error, include_self_written = FALSE
+  )
+  warm <- fpa_startup_warm_get(warm_fp)
+  is.list(warm) && identical(fpa_startup_self_stamps(paths), warm$self_stamps)
+}
+
+#' Store under the pre-compute key. A warm pointer is written only when external
+#' inputs stayed put, and it records the self-written stamps after this run.
+fpa_startup_cache_store <- function(startup_fp, value, config_path, config, paths,
+                                    horizon_months, assumption_override, line_scale,
+                                    stop_on_error, inputs_stable = TRUE) {
+  attr(value, "startup_fp") <- startup_fp
+  fpa_startup_cache_put(startup_fp, value)
+  if (!isTRUE(inputs_stable)) return(invisible(value))
+  warm_fp <- fpa_startup_fingerprint(
+    config_path, config, paths, horizon_months, assumption_override, line_scale,
+    stop_on_error = stop_on_error, include_self_written = FALSE
+  )
+  fpa_startup_warm_put(warm_fp, list(
+    startup_fp = startup_fp,
+    self_stamps = fpa_startup_self_stamps(paths)
+  ))
+  invisible(value)
+}
+
+fpa_startup_cache_refresh_warm <- function(config_path, config, paths,
+                                           horizon_months, assumption_override,
+                                           line_scale, stop_on_error, value) {
+  warm_fp <- fpa_startup_fingerprint(
+    config_path, config, paths, horizon_months, assumption_override, line_scale,
+    stop_on_error = stop_on_error, include_self_written = FALSE
+  )
+  # The pointer must name the bundle actually returned, never a previous stamp.
+  startup_fp <- attr(value, "startup_fp")
+  if (!nzchar(as.character(startup_fp %||% ""))) return(invisible(value))
+  fpa_startup_warm_put(warm_fp, list(
+    startup_fp = startup_fp,
+    self_stamps = fpa_startup_self_stamps(paths)
+  ))
   invisible(value)
 }
 
