@@ -21592,10 +21592,16 @@ server <- function(input, output, session) {
   }
   manual_books <- shiny::reactiveVal(NULL)
   manual_want <- shiny::reactiveVal(NULL)
-  shiny::observe({
+  # DEFAULT: drop both the opposite books and the with/without pair together, so a later note cannot keep a stale comparison.
+  manual_invalidate_pair <- function() {
+    manual_books(NULL)
+    manual_pair(NULL)
+  }
+  # DEFAULT: compute the with/without books only when the popup, the switch, or a visible note needs them.
+  manual_ensure_books <- function() {
     p <- pack()
-    if (!isTRUE(p$ok) || !is.null(shiny::isolate(manual_books()))) return()
-    if (isTRUE(shiny::isolate(manual_busy()))) return()
+    if (!isTRUE(p$ok) || !is.null(shiny::isolate(manual_books()))) return(invisible(manual_books()))
+    if (isTRUE(shiny::isolate(manual_busy()))) return(invisible(NULL))
     manual_busy(TRUE)
     on.exit(manual_busy(FALSE), add = TRUE)
     applied <- fpa_manual_applied(p$config)
@@ -21636,7 +21642,19 @@ server <- function(input, output, session) {
         ), p$paths), error = function(e) NULL)
       }
     }
-  })
+    invisible(books)
+  }
+  manual_pair_for_note <- function() {
+    pair <- manual_pair()
+    if (!is.null(pair)) return(pair)
+    p <- pack()
+    if (!isTRUE(p$ok)) return(NULL)
+    cur <- tryCatch(fpa_manual_read(p$config), error = function(e) NULL)
+    df <- if (is.null(cur)) NULL else fpa_manual_active(cur$data)
+    if (is.null(df) || !nrow(df)) return(NULL)
+    manual_ensure_books()
+    manual_pair()
+  }
   shiny::observeEvent(input$manual_switch, {
     p <- pack()
     if (!isTRUE(p$ok)) return()
@@ -21644,6 +21662,7 @@ server <- function(input, output, session) {
     books <- manual_books()
     if (is.null(books) || isTRUE(manual_busy())) {
       manual_want(want)
+      manual_ensure_books()
       return()
     }
     fin <- if (isTRUE(want)) books$on else books$off
@@ -21663,6 +21682,8 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$manual_go, {
     p <- pack()
     if (!isTRUE(p$ok)) return()
+    manual_ensure_books()
+    p <- pack()
     pair <- manual_pair()
     fin <- p$finance$cash
     ye <- if (!is.null(fin) && nrow(fin)) as.character(fin$periode[[nrow(fin)]]) else ""
@@ -24873,7 +24894,7 @@ server <- function(input, output, session) {
           ran <- tryCatch(fpa_run(cfg_p, write = TRUE, stop_on_error = FALSE), error = function(e) e)
           if (!inherits(ran, "error")) {
             pack(fpa_shiny_load(cfg_p))
-            manual_books(NULL)
+            manual_invalidate_pair()
           }
           note <- fpa_screen("man_file_saved")
         }
@@ -25115,7 +25136,7 @@ server <- function(input, output, session) {
       last_c <- if (!is.null(fin) && nrow(fin)) suppressWarnings(as.numeric(fin$cash_close[[nrow(fin)]])) else NA_real_
       bits <- vapply(seq_len(nrow(df)), function(i) {
         sens <- if (identical(as.character(df$sens[[i]]), "in")) fpa_screen("out_in") else fpa_screen("out_out")
-        pair <- manual_pair()
+        pair <- manual_pair_for_note()
         other <- if (is.null(pair)) NA_real_ else if (isTRUE(manual_show())) pair$without else pair$with
         key <- if (isTRUE(manual_show())) "man_bridge_on" else "man_bridge_off"
         fpa_screen(
@@ -25859,7 +25880,7 @@ server <- function(input, output, session) {
     )
     if (inherits(res, "error")) return()
     pack(fpa_shiny_load(path))
-    manual_books(NULL)
+    manual_invalidate_pair()
   }, ignoreInit = TRUE)
 
   bridge_yscale <- shiny::reactiveVal("fit")
@@ -28904,7 +28925,7 @@ server <- function(input, output, session) {
         last_c <- if (!is.null(fin) && nrow(fin)) suppressWarnings(as.numeric(fin$cash_close[[nrow(fin)]])) else NA_real_
         bits <- vapply(seq_len(nrow(skip)), function(i) {
           sens <- if (identical(as.character(skip$sens[[i]]), "in")) fpa_screen("out_in") else fpa_screen("out_out")
-          pair <- manual_pair()
+          pair <- manual_pair_for_note()
           other <- if (is.null(pair)) NA_real_ else if (isTRUE(manual_show())) pair$without else pair$with
           key <- if (isTRUE(manual_show())) "man_cone_on" else "man_cone_off"
           fpa_screen(
@@ -30017,6 +30038,7 @@ server <- function(input, output, session) {
       }
       tryCatch(fpa_driver_pass(path, res = res, write = TRUE), error = function(e) NULL)
       pack(fpa_shiny_load(path))
+      manual_invalidate_pair()
     }
     shiny::removeNotification("fpa-formula-run")
     if (inherits(res, "error")) {
@@ -30037,7 +30059,7 @@ server <- function(input, output, session) {
 
   #' Rerun the engine after a ledger write. Returns acknowledgement text.
   out_rerun <- function(before_fin) {
-    manual_books(NULL)
+    manual_invalidate_pair()
     path <- cfg_path()
     if (!nzchar(path %||% "")) path <- pack()$config_path %||% ""
     if (!nzchar(path)) return("")
@@ -30049,6 +30071,7 @@ server <- function(input, output, session) {
       }
       tryCatch(fpa_driver_pass(path, res = res, write = TRUE), error = function(e) NULL)
       pack(fpa_shiny_load(path))
+      manual_invalidate_pair()
     }
     shiny::removeNotification("fpa-man-run")
     if (inherits(res, "error")) return(conditionMessage(res))
@@ -30305,7 +30328,7 @@ server <- function(input, output, session) {
   output$manual_list_note <- shiny::renderUI({
     p <- pack()
     manual_show()
-    pair <- manual_pair()
+    pair <- manual_pair_for_note()
     if (!isTRUE(p$ok)) return(NULL)
     cur <- tryCatch(fpa_manual_read(p$config), error = function(e) NULL)
     df <- if (is.null(cur)) NULL else fpa_manual_active(cur$data)
@@ -35073,6 +35096,7 @@ server <- function(input, output, session) {
     shiny::removeNotification("fpa-close-run")
     if (inherits(res, "error")) return(close_done(conditionMessage(res), "error"))
     pack(fpa_shiny_load(path))
+    manual_invalidate_pair()
     close_bump()
     close_done(fpa_screen("close_ok_drift", n, length(unique(d$periode))))
   }, ignoreInit = TRUE)
