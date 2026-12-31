@@ -582,12 +582,19 @@ fpa_excel_declared_frame <- function(path, wanted) {
 }
 
 fpa_try_csv <- function(path) {
-  tryCatch(
+  key <- if (fpa_excel_cache_on()) fpa_excel_cache_key(path, "csv", "try") else ""
+  if (nzchar(key)) {
+    hit <- fpa_excel_cache_get(key)
+    if (!is.null(hit)) return(hit)
+  }
+  val <- tryCatch(
     utils::read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, fileEncoding = "UTF-8"),
     error = function(e) {
       utils::read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, fileEncoding = "latin1")
     }
   )
+  if (nzchar(key) && is.data.frame(val)) fpa_excel_cache_put(key, val)
+  val
 }
 
 #' CSV read that keeps the file's own separator and encoding.
@@ -604,6 +611,16 @@ fpa_csv_read_sniff <- function(path, nrows = -1L) {
   n_semi <- sum(head_raw == as.raw(59L))
   n_comma <- sum(head_raw == as.raw(44L))
   sep <- if (n_semi > n_comma) ";" else ","
+  extra <- paste(sep, enc, as.character(nrows), sep = "#")
+  key <- if (fpa_excel_cache_on() && identical(as.integer(nrows), -1L)) {
+    fpa_excel_cache_key(path, "csv-sniff", extra)
+  } else {
+    ""
+  }
+  if (nzchar(key)) {
+    hit <- fpa_excel_cache_get(key)
+    if (!is.null(hit)) return(hit)
+  }
   df <- tryCatch(
     utils::read.csv(
       path, sep = sep, stringsAsFactors = FALSE, check.names = FALSE,
@@ -614,6 +631,7 @@ fpa_csv_read_sniff <- function(path, nrows = -1L) {
   if (is.null(df)) return(NULL)
   attr(df, "fpa_sep") <- sep
   attr(df, "fpa_encoding") <- enc
+  if (nzchar(key)) fpa_excel_cache_put(key, df)
   df
 }
 
