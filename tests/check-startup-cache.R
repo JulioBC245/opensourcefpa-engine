@@ -171,7 +171,143 @@ hit_bundle <- fpa_startup_cache_get(fp3)
 check("the startup bundle is reused on a cache hit", identical(hit_bundle$marker, "cached") && identical(hit_bundle$pnl$REV[[1]], 5))
 check("a different fingerprint is a cache miss", is.null(fpa_startup_cache_get(fp1)))
 
+work_fp <- file.path(tmp_proj, "work")
+dir.create(work_fp, showWarnings = FALSE)
+paths_fp$work <- work_fp
+fp_lock_before <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
+check(
+  "an absent standing-lock.csv is named in the fingerprint",
+  grepl("standing-lock.csv", fp_lock_before, fixed = TRUE) && grepl("|missing", fp_lock_before, fixed = TRUE)
+)
+lock_fp <- file.path(work_fp, "standing-lock.csv")
+writeLines("periode,line_id,montant\n2026-01,REV,1", lock_fp)
+fp_lock_after <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
+check("adding work/standing-lock.csv changes the startup fingerprint", !identical(fp_lock_before, fp_lock_after))
+
+overlay_real <- file.path(tmp_proj, "fpa-config.local.json")
+writeLines("{\"cash_floor\": 1}", overlay_real)
+Sys.setFileTime(overlay_real, Sys.time() + 60)
+fp_ov1 <- fpa_startup_fingerprint(cfg_fp, fpa_load_config(cfg_fp), paths_fp)
+writeLines("{\"cash_floor\": 99}", overlay_real)
+Sys.setFileTime(overlay_real, Sys.time() + 120)
+fp_ov2 <- fpa_startup_fingerprint(cfg_fp, fpa_load_config(cfg_fp), paths_fp)
+check("a changed real fpa-config.local.json changes the startup fingerprint", !identical(fp_ov1, fp_ov2))
+overlay_norm <- normalizePath(overlay_real, winslash = "/", mustWork = FALSE)
+check(
+  "the fingerprint tracks the overlay next to fpa-config.json",
+  grepl(overlay_norm, fp_ov2, fixed = TRUE)
+)
+
+hash1 <- fpa_engine_code_hash()
+engine_probe <- tempfile("fpa-engine-probe-", fileext = ".R")
+writeLines("# probe-a", engine_probe)
+options(fpa.engine.code_files = engine_probe)
+hash2 <- fpa_engine_code_hash()
+writeLines("# probe-b", engine_probe)
+hash3 <- fpa_engine_code_hash()
+options(fpa.engine.code_files = NULL)
+check("the engine code hash is stable", nzchar(hash1) && identical(hash1, fpa_engine_code_hash()))
+check("changing an engine file changes the engine code hash", !identical(hash2, hash3))
+unlink(engine_probe)
+
 unlink(tmp_proj, recursive = TRUE)
+
+# End-to-end: fpa_run cache hit, invalidation, overlay, lock, stop_on_error.
+e2e_root <- tempfile("fpa-startup-e2e-")
+dir.create(file.path(e2e_root, "input"), recursive = TRUE)
+fix_in <- file.path(fpa_test_root(), "data", "fixtures", "input")
+for (nm in list.files(fix_in)) {
+  file.copy(file.path(fix_in, nm), file.path(e2e_root, "input", nm), overwrite = TRUE)
+}
+cfg_e2e <- jsonlite::fromJSON(fpa_fixture_config(), simplifyVector = FALSE)
+cfg_e2e$paths$working_root_hint <- e2e_root
+cfg_e2e$paths$pnl_actuals <- file.path(e2e_root, "input", "pnl.csv")
+cfg_e2e$paths$opening_bs <- file.path(e2e_root, "input", "bs-opening.csv")
+cfg_e2e$paths$budget <- file.path(e2e_root, "input", "budget.csv")
+cfg_e2e$paths$assumptions <- file.path(e2e_root, "input", "parametres.csv")
+cfg_e2e$paths$decisions <- file.path(e2e_root, "input", "investissements-emprunts.csv")
+cfg_e2e$paths$ops_other <- file.path(e2e_root, "input", "volumes.csv")
+cfg_e2e_path <- file.path(e2e_root, "fpa-config.json")
+jsonlite::write_json(cfg_e2e, cfg_e2e_path, auto_unbox = TRUE, pretty = TRUE, null = "null")
+
+first <- fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
+second <- fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
+check(
+  "fpa_run cache hit returns identical P&L figures",
+  isTRUE(all.equal(first$pnl$REV, second$pnl$REV)) &&
+    isTRUE(all.equal(first$pnl$OI, second$pnl$OI)) &&
+    identical(nrow(first$pnl), nrow(second$pnl))
+)
+
+engine_probe2 <- tempfile("fpa-engine-probe2-", fileext = ".R")
+writeLines("# engine-a", engine_probe2)
+options(fpa.engine.code_files = engine_probe2)
+before_engine <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE)
+cfg_now <- fpa_load_config(cfg_e2e_path)
+paths_now <- fpa_paths(cfg_now)
+cfg_now <- fpa_apply_local_overlay(cfg_now, paths_now)
+fp_engine_a <- fpa_startup_fingerprint(cfg_e2e_path, cfg_now, paths_now, stop_on_error = TRUE)
+writeLines("# engine-b", engine_probe2)
+fp_engine_b <- fpa_startup_fingerprint(cfg_e2e_path, cfg_now, paths_now, stop_on_error = TRUE)
+check("an engine code change misses the previous startup cache key", !identical(fp_engine_a, fp_engine_b))
+after_engine <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE)
+check(
+  "after an engine code change fpa_run still returns the same fixture figures",
+  isTRUE(all.equal(before_engine$pnl$REV, after_engine$pnl$REV))
+)
+options(fpa.engine.code_files = NULL)
+unlink(engine_probe2)
+
+lock_path <- file.path(e2e_root, "work", "standing-lock.csv")
+dir.create(dirname(lock_path), showWarnings = FALSE, recursive = TRUE)
+utils::write.csv(
+  data.frame(periode = first$pnl$periode[[1]], line_id = "REV", montant = 1, stringsAsFactors = FALSE),
+  lock_path, row.names = FALSE
+)
+Sys.setFileTime(lock_path, Sys.time() + 90)
+locked_run <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = FALSE)
+check(
+  "changing work/standing-lock.csv invalidates the cache and applies the lock",
+  is.finite(locked_run$pnl$REV[[1]]) && abs(locked_run$pnl$REV[[1]] - 1) < 1e-6
+)
+
+overlay_e2e <- file.path(e2e_root, "fpa-config.local.json")
+writeLines("{\"cash_floor\": 12345}", overlay_e2e)
+Sys.setFileTime(overlay_e2e, Sys.time() + 150)
+cfg_ov <- fpa_load_config(cfg_e2e_path)
+paths_ov <- fpa_paths(cfg_ov)
+cfg_ov <- fpa_apply_local_overlay(cfg_ov, paths_ov)
+check("the real local overlay is applied from beside fpa-config.json", identical(as.numeric(cfg_ov$cash_floor), 12345))
+fp_before_ov <- fpa_startup_fingerprint(cfg_e2e_path, cfg_ov, paths_ov, stop_on_error = TRUE)
+writeLines("{\"cash_floor\": 54321}", overlay_e2e)
+Sys.setFileTime(overlay_e2e, Sys.time() + 210)
+cfg_ov2 <- fpa_apply_local_overlay(fpa_load_config(cfg_e2e_path), paths_ov)
+fp_after_ov <- fpa_startup_fingerprint(cfg_e2e_path, cfg_ov2, paths_ov, stop_on_error = TRUE)
+check("changing the real local overlay invalidates the startup fingerprint", !identical(fp_before_ov, fp_after_ov))
+ov_run <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE)
+check("fpa_run after overlay change still produces books", !is.null(ov_run$pnl) && nrow(ov_run$pnl) > 0)
+
+# Unbalanced opening BS: stop_on_error FALSE caches findings; TRUE must still stop on a hit.
+bs <- utils::read.csv(file.path(e2e_root, "input", "bs-opening.csv"), stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+cash_row <- which(bs$libelle == "Tresorerie")
+if (!length(cash_row)) cash_row <- 1L
+bs$montant[[cash_row[[1]]]] <- as.numeric(bs$montant[[cash_row[[1]]]]) + 10000
+utils::write.csv(bs, file.path(e2e_root, "input", "bs-opening.csv"), row.names = FALSE)
+Sys.setFileTime(file.path(e2e_root, "input", "bs-opening.csv"), Sys.time() + 240)
+soft <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = FALSE)
+check("stop_on_error FALSE returns findings on a broken opening BS", fpa_has_errors(soft$findings))
+hard <- tryCatch(
+  fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE),
+  error = function(e) conditionMessage(e)
+)
+check(
+  "stop_on_error TRUE still stops after a cached FALSE run",
+  is.character(hard) && grepl("ne balance pas|passif|actif|Cote court", hard, ignore.case = TRUE)
+)
+soft2 <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = FALSE)
+check("stop_on_error FALSE still hits and returns findings", fpa_has_errors(soft2$findings))
+
+unlink(e2e_root, recursive = TRUE)
 
 cat("RESULT", pass, "passed", fail, "failed\n")
 quit(status = if (fail) 1 else 0)
