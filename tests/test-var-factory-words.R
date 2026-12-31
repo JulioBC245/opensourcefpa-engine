@@ -77,6 +77,10 @@ hot_notes <- c(
 stopifnot(!hotel_words(fac_notes))
 stopifnot(hotel_words(hot_notes))
 stopifnot(grepl("prix|quantit", paste(fac_notes, collapse = " "), ignore.case = TRUE))
+stopifnot(grepl("l'effet prix", fpa_screen("var_eq_price_qty"), fixed = TRUE))
+gap_cols <- paste(fpa_txt("chart_be_gap_cols"), fpa_screen("chart_be_gap_cols"), collapse = " ")
+stopifnot(!grepl("tarif", gap_cols, ignore.case = TRUE))
+stopifnot(!grepl("tariff|\\brate\\b", gap_cols, ignore.case = TRUE))
 
 source("R/fpa-chart-expert.R", encoding = "UTF-8")
 pnl <- data.frame(

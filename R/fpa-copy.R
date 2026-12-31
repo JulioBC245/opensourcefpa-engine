@@ -533,8 +533,8 @@ fpa_copy <- list(
     en = "Forecast months not split, %s: their nights and rate are the budget ones."
   ),
   var_eq_price_qty = c(
-    fr = "Sur chaque mois, le prix est la quantité budgétée multipliée par l'écart de prix. Le carton est la somme de ces mois.",
-    en = "Each month, price is budget quantity times the price gap. The card is the sum of those months."
+    fr = "Sur chaque mois, l'effet prix est la quantité budgétée multipliée par l'écart de prix. Le carton est la somme de ces mois.",
+    en = "Each month, the price effect is budget quantity times the price gap. The card is the sum of those months."
   ),
   var_eq_volume_qty = c(
     fr = "Sur chaque mois, le volume est le prix budgété multiplié par l'écart de quantité. Le carton est la somme de ces mois.",
@@ -8748,8 +8748,8 @@ fpa_copy <- list(
     en = "On the closed months, cost does not rise with revenue: the variable share is held at zero."
   ),
   chart_be_gap_cols = c(
-    fr = "Ce graphique n’a pas de quantité et de tarif à placer : il manque quantite (ou les nuitées) et tarif sur les mêmes lignes.",
-    en = "This chart has no quantity and rate to plot: quantity (or nights) and rate are missing on the same rows."
+    fr = "Ce graphique n’a pas de quantité et de prix à placer : il manque quantite (ou les nuitées) et prix sur les mêmes lignes.",
+    en = "This chart has no quantity and price to plot: quantity (or nights) and price are missing on the same rows."
   ),
   chart_be_gap_months = c(
     fr = "La quantité et le tarif ne tombent sur aucun mois clos du compte de résultat, donc aucun point n’est tracé.",
