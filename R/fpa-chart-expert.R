@@ -718,6 +718,8 @@ fpa_chart_month_mode <- function(n) {
 fpa_chart_be_gap <- function(pnl, status, vol) {
   if (!is.null(fpa_chart_be_points(pnl, status, vol))) return(NULL)
   if (is.null(fpa_chart_volume_cols(vol))) return(fpa_screen("chart_be_gap_cols"))
+  cols <- fpa_chart_volume_cols(vol)
+  if (identical(cols$q, "quantite")) return(fpa_screen("chart_be_gap_months_qty"))
   fpa_screen("chart_be_gap_months")
 }
 
@@ -2125,8 +2127,11 @@ fpa_chart_math_be <- function(pnl, status, marks) {
   def_vol <- if (qty) "chart_def_volume_qty" else "chart_def_volume"
   gloss_vol <- if (qty) "chart_gloss_volume_qty" else "chart_gloss_volume"
   gloss_zero <- if (qty) "chart_gloss_volume_zero_qty" else "chart_gloss_volume_zero"
+  def_price <- if (qty) "chart_def_price_qty" else "chart_def_price"
+  gloss_price <- if (qty) "chart_gloss_price_qty" else "chart_gloss_price"
+  gloss_price_zero <- if (qty) "chart_gloss_price_zero_qty" else "chart_gloss_price_zero"
   defs <- c(
-    fpa_screen("chart_def_price"),
+    fpa_screen(def_price),
     fpa_screen(def_vol),
     fpa_screen("chart_def_oi")
   )
@@ -2143,7 +2148,7 @@ fpa_chart_math_be <- function(pnl, status, marks) {
   }
   gloss_centre <- function() {
     c(
-      fpa_screen("chart_gloss_price_zero"),
+      fpa_screen(gloss_price_zero),
       fpa_screen(gloss_zero),
       fpa_screen(
         "chart_gloss_oi_centre",
@@ -2201,7 +2206,7 @@ fpa_chart_math_be <- function(pnl, status, marks) {
       q <- pts$q[[i]]
       oi <- fpa_chart_oi(fit, p, q)
       price <- fpa_screen(
-        "chart_gloss_price",
+        gloss_price,
         fpa_chart_num(pts$rate[[i]]), fpa_chart_num(pts$r0), fpa_chart_pct(p)
       )
       volume <- fpa_screen(

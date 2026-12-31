@@ -533,8 +533,8 @@ fpa_copy <- list(
     en = "Forecast months not split, %s: their nights and rate are the budget ones."
   ),
   var_eq_price_qty = c(
-    fr = "Sur chaque mois, le prix est la quantité budgétée multipliée par l'écart de prix. Le carton est la somme de ces mois.",
-    en = "Each month, price is budget quantity times the price gap. The card is the sum of those months."
+    fr = "Sur chaque mois, l'effet prix est la quantité budgétée multipliée par l'écart de prix. Le carton est la somme de ces mois.",
+    en = "Each month, the price effect is budget quantity times the price gap. The card is the sum of those months."
   ),
   var_eq_volume_qty = c(
     fr = "Sur chaque mois, le volume est le prix budgété multiplié par l'écart de quantité. Le carton est la somme de ces mois.",
@@ -8387,6 +8387,10 @@ fpa_copy <- list(
     fr = "Prix : le tarif du mois comparé au tarif moyen des mois clos.",
     en = "Price: the month's rate compared with the average rate of the closed months."
   ),
+  chart_def_price_qty = c(
+    fr = "Prix : le prix unitaire du mois comparé au prix moyen des mois clos.",
+    en = "Price: the month's unit price compared with the average price of the closed months."
+  ),
   chart_def_volume = c(
     fr = "Volume : les nuitées du mois comparées à la moyenne des mois clos.",
     en = "Volume: the month's nights compared with the average of the closed months."
@@ -8413,6 +8417,10 @@ fpa_copy <- list(
     fr = "%s tarif du mois · %s tarif moyen · %s écart de prix",
     en = "%s month's rate · %s average rate · %s price gap"
   ),
+  chart_gloss_price_qty = c(
+    fr = "%s prix du mois · %s prix moyen · %s écart de prix",
+    en = "%s month's price · %s average price · %s price gap"
+  ),
   chart_gloss_volume = c(
     fr = "%s nuitées du mois · %s nuitées moyennes · %s écart de volume",
     en = "%s month's nights · %s average nights · %s volume gap"
@@ -8432,6 +8440,10 @@ fpa_copy <- list(
   chart_gloss_price_zero = c(
     fr = "Écart nul : le tarif moyen des mois clos.",
     en = "No gap: the average rate of the closed months."
+  ),
+  chart_gloss_price_zero_qty = c(
+    fr = "Écart nul : le prix moyen des mois clos.",
+    en = "No gap: the average price of the closed months."
   ),
   chart_gloss_volume_zero = c(
     fr = "Écart nul : les nuitées moyennes des mois clos.",
@@ -8736,12 +8748,16 @@ fpa_copy <- list(
     en = "On the closed months, cost does not rise with revenue: the variable share is held at zero."
   ),
   chart_be_gap_cols = c(
-    fr = "Ce graphique n’a pas de quantité et de tarif à placer : il manque quantite (ou les nuitées) et tarif sur les mêmes lignes.",
-    en = "This chart has no quantity and rate to plot: quantity (or nights) and rate are missing on the same rows."
+    fr = "Ce graphique n’a pas de quantité et de prix à placer : il manque quantite (ou les nuitées) et prix sur les mêmes lignes.",
+    en = "This chart has no quantity and price to plot: quantity (or nights) and price are missing on the same rows."
   ),
   chart_be_gap_months = c(
     fr = "La quantité et le tarif ne tombent sur aucun mois clos du compte de résultat, donc aucun point n’est tracé.",
     en = "Quantity and rate do not fall on a closed month of the income statement, so no point is drawn."
+  ),
+  chart_be_gap_months_qty = c(
+    fr = "La quantité et le prix ne tombent sur aucun mois clos du compte de résultat, donc aucun point n’est tracé.",
+    en = "Quantity and price do not fall on a closed month of the income statement, so no point is drawn."
   ),
   chart_sub_win = c(
     fr = "Fenêtre %s · %d mois.",
