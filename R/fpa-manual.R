@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-manual.R — Dated menu entries that move cash / P&L / BFR (saisies-manuelles.csv)
-# LAST CHANGE: 2026-10-13
+# LAST CHANGE: 2026-12-31 — write saisies-appliquees.txt only when the stored value changes
 # Convention path next to the config (not a config key). JSON keeps comments only.
 
 FPA_MANUAL_NATURES <- c("decalage", "nouveau")
@@ -46,8 +46,15 @@ fpa_manual_applied <- function(config) {
 fpa_manual_set_applied <- function(config, on) {
   path <- fpa_manual_apply_path(config)
   dir.create(dirname(path), showWarnings = FALSE, recursive = TRUE)
+  want <- if (isTRUE(on)) "on" else "off"
+  if (file.exists(path)) {
+    raw <- tryCatch(readLines(path, n = 1L, warn = FALSE, encoding = "UTF-8"), error = function(e) character())
+    if (length(raw) && identical(tolower(trimws(raw[[1]])), want)) {
+      return(invisible(isTRUE(on)))
+    }
+  }
   tmp <- paste0(path, ".tmp")
-  writeLines(if (isTRUE(on)) "on" else "off", tmp, useBytes = TRUE)
+  writeLines(want, tmp, useBytes = TRUE)
   if (file.exists(path)) file.remove(path)
   file.rename(tmp, path)
   invisible(isTRUE(on))

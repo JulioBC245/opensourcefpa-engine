@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-drivers.R — extra series (meteo, PMS, kWh): history, living, or split
-# LAST CHANGE: 2026-10-07 — a living file keeps a month that is present; only a missing open month is filled
+# LAST CHANGE: 2027-01-01 — replace a joined split pair without leaving the file missing
 
 #' TRUE if this source advances the rolling forecast.
 fpa_source_is_rolling <- function(s) {
@@ -300,10 +300,38 @@ fpa_driver_join_split <- function(config, group, paths = fpa_paths(config)) {
   }
   dir.create(paths$work, recursive = TRUE, showWarnings = FALSE)
   out_path <- fpa_driver_split_path(paths, group$key)
+  tmp <- paste0(out_path, ".tmp")
   utils::write.table(
-    joined$data, out_path, sep = ",", dec = ".", row.names = FALSE,
+    joined$data, tmp, sep = ",", dec = ".", row.names = FALSE,
     col.names = TRUE, na = "", qmethod = "double", fileEncoding = "UTF-8"
   )
+  same <- FALSE
+  if (file.exists(out_path) && file.exists(tmp)) {
+    same <- identical(unname(tools::md5sum(tmp)), unname(tools::md5sum(out_path)))
+  }
+  if (isTRUE(same)) {
+    unlink(tmp)
+  } else {
+    # Write beside the target, then replace. Never delete the joined file first:
+    # a failed rename used to leave work/driver-<pair>.csv missing.
+    renamed <- isTRUE(file.rename(tmp, out_path))
+    if (!renamed || !file.exists(out_path)) {
+      copied <- isTRUE(file.copy(tmp, out_path, overwrite = TRUE))
+      if (isTRUE(copied) && file.exists(out_path)) {
+        unlink(tmp)
+        warning(
+          "joined driver pair rename failed; copied over the target: ",
+          out_path,
+          call. = FALSE
+        )
+      } else if (!file.exists(out_path) && file.exists(tmp)) {
+        file.copy(tmp, out_path, overwrite = TRUE)
+      }
+    }
+  }
+  if (!file.exists(out_path)) {
+    return(list(ok = FALSE, reason = "write"))
+  }
   frame <- joined$data
   frame$`.clock` <- "joined"
   frame$`.source_id` <- as.character(group$key)

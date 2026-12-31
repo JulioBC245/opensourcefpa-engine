@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # Composed management report: A4 HTML + Edge print-to-pdf.
 # Selection lives in work/report-composer.json. Never published.
+# LAST CHANGE: 2026-12-31 — rewrite report-composer.json only when the selection changed
 
 fpa_rep_dir <- function(config_path) {
   if (!nzchar(config_path %||% "")) return("")
@@ -108,6 +109,25 @@ fpa_rep_sel_write <- function(config_path, sel) {
     last_html = as.character(sel$last_html %||% ""),
     last_pdf = as.character(sel$last_pdf %||% "")
   )
+  flag_map <- function(x) {
+    x <- x %||% list()
+    nms <- names(x)
+    if (is.null(nms) || !length(nms)) return(list())
+    nms <- sort(nms)
+    stats::setNames(lapply(nms, function(nm) isTRUE(x[[nm]])), nms)
+  }
+  if (file.exists(path)) {
+    cur <- tryCatch(fpa_rep_sel_read(config_path), error = function(e) NULL)
+    same <- is.list(cur) &&
+      identical(as.character(cur$title %||% ""), body$title) &&
+      identical(isTRUE(cur$ai_comment), body$ai_comment) &&
+      identical(isTRUE(cur$audit), body$audit) &&
+      identical(as.character(cur$last_html %||% ""), body$last_html) &&
+      identical(as.character(cur$last_pdf %||% ""), body$last_pdf) &&
+      identical(flag_map(cur$elements), flag_map(body$elements)) &&
+      identical(flag_map(cur$texts), flag_map(body$texts))
+    if (isTRUE(same)) return(invisible(TRUE))
+  }
   ok <- tryCatch({
     jsonlite::write_json(body, path, auto_unbox = TRUE, pretty = TRUE, null = "null")
     TRUE
