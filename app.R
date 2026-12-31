@@ -20799,6 +20799,9 @@ server <- function(input, output, session) {
     runway_push(key, clamped)
   }
   shiny::observe({
+    # DEFAULT: Synthèse does not read runway$src. The runway strip and panel live on Simulations.
+    # Map only after that tab is shown, so the first Synthèse idle does not re-read the source.
+    shiny::req(identical(as.character(input$main_nav %||% ""), "Simulations"))
     p <- pack()
     touched <- runway$touched
     dso_touched <- isTRUE(runway$dso_touched)
