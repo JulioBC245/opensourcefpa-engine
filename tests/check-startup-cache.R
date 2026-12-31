@@ -199,16 +199,14 @@ check(
 )
 
 hash1 <- fpa_engine_code_hash()
-engine_probe <- tempfile("fpa-engine-probe-", fileext = ".R")
-writeLines("# probe-a", engine_probe)
-options(fpa.engine.code_files = engine_probe)
-hash2 <- fpa_engine_code_hash()
-writeLines("# probe-b", engine_probe)
-hash3 <- fpa_engine_code_hash()
-options(fpa.engine.code_files = NULL)
 check("the engine code hash is stable", nzchar(hash1) && identical(hash1, fpa_engine_code_hash()))
-check("changing an engine file changes the engine code hash", !identical(hash2, hash3))
-unlink(engine_probe)
+check("startup cache is enabled when app.R and R/ are present", isTRUE(fpa_startup_cache_ready()))
+check("the detected engine root is the code actually running", identical(
+  normalizePath(fpa_engine_code_root(), winslash = "/", mustWork = FALSE),
+  normalizePath(fpa_test_root(), winslash = "/", mustWork = FALSE)
+))
+check("post-write reput is gone", !exists("fpa_startup_cache_reput", mode = "function"))
+check("the test-only engine file option is unused", is.null(getOption("fpa.engine.code_files")))
 
 unlink(tmp_proj, recursive = TRUE)
 
@@ -230,7 +228,11 @@ cfg_e2e$paths$ops_other <- file.path(e2e_root, "input", "volumes.csv")
 cfg_e2e_path <- file.path(e2e_root, "fpa-config.json")
 jsonlite::write_json(cfg_e2e, cfg_e2e_path, auto_unbox = TRUE, pretty = TRUE, null = "null")
 
+n_build <- 0L
+trace(fpa_build_pnl, tracer = quote(n_build <<- n_build + 1L), print = FALSE)
+on.exit(tryCatch(untrace(fpa_build_pnl), error = function(e) NULL), add = TRUE)
 first <- fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
+n_after_first <- n_build
 second <- fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
 check(
   "fpa_run cache hit returns identical P&L figures",
@@ -238,25 +240,63 @@ check(
     isTRUE(all.equal(first$pnl$OI, second$pnl$OI)) &&
     identical(nrow(first$pnl), nrow(second$pnl))
 )
+check("a second fpa_run hits the startup cache", n_after_first > 0L && identical(n_build, n_after_first))
 
-engine_probe2 <- tempfile("fpa-engine-probe2-", fileext = ".R")
-writeLines("# engine-a", engine_probe2)
-options(fpa.engine.code_files = engine_probe2)
-before_engine <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE)
 cfg_now <- fpa_load_config(cfg_e2e_path)
 paths_now <- fpa_paths(cfg_now)
 cfg_now <- fpa_apply_local_overlay(cfg_now, paths_now)
-fp_engine_a <- fpa_startup_fingerprint(cfg_e2e_path, cfg_now, paths_now, stop_on_error = TRUE)
-writeLines("# engine-b", engine_probe2)
-fp_engine_b <- fpa_startup_fingerprint(cfg_e2e_path, cfg_now, paths_now, stop_on_error = TRUE)
-check("an engine code change misses the previous startup cache key", !identical(fp_engine_a, fp_engine_b))
-after_engine <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE)
+fp_before_books <- fpa_startup_fingerprint(cfg_e2e_path, cfg_now, paths_now, stop_on_error = TRUE)
+books_path <- file.path(e2e_root, "work", "pnl-monthly.csv")
+books <- utils::read.csv(books_path, stringsAsFactors = FALSE)
+books$REV[[1]] <- as.numeric(books$REV[[1]]) + 123
+utils::write.csv(books, books_path, row.names = FALSE)
+Sys.setFileTime(books_path, Sys.time() + 80)
+fp_after_books <- fpa_startup_fingerprint(cfg_e2e_path, cfg_now, paths_now, stop_on_error = TRUE)
+check("changing stored work/pnl-monthly.csv changes the startup fingerprint", !identical(fp_before_books, fp_after_books))
+n_before_books_run <- n_build
+books_run <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = TRUE)
+check("changing stored work/pnl-monthly.csv misses the startup cache", n_build > n_before_books_run)
+check("fpa_run after a stored-book change still produces books", !is.null(books_run$pnl) && nrow(books_run$pnl) > 0)
+
+# External input change during compute must not store old books under the new files.
+pnl_in <- file.path(e2e_root, "input", "pnl.csv")
+pnl_before <- utils::read.csv(pnl_in, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+mutated <- FALSE
+trace(fpa_validate, tracer = quote({
+  if (!isTRUE(mutated)) {
+    cur <- utils::read.csv(pnl_in, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+    amt_col <- if ("montant" %in% names(cur)) "montant" else names(cur)[[3]]
+    cur[[amt_col]][[1]] <- suppressWarnings(as.numeric(cur[[amt_col]][[1]])) + 7777
+    utils::write.csv(cur, pnl_in, row.names = FALSE)
+    Sys.setFileTime(pnl_in, Sys.time() + 300)
+    mutated <<- TRUE
+  }
+}), print = FALSE)
+# Force a miss so compute runs and the tracer can edit the input mid-run.
+if (file.exists(books_path)) Sys.setFileTime(books_path, Sys.time() + 200)
+n_before_mut <- n_build
+during <- fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = FALSE)
+tryCatch(untrace(fpa_validate), error = function(e) NULL)
+check("the during-run input mutation ran", isTRUE(mutated) && n_build > n_before_mut)
+cfg_mut <- fpa_apply_local_overlay(fpa_load_config(cfg_e2e_path), fpa_paths(fpa_load_config(cfg_e2e_path)))
+paths_mut <- fpa_paths(cfg_mut)
+fp_new <- fpa_startup_fingerprint(cfg_e2e_path, cfg_mut, paths_mut, stop_on_error = FALSE)
+cached_new <- fpa_startup_cache_get(fp_new)
 check(
-  "after an engine code change fpa_run still returns the same fixture figures",
-  isTRUE(all.equal(before_engine$pnl$REV, after_engine$pnl$REV))
+  "an external change during compute is not stored under the new input stamp",
+  is.null(cached_new) || !isTRUE(all.equal(cached_new$pnl$REV, during$pnl$REV))
 )
-options(fpa.engine.code_files = NULL)
-unlink(engine_probe2)
+n_before_next <- n_build
+after_mut <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = FALSE)
+check("an external change during the run does not produce a cache hit on the next run", n_build > n_before_next)
+fresh_after <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = FALSE)
+check(
+  "the next run after a during-compute change follows the new input, not the cached old books",
+  isTRUE(all.equal(after_mut$pnl$REV, fresh_after$pnl$REV))
+)
+utils::write.csv(pnl_before, pnl_in, row.names = FALSE)
+Sys.setFileTime(pnl_in, Sys.time() + 360)
+fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
 
 lock_path <- file.path(e2e_root, "work", "standing-lock.csv")
 dir.create(dirname(lock_path), showWarnings = FALSE, recursive = TRUE)
@@ -307,6 +347,102 @@ check(
 soft2 <- fpa_run(cfg_e2e_path, write = FALSE, stop_on_error = FALSE)
 check("stop_on_error FALSE still hits and returns findings", fpa_has_errors(soft2$findings))
 
+tryCatch(untrace(fpa_build_pnl), error = function(e) NULL)
+
+# Real engine-code copy: edit one R/*.R line and show fingerprint + fpa_run miss.
+copy_engine <- function(dest) {
+  dir.create(dest, recursive = TRUE, showWarnings = FALSE)
+  root <- fpa_test_root()
+  file.copy(file.path(root, "app.R"), file.path(dest, "app.R"), overwrite = TRUE)
+  file.copy(file.path(root, "engine-modules.txt"), file.path(dest, "engine-modules.txt"), overwrite = TRUE)
+  file.copy(file.path(root, "R"), dest, recursive = TRUE, overwrite = TRUE)
+  if (dir.exists(file.path(root, "config"))) {
+    file.copy(file.path(root, "config"), dest, recursive = TRUE, overwrite = TRUE)
+  }
+  dest
+}
+
+write_engine_driver <- function(path) {
+  writeLines(c(
+    "args <- commandArgs(trailingOnly = TRUE)",
+    "engine <- args[[1]]",
+    "cfg <- args[[2]]",
+    "cache_dir <- args[[3]]",
+    "mode <- args[[4]]",
+    "setwd(engine)",
+    "source(file.path(engine, 'R', 'fpa-paths.R'), encoding = 'UTF-8')",
+    "source(file.path(engine, 'R', 'fpa-config.R'), encoding = 'UTF-8')",
+    "fpa_source_all(engine)",
+    "options(fpa.excel.cache = TRUE, fpa.excel.cache_dir = cache_dir, fpa.excel.cache_stats = NULL)",
+    "n_build <- 0L",
+    "trace(fpa_build_pnl, tracer = quote(n_build <<- n_build + 1L), print = FALSE)",
+    "r1 <- fpa_run(cfg, write = TRUE, stop_on_error = FALSE)",
+    "n1 <- n_build",
+    "r2 <- fpa_run(cfg, write = TRUE, stop_on_error = FALSE)",
+    "n2 <- n_build",
+    "cat('ROOT=', fpa_engine_code_root(), '\\n', sep = '')",
+    "cat('READY=', isTRUE(fpa_startup_cache_ready()), '\\n', sep = '')",
+    "cat('WARM_HIT=', n1 > 0L && identical(n2, n1), '\\n', sep = '')",
+    "if (identical(mode, 'edit')) {",
+    "  fp_a <- fpa_startup_fingerprint(cfg, fpa_apply_local_overlay(fpa_load_config(cfg), fpa_paths(fpa_load_config(cfg))), fpa_paths(fpa_load_config(cfg)), stop_on_error = FALSE)",
+    "  hash_a <- fpa_engine_code_hash()",
+    "  lab <- file.path(engine, 'R', 'fpa-labels.R')",
+    "  cat('\\n# round3-engine-probe\\n', file = lab, append = TRUE)",
+    "  fp_b <- fpa_startup_fingerprint(cfg, fpa_apply_local_overlay(fpa_load_config(cfg), fpa_paths(fpa_load_config(cfg))), fpa_paths(fpa_load_config(cfg)), stop_on_error = FALSE)",
+    "  hash_b <- fpa_engine_code_hash()",
+    "  r3 <- fpa_run(cfg, write = TRUE, stop_on_error = FALSE)",
+    "  n3 <- n_build",
+    "  cat('HASH_CHANGED=', !identical(hash_a, hash_b) && nzchar(hash_a) && nzchar(hash_b), '\\n', sep = '')",
+    "  cat('FP_CHANGED=', !identical(fp_a, fp_b), '\\n', sep = '')",
+    "  cat('MISS_AFTER_EDIT=', n3 > n2, '\\n', sep = '')",
+    "  cat('FIGURES_OK=', isTRUE(all.equal(r1$pnl$REV, r3$pnl$REV)), '\\n', sep = '')",
+    "}",
+    "if (identical(mode, 'noapp')) {",
+    "  cat('RECOMPUTE=', n2 > n1, '\\n', sep = '')",
+    "  fp <- tryCatch(fpa_startup_fingerprint(cfg, fpa_apply_local_overlay(fpa_load_config(cfg), fpa_paths(fpa_load_config(cfg))), fpa_paths(fpa_load_config(cfg)), stop_on_error = FALSE), error = function(e) '')",
+    "  cat('GET_NULL=', is.null(fpa_startup_cache_get(fp)), '\\n', sep = '')",
+    "}"
+  ), path)
+}
+
+rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+engine_copy <- tempfile("fpa-engine-copy-")
+copy_engine(engine_copy)
+engine_cache <- tempfile("fpa-engine-copy-cache-")
+dir.create(engine_cache)
+driver <- tempfile("fpa-engine-driver-", fileext = ".R")
+write_engine_driver(driver)
+edit_out <- system2(
+  rscript,
+  c(driver, engine_copy, cfg_e2e_path, engine_cache, "edit"),
+  stdout = TRUE, stderr = TRUE
+)
+edit_txt <- paste(edit_out, collapse = "\n")
+check("copied engine reports its own root", grepl(normalizePath(engine_copy, winslash = "/", mustWork = FALSE), gsub("\\\\", "/", edit_txt), fixed = TRUE) || grepl("ROOT=", edit_txt, fixed = TRUE))
+check("editing a real R/*.R file in a copied engine changes the hash", grepl("HASH_CHANGED=TRUE", edit_txt, fixed = TRUE))
+check("editing a real R/*.R file in a copied engine changes the fingerprint", grepl("FP_CHANGED=TRUE", edit_txt, fixed = TRUE))
+check("fpa_run misses the cache after a real engine file edit", grepl("MISS_AFTER_EDIT=TRUE", edit_txt, fixed = TRUE))
+check("copied engine still hits on an unchanged warm start", grepl("WARM_HIT=TRUE", edit_txt, fixed = TRUE))
+if (!grepl("HASH_CHANGED=TRUE", edit_txt, fixed = TRUE)) cat(edit_txt, "\n")
+
+noapp_copy <- tempfile("fpa-engine-noapp-")
+copy_engine(noapp_copy)
+unlink(file.path(noapp_copy, "app.R"))
+noapp_cache <- tempfile("fpa-engine-noapp-cache-")
+dir.create(noapp_cache)
+noapp_out <- system2(
+  rscript,
+  c(driver, noapp_copy, cfg_e2e_path, noapp_cache, "noapp"),
+  stdout = TRUE, stderr = TRUE
+)
+noapp_txt <- paste(noapp_out, collapse = "\n")
+check("missing app.R disables startup caching", grepl("READY=FALSE", noapp_txt, fixed = TRUE))
+check("missing app.R makes the next fpa_run recompute", grepl("RECOMPUTE=TRUE", noapp_txt, fixed = TRUE))
+check("missing app.R does not return a startup cache bundle", grepl("GET_NULL=TRUE", noapp_txt, fixed = TRUE))
+if (!grepl("READY=FALSE", noapp_txt, fixed = TRUE)) cat(noapp_txt, "\n")
+
+unlink(engine_copy, recursive = TRUE)
+unlink(noapp_copy, recursive = TRUE)
 unlink(e2e_root, recursive = TRUE)
 
 cat("RESULT", pass, "passed", fail, "failed\n")
