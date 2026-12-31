@@ -843,6 +843,10 @@ fpa_copy <- list(
     en = "New files found. Reload to update."
   ),
   files_watch_reload = c(fr = "Recharger", en = "Reload"),
+  files_watch_both = c(
+    fr = "Les fichiers ont changé. Rechargez pour mettre les résultats à jour.",
+    en = "The files changed. Reload to update the results."
+  ),
   drv_split_no_period = c(
     fr = "Les deux fichiers de cette série n'ont pas de colonne periode, jour, date ou day. Un mois présent dans les deux ne peut pas être départagé.",
     en = "The two files of this series have no periode, jour, date, or day column. A month present in both cannot be separated."
