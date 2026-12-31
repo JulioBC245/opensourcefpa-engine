@@ -161,6 +161,45 @@ writeLines("periode,montant\n2026-01,2", book_fp)
 Sys.setFileTime(book_fp, Sys.time() + 120)
 fp2 <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
 check("a changed input file changes the startup fingerprint", !identical(fp1, fp2))
+named_in <- file.path(tmp_proj, "input", "pnl-monthly.csv")
+writeLines("periode,montant\n2026-01,10", named_in)
+fp_named1 <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
+fp_named1_warm <- fpa_startup_fingerprint(
+  cfg_fp, list(paths = list()), paths_fp, include_self_written = FALSE
+)
+writeLines("periode,montant\n2026-01,99", named_in)
+Sys.setFileTime(named_in, Sys.time() + 140)
+fp_named2 <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
+fp_named2_warm <- fpa_startup_fingerprint(
+  cfg_fp, list(paths = list()), paths_fp, include_self_written = FALSE
+)
+check(
+  "input/pnl-monthly.csv stays in the full fingerprint",
+  grepl("pnl-monthly.csv", fp_named1, fixed = TRUE) && !identical(fp_named1, fp_named2)
+)
+check(
+  "input/pnl-monthly.csv stays in the pointer fingerprint",
+  grepl("pnl-monthly.csv", fp_named1_warm, fixed = TRUE) && !identical(fp_named1_warm, fp_named2_warm)
+)
+twin_out <- file.path(tmp_proj, "input", "bs-monthly.csv")
+writeLines("periode,CASH\n2026-01,1", twin_out)
+fp_twin1 <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
+writeLines("periode,CASH\n2026-01,2", twin_out)
+Sys.setFileTime(twin_out, Sys.time() + 160)
+fp_twin2 <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
+check(
+  "an input file that shares a write-only output name stays in the fingerprint",
+  !identical(fp_twin1, fp_twin2) && grepl("bs-monthly.csv", fp_twin1, fixed = TRUE)
+)
+check(
+  "pure-output matching uses the exact work path, not the bare name",
+  isTRUE(fpa_startup_pure_output(file.path(tmp_proj, "work", "bs-monthly.csv"), list(
+    work = file.path(tmp_proj, "work"), reports = file.path(tmp_proj, "reports")
+  ))) &&
+    !isTRUE(fpa_startup_pure_output(twin_out, list(
+      work = file.path(tmp_proj, "work"), reports = file.path(tmp_proj, "reports")
+    )))
+)
 writeLines("{\"paths\":{},\"note\":1}", cfg_fp)
 Sys.setFileTime(cfg_fp, Sys.time() + 180)
 fp3 <- fpa_startup_fingerprint(cfg_fp, list(paths = list()), paths_fp)
@@ -241,6 +280,19 @@ check(
     identical(nrow(first$pnl), nrow(second$pnl))
 )
 check("a second fpa_run hits the startup cache", n_after_first > 0L && identical(n_build, n_after_first))
+cfg_hit <- fpa_apply_local_overlay(fpa_load_config(cfg_e2e_path), fpa_paths(fpa_load_config(cfg_e2e_path)))
+paths_hit <- fpa_paths(cfg_hit)
+warm_hit_fp <- fpa_startup_fingerprint(
+  cfg_e2e_path, cfg_hit, paths_hit, stop_on_error = TRUE, include_self_written = FALSE
+)
+warm_hit <- fpa_startup_warm_get(warm_hit_fp)
+hit_bundle <- if (is.list(warm_hit)) fpa_startup_cache_get(warm_hit$startup_fp) else NULL
+check(
+  "a normal hit keeps a pointer to the returned bundle",
+  is.list(warm_hit) && nzchar(as.character(warm_hit$startup_fp %||% "")) &&
+    identical(warm_hit$startup_fp, attr(second, "startup_fp")) &&
+    is.list(hit_bundle) && isTRUE(all.equal(hit_bundle$pnl$REV, second$pnl$REV))
+)
 
 cfg_now <- fpa_load_config(cfg_e2e_path)
 paths_now <- fpa_paths(cfg_now)
@@ -296,7 +348,52 @@ check(
 )
 utils::write.csv(pnl_before, pnl_in, row.names = FALSE)
 Sys.setFileTime(pnl_in, Sys.time() + 360)
-fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
+invisible(fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE))
+
+# Lookup hit, then an input change before the state check: recompute, do not refresh from stale.
+cfg_mis <- fpa_apply_local_overlay(fpa_load_config(cfg_e2e_path), fpa_paths(fpa_load_config(cfg_e2e_path)))
+paths_mis <- fpa_paths(cfg_mis)
+warm_before_mis <- fpa_startup_warm_get(fpa_startup_fingerprint(
+  cfg_e2e_path, cfg_mis, paths_mis, stop_on_error = TRUE, include_self_written = FALSE
+))
+stale_fp <- if (is.list(warm_before_mis)) warm_before_mis$startup_fp else ""
+stale_bundle <- if (nzchar(stale_fp)) fpa_startup_cache_get(stale_fp) else NULL
+stale_rev <- if (is.list(stale_bundle)) stale_bundle$pnl$REV else NULL
+mis_once <- FALSE
+trace(fpa_startup_cache_state_matches, tracer = quote({
+  if (!isTRUE(mis_once)) {
+    cur <- utils::read.csv(pnl_in, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+    amt_col <- if ("montant" %in% names(cur)) "montant" else names(cur)[[3]]
+    cur[[amt_col]][[1]] <- suppressWarnings(as.numeric(cur[[amt_col]][[1]])) + 4242
+    utils::write.csv(cur, pnl_in, row.names = FALSE)
+    Sys.setFileTime(pnl_in, Sys.time() + 420)
+    mis_once <<- TRUE
+  }
+}), print = FALSE)
+n_before_mis <- n_build
+mis_run <- fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE)
+tryCatch(untrace(fpa_startup_cache_state_matches), error = function(e) NULL)
+check("a state mismatch after lookup recomputes", isTRUE(mis_once) && n_build > n_before_mis)
+check(
+  "a mismatch does not return the stale cached books",
+  is.null(stale_rev) || !isTRUE(all.equal(mis_run$pnl$REV, stale_rev))
+)
+cfg_mis2 <- fpa_apply_local_overlay(fpa_load_config(cfg_e2e_path), fpa_paths(fpa_load_config(cfg_e2e_path)))
+paths_mis2 <- fpa_paths(cfg_mis2)
+warm_after_mis <- fpa_startup_warm_get(fpa_startup_fingerprint(
+  cfg_e2e_path, cfg_mis2, paths_mis2, stop_on_error = TRUE, include_self_written = FALSE
+))
+mis_bundle <- if (is.list(warm_after_mis)) fpa_startup_cache_get(warm_after_mis$startup_fp) else NULL
+check(
+  "a mismatch does not refresh the pointer from stale state",
+  is.list(warm_after_mis) &&
+    !identical(as.character(warm_after_mis$startup_fp %||% ""), as.character(stale_fp)) &&
+    identical(as.character(warm_after_mis$startup_fp), as.character(attr(mis_run, "startup_fp"))) &&
+    is.list(mis_bundle) && isTRUE(all.equal(mis_bundle$pnl$REV, mis_run$pnl$REV))
+)
+utils::write.csv(pnl_before, pnl_in, row.names = FALSE)
+Sys.setFileTime(pnl_in, Sys.time() + 480)
+invisible(fpa_run(cfg_e2e_path, write = TRUE, stop_on_error = TRUE))
 
 lock_path <- file.path(e2e_root, "work", "standing-lock.csv")
 dir.create(dirname(lock_path), showWarnings = FALSE, recursive = TRUE)
@@ -401,6 +498,25 @@ write_engine_driver <- function(path) {
     "  cat('RECOMPUTE=', n2 > n1, '\\n', sep = '')",
     "  fp <- tryCatch(fpa_startup_fingerprint(cfg, fpa_apply_local_overlay(fpa_load_config(cfg), fpa_paths(fpa_load_config(cfg))), fpa_paths(fpa_load_config(cfg)), stop_on_error = FALSE), error = function(e) '')",
     "  cat('GET_NULL=', is.null(fpa_startup_cache_get(fp)), '\\n', sep = '')",
+    "}",
+    "if (identical(mode, 'nordir')) {",
+    "  unlink(file.path(engine, 'R'), recursive = TRUE)",
+    "  complete <- if (length(args) >= 5L) args[[5]] else engine",
+    "  setwd(complete)",
+    "  cat('READY_AFTER=', isTRUE(fpa_startup_cache_ready()), '\\n', sep = '')",
+    "  cat('ROOT_AFTER=', fpa_engine_code_root(), '\\n', sep = '')",
+    "  r3 <- fpa_run(cfg, write = TRUE, stop_on_error = FALSE)",
+    "  n3 <- n_build",
+    "  cat('RECOMPUTE=', n3 > n2, '\\n', sep = '')",
+    "}",
+    "if (identical(mode, 'fallback')) {",
+    "  complete <- if (length(args) >= 5L) args[[5]] else engine",
+    "  setwd(complete)",
+    "  cat('READY_CWD=', isTRUE(fpa_startup_cache_ready()), '\\n', sep = '')",
+    "  cat('ROOT_CWD=', fpa_engine_code_root(), '\\n', sep = '')",
+    "  r3 <- fpa_run(cfg, write = TRUE, stop_on_error = FALSE)",
+    "  n3 <- n_build",
+    "  cat('RECOMPUTE=', n3 > n2, '\\n', sep = '')",
     "}"
   ), path)
 }
@@ -441,8 +557,93 @@ check("missing app.R makes the next fpa_run recompute", grepl("RECOMPUTE=TRUE", 
 check("missing app.R does not return a startup cache bundle", grepl("GET_NULL=TRUE", noapp_txt, fixed = TRUE))
 if (!grepl("READY=FALSE", noapp_txt, fixed = TRUE)) cat(noapp_txt, "\n")
 
+nordir_copy <- tempfile("fpa-engine-nordir-")
+copy_engine(nordir_copy)
+nordir_cache <- tempfile("fpa-engine-nordir-cache-")
+dir.create(nordir_cache)
+nordir_out <- system2(
+  rscript,
+  c(driver, nordir_copy, cfg_e2e_path, nordir_cache, "nordir", fpa_test_root()),
+  stdout = TRUE, stderr = TRUE
+)
+nordir_txt <- paste(nordir_out, collapse = "\n")
+check("missing R/ disables startup caching", grepl("READY_AFTER=FALSE", nordir_txt, fixed = TRUE))
+check("missing R/ does not fall back to a complete engine in the working directory", grepl("ROOT_AFTER=", nordir_txt, fixed = TRUE) && !grepl(normalizePath(fpa_test_root(), winslash = "/", mustWork = FALSE), gsub("\\\\", "/", nordir_txt), fixed = TRUE))
+check("missing R/ makes the next fpa_run recompute", grepl("RECOMPUTE=TRUE", nordir_txt, fixed = TRUE))
+if (!grepl("READY_AFTER=FALSE", nordir_txt, fixed = TRUE)) cat(nordir_txt, "\n")
+
+fallback_copy <- tempfile("fpa-engine-fallback-")
+copy_engine(fallback_copy)
+unlink(file.path(fallback_copy, "app.R"))
+fallback_cache <- tempfile("fpa-engine-fallback-cache-")
+dir.create(fallback_cache)
+fallback_out <- system2(
+  rscript,
+  c(driver, fallback_copy, cfg_e2e_path, fallback_cache, "fallback", fpa_test_root()),
+  stdout = TRUE, stderr = TRUE
+)
+fallback_txt <- paste(fallback_out, collapse = "\n")
+check(
+  "an engine with missing code files does not fall back to another complete engine in the working directory",
+  grepl("READY_CWD=FALSE", fallback_txt, fixed = TRUE) &&
+    !grepl(normalizePath(fpa_test_root(), winslash = "/", mustWork = FALSE), gsub("\\\\", "/", fallback_txt), fixed = TRUE)
+)
+check("an engine with missing code files recomputes even when the working directory is complete", grepl("RECOMPUTE=TRUE", fallback_txt, fixed = TRUE))
+if (!grepl("READY_CWD=FALSE", fallback_txt, fixed = TRUE)) cat(fallback_txt, "\n")
+
+# Declared monthly input named pnl-monthly.csv must miss when it changes.
+month_root <- tempfile("fpa-startup-monthly-")
+dir.create(file.path(month_root, "input"), recursive = TRUE)
+for (nm in list.files(fix_in)) {
+  file.copy(file.path(fix_in, nm), file.path(month_root, "input", nm), overwrite = TRUE)
+}
+file.copy(file.path(month_root, "input", "pnl.csv"), file.path(month_root, "input", "pnl-monthly.csv"), overwrite = TRUE)
+cfg_m <- jsonlite::fromJSON(fpa_fixture_config(), simplifyVector = FALSE)
+cfg_m$paths$working_root_hint <- month_root
+cfg_m$paths$pnl_actuals <- file.path(month_root, "input", "pnl.csv")
+cfg_m$paths$pnl_monthly <- file.path(month_root, "input", "pnl-monthly.csv")
+cfg_m$paths$opening_bs <- file.path(month_root, "input", "bs-opening.csv")
+cfg_m$paths$budget <- file.path(month_root, "input", "budget.csv")
+cfg_m$paths$assumptions <- file.path(month_root, "input", "parametres.csv")
+cfg_m$paths$decisions <- file.path(month_root, "input", "investissements-emprunts.csv")
+cfg_m$paths$ops_other <- file.path(month_root, "input", "volumes.csv")
+cfg_m_path <- file.path(month_root, "fpa-config.json")
+jsonlite::write_json(cfg_m, cfg_m_path, auto_unbox = TRUE, pretty = TRUE, null = "null")
+n_month <- 0L
+trace(fpa_build_pnl, tracer = quote(n_month <<- n_month + 1L), print = FALSE)
+m1 <- fpa_run(cfg_m_path, write = TRUE, stop_on_error = TRUE)
+n_m1 <- n_month
+m2 <- fpa_run(cfg_m_path, write = TRUE, stop_on_error = TRUE)
+check("declared input/pnl-monthly.csv still allows a warm cache hit", n_m1 > 0L && identical(n_month, n_m1) && isTRUE(all.equal(m1$pnl$REV, m2$pnl$REV)))
+month_in <- file.path(month_root, "input", "pnl-monthly.csv")
+month_df <- utils::read.csv(month_in, stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+amt_m <- if ("montant" %in% names(month_df)) "montant" else names(month_df)[[3]]
+month_df[[amt_m]][[1]] <- suppressWarnings(as.numeric(month_df[[amt_m]][[1]])) + 8888
+utils::write.csv(month_df, month_in, row.names = FALSE)
+Sys.setFileTime(month_in, Sys.time() + 90)
+n_before_month <- n_month
+m3 <- fpa_run(cfg_m_path, write = TRUE, stop_on_error = TRUE)
+check("changing declared input/pnl-monthly.csv causes a fpa_run cache miss", n_month > n_before_month)
+check("the run after input/pnl-monthly.csv changed follows the new file", !isTRUE(all.equal(m2$pnl$REV, m3$pnl$REV)))
+twin_in <- file.path(month_root, "input", "findings.csv")
+writeLines("code,severity\nx,info", twin_in)
+n_before_twin <- n_month
+invisible(fpa_run(cfg_m_path, write = TRUE, stop_on_error = TRUE))
+n_after_twin_store <- n_month
+m_twin_hit <- fpa_run(cfg_m_path, write = TRUE, stop_on_error = TRUE)
+check("an input findings.csv does not by itself prevent a later hit", identical(n_month, n_after_twin_store) && !is.null(m_twin_hit$pnl))
+writeLines("code,severity\ny,error", twin_in)
+Sys.setFileTime(twin_in, Sys.time() + 110)
+n_before_twin_change <- n_month
+invisible(fpa_run(cfg_m_path, write = TRUE, stop_on_error = TRUE))
+check("changing an input file that shares a write-only output name misses the cache", n_month > n_before_twin_change)
+tryCatch(untrace(fpa_build_pnl), error = function(e) NULL)
+
 unlink(engine_copy, recursive = TRUE)
 unlink(noapp_copy, recursive = TRUE)
+unlink(nordir_copy, recursive = TRUE)
+unlink(fallback_copy, recursive = TRUE)
+unlink(month_root, recursive = TRUE)
 unlink(e2e_root, recursive = TRUE)
 
 cat("RESULT", pass, "passed", fail, "failed\n")
