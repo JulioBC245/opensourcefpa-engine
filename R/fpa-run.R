@@ -24,6 +24,20 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
   config <- fpa_apply_local_overlay(config, paths)
   fpa_scale_prepare(config, paths)
 
+  startup_fp <- fpa_startup_fingerprint(
+    config_path, config, paths, horizon_months, assumption_override, line_scale
+  )
+  cached <- fpa_startup_cache_get(startup_fp)
+  if (is.list(cached) && !is.null(cached$pnl)) {
+    if (isTRUE(write)) {
+      dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
+      dir.create(paths$reports, showWarnings = FALSE, recursive = TRUE)
+      fpa_write_outputs(cached, cached$paths %||% paths)
+      tryCatch(fpa_provenance_write(cached$config %||% config, cached$paths %||% paths, config_path), error = function(e) NULL)
+    }
+    return(cached)
+  }
+
   # Ensure work dirs
   dir.create(paths$work, showWarnings = FALSE, recursive = TRUE)
   dir.create(paths$reports, showWarnings = FALSE, recursive = TRUE)
@@ -380,6 +394,7 @@ fpa_run_compute <- function(config_path, write = TRUE, stop_on_error = TRUE,
     fpa_write_outputs(result, paths)
     tryCatch(fpa_provenance_write(config, paths, config_path), error = function(e) NULL)
   }
+  fpa_startup_cache_put(startup_fp, result)
   result
 }
 
@@ -471,6 +486,72 @@ fpa_run_memo <- function(tag, files, compute) {
 fpa_run_config_files <- function(config_path, paths) {
   overlay <- file.path(paths$config_dir %||% dirname(config_path), "fpa-config.local.json")
   c(config_path, overlay)
+}
+
+fpa_file_stamp <- function(path) {
+  path <- as.character(path %||% "")
+  if (!nzchar(path) || !file.exists(path)) return(paste0(path, "|missing"))
+  info <- suppressWarnings(file.info(path, extra_cols = FALSE))
+  paste(
+    normalizePath(path, winslash = "/", mustWork = FALSE),
+    sprintf("%.0f", info$size[[1]]),
+    sprintf("%.0f", as.numeric(info$mtime[[1]]) * 1000),
+    sep = "|"
+  )
+}
+
+#' Stamp of config, overlay, declared sources and project input files.
+#' A change of path, size, mtime, or fpa-config.json produces a new key.
+fpa_startup_fingerprint <- function(config_path, config, paths,
+                                    horizon_months = NULL,
+                                    assumption_override = NULL,
+                                    line_scale = NULL) {
+  files <- fpa_run_config_files(config_path, paths)
+  if (!is.null(config$paths)) {
+    for (nm in names(config$paths)) {
+      raw <- as.character(config$paths[[nm]] %||% "")
+      if (!nzchar(raw)) next
+      resolved <- tryCatch(as.character(fpa_resolve_path(config, nm, paths)), error = function(e) raw)
+      files <- c(files, resolved)
+    }
+  }
+  dirs <- unique(c(
+    as.character(paths$input %||% ""),
+    file.path(as.character(paths$working %||% ""), "drivers"),
+    file.path(as.character(paths$working %||% ""), "config"),
+    file.path(as.character(paths$working %||% ""), "input")
+  ))
+  for (d in dirs) {
+    if (nzchar(d) && dir.exists(d)) {
+      files <- c(files, list.files(d, recursive = TRUE, full.names = TRUE, all.files = FALSE))
+    }
+  }
+  files <- unique(files[nzchar(files) & file.exists(files)])
+  stamps <- if (length(files)) vapply(files, fpa_file_stamp, character(1)) else character()
+  flat <- function(x) {
+    if (is.null(x) || !length(x)) return("")
+    paste(names(x), vapply(x, function(v) paste(as.character(v), collapse = ","), character(1)), sep = "=", collapse = ";")
+  }
+  paste(
+    "startup-1",
+    format(Sys.Date()),
+    as.character(horizon_months %||% ""),
+    flat(assumption_override),
+    flat(line_scale),
+    paste(sort(stamps), collapse = ";"),
+    sep = "||"
+  )
+}
+
+fpa_startup_cache_get <- function(fingerprint) {
+  if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(NULL)
+  fpa_excel_cache_get(paste("startup", fingerprint, sep = "|"))
+}
+
+fpa_startup_cache_put <- function(fingerprint, value) {
+  if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(invisible(value))
+  fpa_excel_cache_put(paste("startup", fingerprint, sep = "|"), value)
+  invisible(value)
 }
 
 #' Start a search budget. Cache hits do not count. The cap counts real engine calls.
