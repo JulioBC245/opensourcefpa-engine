@@ -15604,7 +15604,7 @@ ui <- bslib::page_navbar(
     value = "Synthèse",
     shiny::uiOutput("source_sheet_line"),
     shiny::uiOutput("provenance_line"),
-    fpa_scn_host("kpi", shiny::uiOutput("kpi_row")),
+    shiny::uiOutput("kpi_row"),
     shiny::tags$style(HTML("
       #synth_hero_mode_ui { margin:2px 0 12px; }
       #synth_hero_mode_ui .shiny-options-group {
