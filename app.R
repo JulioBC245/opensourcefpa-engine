@@ -21592,10 +21592,11 @@ server <- function(input, output, session) {
   }
   manual_books <- shiny::reactiveVal(NULL)
   manual_want <- shiny::reactiveVal(NULL)
-  shiny::observe({
+  # DEFAULT: compute the with/without books only when the popup or the switch needs them.
+  manual_ensure_books <- function() {
     p <- pack()
-    if (!isTRUE(p$ok) || !is.null(shiny::isolate(manual_books()))) return()
-    if (isTRUE(shiny::isolate(manual_busy()))) return()
+    if (!isTRUE(p$ok) || !is.null(shiny::isolate(manual_books()))) return(invisible(manual_books()))
+    if (isTRUE(shiny::isolate(manual_busy()))) return(invisible(NULL))
     manual_busy(TRUE)
     on.exit(manual_busy(FALSE), add = TRUE)
     applied <- fpa_manual_applied(p$config)
@@ -21636,7 +21637,8 @@ server <- function(input, output, session) {
         ), p$paths), error = function(e) NULL)
       }
     }
-  })
+    invisible(books)
+  }
   shiny::observeEvent(input$manual_switch, {
     p <- pack()
     if (!isTRUE(p$ok)) return()
@@ -21644,6 +21646,7 @@ server <- function(input, output, session) {
     books <- manual_books()
     if (is.null(books) || isTRUE(manual_busy())) {
       manual_want(want)
+      manual_ensure_books()
       return()
     }
     fin <- if (isTRUE(want)) books$on else books$off
@@ -21663,6 +21666,8 @@ server <- function(input, output, session) {
   shiny::observeEvent(input$manual_go, {
     p <- pack()
     if (!isTRUE(p$ok)) return()
+    manual_ensure_books()
+    p <- pack()
     pair <- manual_pair()
     fin <- p$finance$cash
     ye <- if (!is.null(fin) && nrow(fin)) as.character(fin$periode[[nrow(fin)]]) else ""
