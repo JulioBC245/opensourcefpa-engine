@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-drivers.R — extra series (meteo, PMS, kWh): history, living, or split
-# LAST CHANGE: 2026-10-07 — a living file keeps a month that is present; only a missing open month is filled
+# LAST CHANGE: 2026-12-31 — rewrite a joined split pair only when its content changed
 
 #' TRUE if this source advances the rolling forecast.
 fpa_source_is_rolling <- function(s) {
@@ -300,10 +300,21 @@ fpa_driver_join_split <- function(config, group, paths = fpa_paths(config)) {
   }
   dir.create(paths$work, recursive = TRUE, showWarnings = FALSE)
   out_path <- fpa_driver_split_path(paths, group$key)
+  tmp <- paste0(out_path, ".tmp")
   utils::write.table(
-    joined$data, out_path, sep = ",", dec = ".", row.names = FALSE,
+    joined$data, tmp, sep = ",", dec = ".", row.names = FALSE,
     col.names = TRUE, na = "", qmethod = "double", fileEncoding = "UTF-8"
   )
+  same <- FALSE
+  if (file.exists(out_path) && file.exists(tmp)) {
+    same <- identical(unname(tools::md5sum(tmp)), unname(tools::md5sum(out_path)))
+  }
+  if (isTRUE(same)) {
+    unlink(tmp)
+  } else {
+    if (file.exists(out_path)) file.remove(out_path)
+    file.rename(tmp, out_path)
+  }
   frame <- joined$data
   frame$`.clock` <- "joined"
   frame$`.source_id` <- as.character(group$key)
