@@ -110,6 +110,31 @@ roll$heures[[2]] <- 99
 utils::write.csv(roll, roll_csv, row.names = FALSE)
 third <- fpa_driver_join_split(pair_cfg, pair, paths)
 check("changed source rewrites the join", isTRUE(third$ok) && !identical(before_join$hash, stamp(joined)$hash))
+kept_hash <- stamp(joined)$hash
+kept_txt <- paste(readLines(joined, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+
+# Simulate a failed rename after the temp file is written. The joined file must stay.
+real_rename <- base::file.rename
+unlockBinding("file.rename", baseenv())
+assign("file.rename", function(from, to) FALSE, envir = baseenv())
+lockBinding("file.rename", baseenv())
+roll$heures[[2]] <- 77
+utils::write.csv(roll, roll_csv, row.names = FALSE)
+fourth <- tryCatch(
+  withCallingHandlers(
+    fpa_driver_join_split(pair_cfg, pair, paths),
+    warning = function(w) invokeRestart("muffleWarning")
+  ),
+  error = function(e) e
+)
+unlockBinding("file.rename", baseenv())
+assign("file.rename", real_rename, envir = baseenv())
+lockBinding("file.rename", baseenv())
+check("failed rename still returns a joined result", is.list(fourth) && isTRUE(fourth$ok))
+check("failed rename leaves the joined file in place", file.exists(joined))
+after_fail <- paste(readLines(joined, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+check("failed rename writes the new joined content", grepl("77", after_fail, fixed = TRUE) && !identical(after_fail, kept_txt))
+check("failed rename does not keep the previous hash", !identical(stamp(joined)$hash, kept_hash))
 
 unlink(box, recursive = TRUE)
 cat("\nPASS", pass, "FAIL", fail, "\n")

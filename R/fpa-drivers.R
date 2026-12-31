@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-drivers.R — extra series (meteo, PMS, kWh): history, living, or split
-# LAST CHANGE: 2026-12-31 — rewrite a joined split pair only when its content changed
+# LAST CHANGE: 2027-01-01 — replace a joined split pair without leaving the file missing
 
 #' TRUE if this source advances the rolling forecast.
 fpa_source_is_rolling <- function(s) {
@@ -312,8 +312,25 @@ fpa_driver_join_split <- function(config, group, paths = fpa_paths(config)) {
   if (isTRUE(same)) {
     unlink(tmp)
   } else {
-    if (file.exists(out_path)) file.remove(out_path)
-    file.rename(tmp, out_path)
+    # Write beside the target, then replace. Never delete the joined file first:
+    # a failed rename used to leave work/driver-<pair>.csv missing.
+    renamed <- isTRUE(file.rename(tmp, out_path))
+    if (!renamed || !file.exists(out_path)) {
+      copied <- isTRUE(file.copy(tmp, out_path, overwrite = TRUE))
+      if (isTRUE(copied) && file.exists(out_path)) {
+        unlink(tmp)
+        warning(
+          "joined driver pair rename failed; copied over the target: ",
+          out_path,
+          call. = FALSE
+        )
+      } else if (!file.exists(out_path) && file.exists(tmp)) {
+        file.copy(tmp, out_path, overwrite = TRUE)
+      }
+    }
+  }
+  if (!file.exists(out_path)) {
+    return(list(ok = FALSE, reason = "write"))
   }
   frame <- joined$data
   frame$`.clock` <- "joined"
