@@ -19842,8 +19842,7 @@ server <- function(input, output, session) {
     shiny::invalidateLater(fpa_ms_until_midnight(), session)
     fpa_local_today()
   })
-  date_touched <- shiny::reactiveValues(out_asof = FALSE, out_when = FALSE, out_prevue = FALSE)
-  today_seen <- shiny::reactiveVal(fpa_local_today())
+  live_dates <- NULL
   init_cfg <- fpa_shiny_find_config()
   cfg_path <- shiny::reactiveVal(init_cfg)
   boot_lang <- fpa_lang_read_config(init_cfg)
@@ -19982,24 +19981,12 @@ server <- function(input, output, session) {
   })
   p_boot <- fpa_shiny_load(init_cfg)
   pack <- shiny::reactiveVal(p_boot)
-  shiny::observeEvent(input$out_asof, { date_touched$out_asof <- TRUE }, ignoreInit = TRUE)
-  shiny::observeEvent(input$out_when, { date_touched$out_when <- TRUE }, ignoreInit = TRUE)
-  shiny::observeEvent(input$out_prevue, { date_touched$out_prevue <- TRUE }, ignoreInit = TRUE)
-  shiny::observe({
-    day <- today()
-    prev <- shiny::isolate(today_seen())
-    if (identical(day, prev)) return()
-    today_seen(day)
-    if (!isTRUE(shiny::isolate(date_touched$out_asof))) {
-      shiny::updateDateInput(session, "out_asof", value = day)
-    }
-    if (!isTRUE(shiny::isolate(date_touched$out_when))) {
-      shiny::updateDateInput(session, "out_when", value = day)
-    }
-    if (!isTRUE(shiny::isolate(date_touched$out_prevue))) {
-      shiny::updateDateInput(session, "out_prevue", value = day)
-    }
-  })
+  live_dates <- fpa_bind_live_dates(input, session, today)
+  mark_app_date <- function(id, value) {
+    if (is.null(live_dates) || is.null(live_dates$app_set)) return(invisible(NULL))
+    live_dates$app_set[[id]] <- fpa_date_input_day(value)
+    invisible(NULL)
+  }
   watch_ms <- suppressWarnings(as.integer(getOption("fpa.watch.interval_ms", 180000L)))
   if (!is.finite(watch_ms) || watch_ms < 1000L) watch_ms <- 180000L
   files_fp0 <- shiny::reactiveVal("")
@@ -20022,12 +20009,21 @@ server <- function(input, output, session) {
       files_loaded(TRUE)
     }
   })
+  files_changed_now <- shiny::reactive({
+    isTRUE(fpa_files_banner_visible(files_fp0(), files_fp(), files_loaded()))
+  })
+  provenance_stale_now <- shiny::reactive({
+    st <- pack()$provenance
+    is.list(st) && isTRUE(st$stale)
+  })
   output$files_watch_banner <- shiny::renderUI({
-    if (!isTRUE(fpa_files_banner_visible(files_fp0(), files_fp(), files_loaded()))) return(NULL)
+    kind <- fpa_banner_unify(files_changed_now(), provenance_stale_now())
+    if (identical(kind, "none") || identical(kind, "stale")) return(NULL)
+    msg <- if (identical(kind, "both")) fpa_screen("files_watch_both") else fpa_screen("files_watch_banner")
     shiny::tags$div(
       class = "fpa-files-banner",
       role = "status",
-      shiny::tags$p(fpa_screen("files_watch_banner")),
+      shiny::tags$p(msg),
       shiny::actionButton("files_watch_reload", fpa_screen("files_watch_reload"))
     )
   })
@@ -24614,7 +24610,10 @@ server <- function(input, output, session) {
         opening <- NA_real_
       }
     }
-    if (is.finite(as_of)) shiny::updateDateInput(session, "out_asof", value = as_of)
+    if (is.finite(as_of)) {
+      mark_app_date("out_asof", as_of)
+      shiny::updateDateInput(session, "out_asof", value = as_of)
+    }
     if (is.finite(opening)) {
       shiny::updateNumericInput(session, "out_open", value = opening)
     } else {
@@ -25541,6 +25540,8 @@ server <- function(input, output, session) {
     fpa_shiny_sheet_ui(pack())
   })
   output$provenance_line <- shiny::renderUI({
+    kind <- fpa_banner_unify(files_changed_now(), provenance_stale_now())
+    if (identical(kind, "both")) return(NULL)
     fpa_shiny_provenance_ui(pack())
   })
 
@@ -30104,7 +30105,10 @@ server <- function(input, output, session) {
       }
     }
     out_updated(saved$updated %||% "")
-    if (is.finite(as_of)) shiny::updateDateInput(session, "out_asof", value = as_of)
+    if (is.finite(as_of)) {
+      mark_app_date("out_asof", as_of)
+      shiny::updateDateInput(session, "out_asof", value = as_of)
+    }
     if (is.finite(opening)) shiny::updateNumericInput(session, "out_open", value = opening)
     out_items(out_refresh_items(p$config, if (is.finite(as_of)) as_of else saved$as_of))
     out_loaded(TRUE)

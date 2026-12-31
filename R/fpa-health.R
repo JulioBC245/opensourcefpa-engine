@@ -598,23 +598,34 @@ fpa_ms_until_midnight <- function(now = Sys.time(), tz = "Europe/Paris", margin_
 }
 
 #' Output folders, backups, hidden files and temp files stay out of the watch.
-fpa_watch_ignore_path <- function(path) {
+#' Ignore rules match relative to the project working folder, so a parent named
+#' work does not hide the project itself.
+fpa_watch_ignore_path <- function(path, root = "") {
   p <- tolower(gsub("\\\\", "/", as.character(path %||% "")))
   if (!nzchar(p)) return(TRUE)
   base <- basename(p)
   if (startsWith(base, ".") || startsWith(base, "~")) return(TRUE)
   if (grepl("\\.(tmp|temp|swp)$", base)) return(TRUE)
-  if (grepl("/_fpa/work(/|$)", p) || grepl("/_fpa/reports(/|$)", p)) return(TRUE)
-  if (grepl("/work(/|$)", p) || grepl("/reports(/|$)", p) || grepl("/exports(/|$)", p)) return(TRUE)
-  if (grepl("/backups(/|$)", p) || identical(base, "backups")) return(TRUE)
+  rel <- p
+  root <- tolower(gsub("\\\\", "/", as.character(root %||% "")))
+  root <- sub("/+$", "", root)
+  if (nzchar(root)) {
+    if (identical(p, root)) return(FALSE)
+    prefix <- paste0(root, "/")
+    if (startsWith(p, prefix)) rel <- substring(p, nchar(prefix) + 1L)
+  }
+  rel <- sub("^/+", "", rel)
+  if (grepl("^_fpa/work(/|$)", rel) || grepl("^_fpa/reports(/|$)", rel)) return(TRUE)
+  if (grepl("^(work|reports|exports|backups)(/|$)", rel)) return(TRUE)
+  if (grepl("(^|/)backups(/|$)", rel) || identical(base, "backups")) return(TRUE)
   FALSE
 }
 
-fpa_watch_list_files <- function(dir) {
+fpa_watch_list_files <- function(dir, root = "") {
   if (!nzchar(dir %||% "") || !dir.exists(dir)) return(character())
   files <- list.files(dir, recursive = TRUE, full.names = TRUE, all.files = TRUE, include.dirs = FALSE)
   files <- files[file.exists(files)]
-  files[!vapply(files, fpa_watch_ignore_path, logical(1))]
+  files[!vapply(files, function(fp) fpa_watch_ignore_path(fp, root), logical(1))]
 }
 
 #' Folders and files whose size or mtime means the books may have changed.
@@ -646,15 +657,19 @@ fpa_watch_targets <- function(config_path, paths = NULL, config = NULL) {
   }
   dirs <- unique(dirs[nzchar(dirs) & dir.exists(dirs)])
   files <- unique(files[nzchar(files) & file.exists(files)])
-  files <- files[!vapply(files, fpa_watch_ignore_path, logical(1))]
-  list(dirs = dirs, files = files)
+  files <- files[!vapply(files, function(fp) fpa_watch_ignore_path(fp, working), logical(1))]
+  list(dirs = dirs, files = files, root = working)
 }
 
 fpa_watch_fingerprint <- function(config_path, paths = NULL, config = NULL) {
   tgt <- fpa_watch_targets(config_path, paths, config)
-  collected <- unique(c(unlist(lapply(tgt$dirs, fpa_watch_list_files), use.names = FALSE), tgt$files))
+  root <- as.character(tgt$root %||% "")
+  collected <- unique(c(
+    unlist(lapply(tgt$dirs, function(d) fpa_watch_list_files(d, root)), use.names = FALSE),
+    tgt$files
+  ))
   collected <- collected[nzchar(collected) & file.exists(collected)]
-  collected <- collected[!vapply(collected, fpa_watch_ignore_path, logical(1))]
+  collected <- collected[!vapply(collected, function(fp) fpa_watch_ignore_path(fp, root), logical(1))]
   if (!length(collected)) return("")
   collected <- sort(normalizePath(collected, winslash = "/", mustWork = FALSE))
   info <- file.info(collected, extra_cols = FALSE)
@@ -669,4 +684,70 @@ fpa_watch_fingerprint <- function(config_path, paths = NULL, config = NULL) {
 
 fpa_files_banner_visible <- function(initial, current, loaded = TRUE) {
   isTRUE(loaded) && nzchar(as.character(initial %||% "")) && !identical(as.character(initial), as.character(current %||% ""))
+}
+
+#' One banner when files changed and the books are stale; otherwise the single matching banner.
+fpa_banner_unify <- function(files_changed, provenance_stale) {
+  files_changed <- isTRUE(files_changed)
+  provenance_stale <- isTRUE(provenance_stale)
+  if (files_changed && provenance_stale) return("both")
+  if (files_changed) return("files")
+  if (provenance_stale) return("stale")
+  "none"
+}
+
+fpa_date_input_day <- function(x) {
+  if (is.null(x) || !length(x)) return(as.Date(NA))
+  d <- suppressWarnings(as.Date(x[[1]]))
+  if (length(d) != 1L) return(as.Date(NA))
+  d
+}
+
+#' TRUE only when the incoming date differs from the value the app itself set.
+fpa_date_user_changed <- function(incoming, app_set) {
+  got <- fpa_date_input_day(incoming)
+  set <- fpa_date_input_day(app_set)
+  if (is.na(got) || is.na(set)) return(FALSE)
+  !identical(got, set)
+}
+
+#' Keep untouched date inputs on `today`; a user edit stays put.
+#' `today` is a reactive Date. Used by the app and by the two-midnight test.
+fpa_bind_live_dates <- function(input, session, today,
+                               ids = c("out_asof", "out_when", "out_prevue")) {
+  date_touched <- shiny::reactiveValues()
+  date_app_set <- shiny::reactiveValues()
+  today_seen <- shiny::reactiveVal(shiny::isolate(today()))
+  for (id in ids) {
+    date_touched[[id]] <- FALSE
+    date_app_set[[id]] <- shiny::isolate(today())
+  }
+  mark <- function(id) {
+    force(id)
+    shiny::observeEvent(input[[id]], {
+      got <- fpa_date_input_day(input[[id]])
+      set <- shiny::isolate(date_app_set[[id]])
+      if (is.na(fpa_date_input_day(set)) && !is.na(got)) {
+        date_app_set[[id]] <- got
+        return()
+      }
+      if (isTRUE(fpa_date_user_changed(got, set))) date_touched[[id]] <- TRUE
+    }, ignoreInit = TRUE)
+  }
+  for (id in ids) mark(id)
+  shiny::observe({
+    day <- today()
+    prev <- shiny::isolate(today_seen())
+    if (identical(day, prev)) return()
+    today_seen(day)
+    for (id in ids) {
+      if (isTRUE(shiny::isolate(date_touched[[id]]))) next
+      held <- fpa_date_input_day(shiny::isolate(date_app_set[[id]]))
+      # A hydrated saved date is not "today". Leave it until the user changes it.
+      if (!is.na(held) && !identical(held, prev)) next
+      date_app_set[[id]] <- day
+      shiny::updateDateInput(session, id, value = day)
+    }
+  })
+  invisible(list(touched = date_touched, app_set = date_app_set))
 }
