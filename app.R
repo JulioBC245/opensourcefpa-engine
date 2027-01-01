@@ -19981,6 +19981,11 @@ server <- function(input, output, session) {
   })
   p_boot <- fpa_shiny_load(init_cfg)
   pack <- shiny::reactiveVal(p_boot)
+  # DEFAULT: map the runway once on the first Simulations visit, then only when inputs change.
+  tab_seen_simulations <- shiny::reactiveVal(FALSE)
+  shiny::observeEvent(input$main_nav, {
+    if (identical(as.character(input$main_nav %||% ""), "Simulations")) tab_seen_simulations(TRUE)
+  }, ignoreNULL = TRUE)
   live_dates <- fpa_bind_live_dates(input, session, today)
   mark_app_date <- function(id, value) {
     if (is.null(live_dates) || is.null(live_dates$app_set)) return(invisible(NULL))
@@ -20799,6 +20804,9 @@ server <- function(input, output, session) {
     runway_push(key, clamped)
   }
   shiny::observe({
+    # DEFAULT: Synthèse does not read runway$src. Map once after Simulations is first shown.
+    # The latch stays true, so leaving and returning does not map again.
+    shiny::req(isTRUE(tab_seen_simulations()))
     p <- pack()
     touched <- runway$touched
     dso_touched <- isTRUE(runway$dso_touched)
@@ -20806,6 +20814,7 @@ server <- function(input, output, session) {
     src$declared_balance <- suppressWarnings(as.numeric(input$out_open))
     src$declared_date <- as.character(input$out_asof %||% "")
     mapped <- fpa_treso_map(src)
+    session$userData$runway_maps <- (session$userData$runway_maps %||% 0L) + 1L
     mode <- input$runway_flow_mode %||% "last"
     pick <- runway$bank_pick
     if (!nzchar(pick)) pick <- mapped$banks$default %||% "close"
