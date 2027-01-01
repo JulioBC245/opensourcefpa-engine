@@ -973,6 +973,7 @@ fpa_run_budget_end <- function() {
 fpa_run <- function(config_path, write = TRUE, stop_on_error = TRUE,
                     horizon_months = NULL, assumption_override = NULL,
                     line_scale = NULL) {
+  if (exists("fpa_mapped_read_reset", mode = "function")) fpa_mapped_read_reset()
   budget <- getOption("fpa.run_budget")
   key <- NULL
   if (is.environment(budget)) {

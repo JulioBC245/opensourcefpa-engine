@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-read.R — Read declared files, apply column_map, pivot wide on period_end
-# LAST CHANGE: 2026-09-30 — raw popup reads a CSV with its own separator
+# LAST CHANGE: 2026-12-31 — mapped financial reads reused within one process
 # Grain honesty: never interpolate annual into monthly.
 
 # Parsed workbook grids, reused until the file size or modification time changes.
@@ -1150,8 +1150,93 @@ fpa_detect_grain <- function(mapped) {
   "unknown"
 }
 
+# Mapped reads reused within one start until the source content, periods, column map, line map or amount scale changes.
+.fpa_mapped_read_mem <- new.env(parent = emptyenv())
+.fpa_mapped_read_stats <- new.env(parent = emptyenv())
+.fpa_mapped_read_stats$hits <- 0L
+.fpa_mapped_read_stats$misses <- 0L
+
+fpa_mapped_read_reset <- function() {
+  rm(list = ls(envir = .fpa_mapped_read_mem), envir = .fpa_mapped_read_mem)
+  .fpa_mapped_read_stats$hits <- 0L
+  .fpa_mapped_read_stats$misses <- 0L
+  invisible(NULL)
+}
+
+fpa_mapped_read_key <- function(config, role, paths) {
+  src <- fpa_source_for_role(config, role)
+  path <- as.character(fpa_resolve_path(config, role, paths) %||% "")
+  stamp <- if (nzchar(path) && file.exists(path)) {
+    info <- suppressWarnings(file.info(path, extra_cols = FALSE))
+    paste(
+      normalizePath(path, winslash = "/", mustWork = FALSE),
+      sprintf("%.0f", info$size[[1]]),
+      unname(tools::md5sum(path)),
+      sep = "|"
+    )
+  } else {
+    paste(path, "missing", sep = "|")
+  }
+  cmap <- src$column_map %||% list()
+  cmap_txt <- if (length(cmap)) {
+    paste(names(cmap), vapply(cmap, function(v) paste(as.character(v), collapse = ","), character(1)), sep = "=", collapse = ";")
+  } else {
+    ""
+  }
+  kind <- if (identical(role, "opening_bs")) "bs" else if (identical(role, "budget")) "budget" else "pnl"
+  line_map <- tryCatch(fpa_line_map(config, kind), error = function(e) list())
+  map_txt <- if (length(line_map)) {
+    paste(names(line_map), vapply(line_map, function(v) paste(as.character(v), collapse = ","), character(1)), sep = "=", collapse = ";")
+  } else {
+    ""
+  }
+  scale <- tryCatch(fpa_source_amount_scale(src), error = function(e) NA_real_)
+  periods <- src$periods %||% list()
+  per_txt <- if (length(periods)) {
+    paste(vapply(periods, function(p) {
+      paste(
+        as.character(p$header %||% ""),
+        as.character(p$period_end %||% ""),
+        as.character(p$grain %||% ""),
+        as.character(p$user_label %||% ""),
+        sep = ":"
+      )
+    }, character(1)), collapse = ";")
+  } else {
+    ""
+  }
+  paste(
+    as.character(role %||% ""),
+    stamp,
+    as.character(src$file_layout %||% ""),
+    cmap_txt,
+    map_txt,
+    as.character(scale),
+    per_txt,
+    sep = "||"
+  )
+}
+
 #' Read one financial source (pnl_actuals, opening_bs, budget) into mapped long form.
+#' The mapped result is reused in this process while the file fingerprint is unchanged.
 fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
+  key <- tryCatch(fpa_mapped_read_key(config, role, paths), error = function(e) "")
+  if (nzchar(key) && exists(key, envir = .fpa_mapped_read_mem, inherits = FALSE)) {
+    .fpa_mapped_read_stats$hits <- .fpa_mapped_read_stats$hits + 1L
+    return(get(key, envir = .fpa_mapped_read_mem, inherits = FALSE))
+  }
+  .fpa_mapped_read_stats$misses <- .fpa_mapped_read_stats$misses + 1L
+  out <- fpa_read_financial_source_compute(config, role, paths)
+  if (nzchar(key) && is.list(out) && isTRUE(out$ok)) {
+    cached <- out
+    cached$raw <- NULL
+    if (length(ls(envir = .fpa_mapped_read_mem)) >= 12L) fpa_mapped_read_reset()
+    assign(key, cached, envir = .fpa_mapped_read_mem)
+  }
+  out
+}
+
+fpa_read_financial_source_compute <- function(config, role, paths = fpa_paths(config)) {
   src <- fpa_source_for_role(config, role)
   path <- fpa_resolve_path(config, role, paths)
   wanted <- names(src$column_map %||% list())
