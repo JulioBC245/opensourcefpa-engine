@@ -21666,7 +21666,12 @@ server <- function(input, output, session) {
     off_cash <- if (is.null(books$off)) NULL else books$off$cash
     pair <- list(with = ye_close(on_cash), without = ye_close(off_cash))
     manual_pair(pair)
-    if (nzchar(fp)) {
+    # DEFAULT: store the pair only after it has actually been computed.
+    # PR #178 computes that pair on demand instead of at session start.
+    # After either PR merges, merge current main into the other branch:
+    # keep this put on the on-demand path, and do not put a missing pair.
+    pair_ready <- is.list(pair) && (is.finite(suppressWarnings(as.numeric(pair$with))) || is.finite(suppressWarnings(as.numeric(pair$without))))
+    if (nzchar(fp) && isTRUE(pair_ready)) {
       tryCatch(fpa_session_pair_put(fp, list(books = books, pair = pair)), error = function(e) NULL)
     }
     pending <- shiny::isolate(manual_want())

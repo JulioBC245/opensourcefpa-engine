@@ -96,6 +96,9 @@ check("rewriting the saisies flag with the same value keeps the session fingerpr
 writeLines("off", apply_path, useBytes = TRUE)
 fp_off <- fpa_session_ready_fingerprint(cfg_path)
 check("changing the saisies flag changes the session fingerprint", !identical(fp_on, fp_off))
+writeLines(c("on", "later-line-change"), apply_path, useBytes = TRUE)
+fp_later <- fpa_session_ready_fingerprint(cfg_path)
+check("changing a later line of saisies-appliquees.txt misses the session fingerprint", !identical(fp_on, fp_later))
 writeLines("on", apply_path, useBytes = TRUE)
 
 pnl_in <- file.path(e2e_root, "input", "pnl.csv")
@@ -129,7 +132,7 @@ txt <- paste(readLines(file.path(root, "app.R"), encoding = "UTF-8", warn = FALS
 check("app.R loads session books through the cache", grepl("hit <- tryCatch(fpa_session_ready_get(fp)", txt, fixed = TRUE))
 check("the saisies pair observer restores a cached pair", grepl("cached_pair <- if (nzchar(fp)) tryCatch(fpa_session_pair_get(fp)", txt, fixed = TRUE))
 check("a cached pair still applies a pending switch", grepl("if (is.list(cached_pair) && is.list(cached_pair$books) && is.list(cached_pair$pair))", txt, fixed = TRUE) && grepl("pending <- shiny::isolate(manual_want())", txt, fixed = TRUE))
-check("the saisies pair observer stores the pair", grepl("fpa_session_pair_put(fp, list(books = books, pair = pair))", txt, fixed = TRUE))
+check("the saisies pair observer stores a computed pair", grepl("fpa_session_pair_put(fp, list(books = books, pair = pair))", txt, fixed = TRUE) && grepl("pair_ready", txt, fixed = TRUE))
 
 unlink(e2e_root, recursive = TRUE)
 unlink(cache_dir, recursive = TRUE)

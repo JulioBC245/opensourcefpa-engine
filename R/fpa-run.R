@@ -910,8 +910,8 @@ fpa_session_ready_fingerprint <- function(config_path) {
   content <- if (!file.exists(apply_path)) {
     "missing"
   } else {
-    raw <- readLines(apply_path, n = 1L, warn = FALSE, encoding = "UTF-8")
-    if (!length(raw) || !nzchar(trimws(raw[[1]]))) "empty" else tolower(trimws(raw[[1]]))
+    # Hash the whole file. A later line is still a saisies change.
+    unname(tools::md5sum(apply_path))
   }
   new <- paste(
     normalizePath(apply_path, winslash = "/", mustWork = FALSE),
