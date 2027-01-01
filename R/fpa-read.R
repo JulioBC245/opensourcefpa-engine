@@ -1150,7 +1150,7 @@ fpa_detect_grain <- function(mapped) {
   "unknown"
 }
 
-# Mapped reads reused until the source file, column map, line map or amount scale changes.
+# Mapped reads reused within one start until the source content, periods, column map, line map or amount scale changes.
 .fpa_mapped_read_mem <- new.env(parent = emptyenv())
 .fpa_mapped_read_stats <- new.env(parent = emptyenv())
 .fpa_mapped_read_stats$hits <- 0L
@@ -1171,7 +1171,7 @@ fpa_mapped_read_key <- function(config, role, paths) {
     paste(
       normalizePath(path, winslash = "/", mustWork = FALSE),
       sprintf("%.0f", info$size[[1]]),
-      sprintf("%.3f", as.numeric(info$mtime[[1]])),
+      unname(tools::md5sum(path)),
       sep = "|"
     )
   } else {
@@ -1191,6 +1191,20 @@ fpa_mapped_read_key <- function(config, role, paths) {
     ""
   }
   scale <- tryCatch(fpa_source_amount_scale(src), error = function(e) NA_real_)
+  periods <- src$periods %||% list()
+  per_txt <- if (length(periods)) {
+    paste(vapply(periods, function(p) {
+      paste(
+        as.character(p$header %||% ""),
+        as.character(p$period_end %||% ""),
+        as.character(p$grain %||% ""),
+        as.character(p$user_label %||% ""),
+        sep = ":"
+      )
+    }, character(1)), collapse = ";")
+  } else {
+    ""
+  }
   paste(
     as.character(role %||% ""),
     stamp,
@@ -1198,6 +1212,7 @@ fpa_mapped_read_key <- function(config, role, paths) {
     cmap_txt,
     map_txt,
     as.character(scale),
+    per_txt,
     sep = "||"
   )
 }
@@ -1212,7 +1227,12 @@ fpa_read_financial_source <- function(config, role, paths = fpa_paths(config)) {
   }
   .fpa_mapped_read_stats$misses <- .fpa_mapped_read_stats$misses + 1L
   out <- fpa_read_financial_source_compute(config, role, paths)
-  if (nzchar(key)) assign(key, out, envir = .fpa_mapped_read_mem)
+  if (nzchar(key) && is.list(out) && isTRUE(out$ok)) {
+    cached <- out
+    cached$raw <- NULL
+    if (length(ls(envir = .fpa_mapped_read_mem)) >= 12L) fpa_mapped_read_reset()
+    assign(key, cached, envir = .fpa_mapped_read_mem)
+  }
   out
 }
 

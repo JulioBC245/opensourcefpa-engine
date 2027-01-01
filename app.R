@@ -883,6 +883,7 @@ fpa_shiny_sheet_ui <- function(p) {
 }
 
 fpa_shiny_load <- function(config_path) {
+  if (exists("fpa_mapped_read_reset", mode = "function")) fpa_mapped_read_reset()
   empty <- list(
     ok = FALSE, drivers_ok = FALSE, finance_ok = FALSE,
     message = "Indiquez le chemin de fpa-config.json.",

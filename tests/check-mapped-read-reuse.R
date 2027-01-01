@@ -47,10 +47,32 @@ check("a reused mapped read returns the same rows", isTRUE(first$ok) && isTRUE(s
 
 pnl_path <- fpa_resolve_path(config, "pnl_actuals", paths)
 Sys.setFileTime(pnl_path, Sys.time() + 120)
+third_mtime <- fpa_read_financial_source(config, "pnl_actuals", paths)
+check("changing only the source mtime keeps the mapped-read cache", .fpa_mapped_read_stats$misses == 1L && isTRUE(third_mtime$ok))
+pnl_txt <- readLines(pnl_path, warn = FALSE, encoding = "UTF-8")
+pnl_txt[[length(pnl_txt)]] <- paste0(pnl_txt[[length(pnl_txt)]], " ")
+writeLines(pnl_txt, pnl_path, useBytes = TRUE)
 third <- fpa_read_financial_source(config, "pnl_actuals", paths)
-check("changing the source file misses the mapped-read cache", .fpa_mapped_read_stats$misses == 2L)
-check("the read after a source change still returns mapped rows", isTRUE(third$ok) && nrow(third$mapped) > 0L)
-Sys.setFileTime(pnl_path, Sys.time())
+check("changing the source file content misses the mapped-read cache", .fpa_mapped_read_stats$misses == 2L)
+check("the read after a source content change still returns mapped rows", isTRUE(third$ok) && nrow(third$mapped) > 0L)
+
+config_periods <- config
+src_i <- NULL
+if (!is.null(config_periods$sources)) {
+  for (i in seq_along(config_periods$sources)) {
+    role <- as.character(config_periods$sources[[i]]$file_role %||% config_periods$sources[[i]]$role %||% "")
+    if (identical(role, "pnl_actuals") || is.null(src_i)) src_i <- i
+  }
+}
+if (!is.null(src_i)) {
+  pers <- config_periods$sources[[src_i]]$periods %||% list()
+  if (!length(pers)) pers <- list(list(header = "2026", period_end = "2026-12-31", grain = "year"))
+  pers[[1]]$period_end <- "2026-11-30"
+  config_periods$sources[[src_i]]$periods <- pers
+}
+fourth_periods <- fpa_read_financial_source(config_periods, "pnl_actuals", paths)
+check("changing the periods mapping misses the mapped-read cache", .fpa_mapped_read_stats$misses >= 3L)
+check("the read after a periods change still returns a result", is.list(fourth_periods) && !is.null(fourth_periods$ok))
 
 config2 <- config
 if (!is.null(config2$line_map) && length(config2$line_map)) {
@@ -70,6 +92,21 @@ check("the read after a line-map change still returns a result", is.list(fourth)
 bs1 <- fpa_read_financial_source(config, "opening_bs", paths)
 bs2 <- fpa_read_financial_source(config, "opening_bs", paths)
 check("opening balance reads are reused too", isTRUE(bs1$ok) && identical(bs1$mapped, bs2$mapped) && .fpa_mapped_read_stats$hits >= 2L)
+
+bad_path <- file.path(e2e_root, "input", "missing-pnl.csv")
+config_bad <- config
+config_bad$paths$pnl_actuals <- bad_path
+miss_before_fail <- .fpa_mapped_read_stats$misses
+fail1 <- fpa_read_financial_source(config_bad, "pnl_actuals", paths)
+fail2 <- fpa_read_financial_source(config_bad, "pnl_actuals", paths)
+check("a failed mapped read is not cached", !isTRUE(fail1$ok) && !isTRUE(fail2$ok) && .fpa_mapped_read_stats$misses >= miss_before_fail + 2L)
+
+if (exists("fpa_mapped_read_reset", mode = "function")) {
+  invisible(fpa_read_financial_source(config, "pnl_actuals", paths))
+  assign("sentinel", TRUE, envir = .fpa_mapped_read_mem)
+  invisible(fpa_run(cfg_path, write = FALSE, stop_on_error = FALSE))
+  check("a new fpa_run clears the mapped-read cache", !exists("sentinel", envir = .fpa_mapped_read_mem, inherits = FALSE))
+}
 
 unlink(e2e_root, recursive = TRUE)
 
