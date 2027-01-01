@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Julio Bauer Cantuaria
 # fpa-run.R — Orchestrator: config → validate → P&L → WC → cash → BS → write
-# LAST CHANGE: 2026-12-31 — startup cache excludes exact output paths; mismatch recomputes; no getwd fallback
+# LAST CHANGE: 2026-12-31 — session books cache; Shiny sourceUTF8 has no ofile
 
 # Path of this file when it was sourced. Used to hash the engine code that is actually running.
+# Shiny autoloads R/ with sourceUTF8(), which eval()s the file and leaves ofile empty.
 .fpa_engine_run_file <- local({
   found <- ""
   n <- sys.nframe()
@@ -12,6 +13,22 @@
       of <- sys.frame(i)$ofile
       if (!is.null(of) && length(of) == 1L && nzchar(as.character(of))) {
         found <- as.character(of)
+        break
+      }
+    }
+  }
+  if (!nzchar(found) && n >= 1L) {
+    for (i in n:1L) {
+      fr <- sys.frame(i)
+      cand <- ""
+      if (exists("file_norm", envir = fr, inherits = FALSE)) {
+        cand <- as.character(fr$file_norm)[[1]]
+      }
+      if ((!nzchar(cand)) && exists("file", envir = fr, inherits = FALSE)) {
+        cand <- as.character(fr$file)[[1]]
+      }
+      if (nzchar(cand) && grepl("fpa-run\\.[Rr]$", cand) && file.exists(cand)) {
+        found <- cand
         break
       }
     }
@@ -597,15 +614,27 @@ fpa_run_config_files <- function(config_path, paths, config = NULL) {
 #' Folder that holds the app.R and R/*.R of the code actually running.
 #' FPA_HOME and fpa_detect_root() can point at the data project, so they are not used.
 fpa_engine_code_root <- function() {
+  looks_like_engine <- function(r) {
+    r <- as.character(r %||% "")
+    if (!nzchar(r) || !dir.exists(r)) return(FALSE)
+    file.exists(file.path(r, "app.R")) && dir.exists(file.path(r, "R")) &&
+      (file.exists(file.path(r, "R", "fpa-run.R")) || file.exists(file.path(r, "fpa-engine.R")))
+  }
   run_file <- as.character(.fpa_engine_run_file %||% "")
-  if (!nzchar(run_file) || !file.exists(run_file)) return("")
-  parent <- dirname(run_file)
-  r <- if (identical(tolower(basename(parent)), "r")) dirname(parent) else parent
-  app <- file.path(r, "app.R")
-  rdir <- file.path(r, "R")
-  if (file.exists(app) && dir.exists(rdir) &&
-      (file.exists(file.path(rdir, "fpa-run.R")) || file.exists(file.path(r, "fpa-engine.R")))) {
-    return(normalizePath(r, winslash = "/", mustWork = FALSE))
+  if (nzchar(run_file) && file.exists(run_file)) {
+    parent <- dirname(run_file)
+    r <- if (identical(tolower(basename(parent)), "r")) dirname(parent) else parent
+    if (looks_like_engine(r)) return(normalizePath(r, winslash = "/", mustWork = FALSE))
+  }
+  # DEFAULT: Shiny runApp can load the modules without leaving ofile on fpa-run.R.
+  # Fall back to the option set by app.R, then to app_root when that name is visible.
+  # The working directory is not used, so a missing engine cannot pick up another
+  # complete engine that happens to be the cwd.
+  opt <- as.character(getOption("fpa.engine_code_root", "") %||% "")
+  if (looks_like_engine(opt)) return(normalizePath(opt, winslash = "/", mustWork = FALSE))
+  if (exists("app_root", inherits = TRUE)) {
+    cand <- as.character(get("app_root", inherits = TRUE) %||% "")
+    if (looks_like_engine(cand)) return(normalizePath(cand, winslash = "/", mustWork = FALSE))
   }
   ""
 }
@@ -860,6 +889,62 @@ fpa_startup_cache_put <- function(fingerprint, value) {
   if (!fpa_startup_cache_ready()) return(invisible(value))
   if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(invisible(value))
   fpa_excel_cache_put(paste("startup", fpa_startup_cache_id(fingerprint), sep = "|"), value)
+  invisible(value)
+}
+
+#' Session books use the startup fingerprint, except the saisies flag is stamped by content.
+#' A same-value rewrite of saisies-appliquees.txt must not miss the session cache.
+#' DEFAULT: this branch is cut from origin/main, so it cannot rely on the item 1 write skip.
+fpa_session_ready_fingerprint <- function(config_path) {
+  config_path <- as.character(config_path %||% "")
+  if (!nzchar(config_path) || !file.exists(config_path)) return("")
+  config <- tryCatch(fpa_load_config(config_path), error = function(e) NULL)
+  if (is.null(config)) return("")
+  paths <- fpa_paths(config)
+  config <- fpa_apply_local_overlay(config, paths)
+  fp <- fpa_startup_fingerprint(config_path, config, paths, stop_on_error = FALSE)
+  if (!exists("fpa_manual_apply_path", mode = "function")) return(fp)
+  apply_path <- tryCatch(fpa_manual_apply_path(config), error = function(e) "")
+  if (!nzchar(apply_path %||% "")) return(fp)
+  old <- fpa_file_stamp(apply_path)
+  content <- if (!file.exists(apply_path)) {
+    "missing"
+  } else {
+    # Hash the whole file. A later line is still a saisies change.
+    unname(tools::md5sum(apply_path))
+  }
+  new <- paste(
+    normalizePath(apply_path, winslash = "/", mustWork = FALSE),
+    "content",
+    content,
+    sep = "|"
+  )
+  sub(old, new, fp, fixed = TRUE)
+}
+
+fpa_session_ready_get <- function(fingerprint) {
+  if (!fpa_startup_cache_ready()) return(NULL)
+  if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(NULL)
+  fpa_excel_cache_get(paste("session-ready", fpa_startup_cache_id(fingerprint), sep = "|"))
+}
+
+fpa_session_ready_put <- function(fingerprint, value) {
+  if (!fpa_startup_cache_ready()) return(invisible(value))
+  if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(invisible(value))
+  fpa_excel_cache_put(paste("session-ready", fpa_startup_cache_id(fingerprint), sep = "|"), value)
+  invisible(value)
+}
+
+fpa_session_pair_get <- function(fingerprint) {
+  if (!fpa_startup_cache_ready()) return(NULL)
+  if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(NULL)
+  fpa_excel_cache_get(paste("session-pair", fpa_startup_cache_id(fingerprint), sep = "|"))
+}
+
+fpa_session_pair_put <- function(fingerprint, value) {
+  if (!fpa_startup_cache_ready()) return(invisible(value))
+  if (!nzchar(fingerprint %||% "") || !fpa_excel_cache_on()) return(invisible(value))
+  fpa_excel_cache_put(paste("session-pair", fpa_startup_cache_id(fingerprint), sep = "|"), value)
   invisible(value)
 }
 

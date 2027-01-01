@@ -14,6 +14,9 @@ app_root <- local({
   }
   normalizePath(getwd(), winslash = "/")
 })
+# Shiny autoloads R/ before app.R and leaves ofile empty. Record the engine root
+# so the startup and session caches can hash the code that is actually running.
+options(fpa.engine_code_root = app_root)
 if (dir.exists(file.path(app_root, "R"))) {
   source(file.path(app_root, "R", "fpa-paths.R"), encoding = "UTF-8")
   source(file.path(app_root, "R", "fpa-config.R"), encoding = "UTF-8")
@@ -882,7 +885,7 @@ fpa_shiny_sheet_ui <- function(p) {
   )
 }
 
-fpa_shiny_load <- function(config_path) {
+fpa_shiny_load_compute <- function(config_path) {
   empty <- list(
     ok = FALSE, drivers_ok = FALSE, finance_ok = FALSE,
     message = "Indiquez le chemin de fpa-config.json.",
@@ -979,6 +982,23 @@ fpa_shiny_load <- function(config_path) {
   ))
   if (!isTRUE(sheets$ok) && nzchar(as.character(sheets$message %||% ""))) {
     out$message <- as.character(sheets$message)
+  }
+  out
+}
+
+fpa_shiny_load <- function(config_path) {
+  fp <- tryCatch(fpa_session_ready_fingerprint(config_path), error = function(e) "")
+  if (nzchar(fp)) {
+    hit <- tryCatch(fpa_session_ready_get(fp), error = function(e) NULL)
+    if (is.list(hit) && isTRUE(hit$ok)) {
+      hit$session_fp <- fp
+      return(hit)
+    }
+  }
+  out <- fpa_shiny_load_compute(config_path)
+  if (nzchar(fp) && is.list(out) && isTRUE(out$ok)) {
+    out$session_fp <- fp
+    tryCatch(fpa_session_ready_put(fp, out), error = function(e) NULL)
   }
   out
 }
@@ -21596,6 +21616,32 @@ server <- function(input, output, session) {
     p <- pack()
     if (!isTRUE(p$ok) || !is.null(shiny::isolate(manual_books()))) return()
     if (isTRUE(shiny::isolate(manual_busy()))) return()
+    fp <- as.character(p$session_fp %||% "")
+    if (!nzchar(fp)) fp <- tryCatch(fpa_session_ready_fingerprint(p$config_path), error = function(e) "")
+    cached_pair <- if (nzchar(fp)) tryCatch(fpa_session_pair_get(fp), error = function(e) NULL) else NULL
+    if (is.list(cached_pair) && is.list(cached_pair$books) && is.list(cached_pair$pair)) {
+      books <- cached_pair$books
+      manual_books(books)
+      manual_pair(cached_pair$pair)
+      pending <- shiny::isolate(manual_want())
+      if (!is.null(pending)) {
+        manual_want(NULL)
+        fin <- if (isTRUE(pending)) books$on else books$off
+        if (!is.null(fin)) {
+          p$finance <- fin
+          pack(p)
+          fpa_manual_set_applied(p$config, isTRUE(pending))
+          manual_show(isTRUE(pending))
+          tryCatch(fpa_write_outputs(list(
+            pnl = fin$pnl, pnl_long = fin$pnl_long, bs = fin$bs, cash = fin$cash,
+            budget_monthly = fin$budget, variance = fin$variance,
+            scenarios = fin$scenarios, scenario_ranks = fin$scenario_ranks,
+            line_drivers = fin$line_drivers, period_status = fin$period_status
+          ), p$paths), error = function(e) NULL)
+        }
+      }
+      return()
+    }
     manual_busy(TRUE)
     on.exit(manual_busy(FALSE), add = TRUE)
     applied <- fpa_manual_applied(p$config)
@@ -21618,7 +21664,16 @@ server <- function(input, output, session) {
     manual_books(books)
     on_cash <- if (is.null(books$on)) NULL else books$on$cash
     off_cash <- if (is.null(books$off)) NULL else books$off$cash
-    manual_pair(list(with = ye_close(on_cash), without = ye_close(off_cash)))
+    pair <- list(with = ye_close(on_cash), without = ye_close(off_cash))
+    manual_pair(pair)
+    # DEFAULT: store the pair only after it has actually been computed.
+    # PR #178 computes that pair on demand instead of at session start.
+    # After either PR merges, merge current main into the other branch:
+    # keep this put on the on-demand path, and do not put a missing pair.
+    pair_ready <- is.list(pair) && (is.finite(suppressWarnings(as.numeric(pair$with))) || is.finite(suppressWarnings(as.numeric(pair$without))))
+    if (nzchar(fp) && isTRUE(pair_ready)) {
+      tryCatch(fpa_session_pair_put(fp, list(books = books, pair = pair)), error = function(e) NULL)
+    }
     pending <- shiny::isolate(manual_want())
     if (!is.null(pending)) {
       manual_want(NULL)
