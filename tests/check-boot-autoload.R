@@ -25,6 +25,11 @@ check("app.R still sources the engine modules itself", grepl("fpa_source_all(app
 manifest <- readLines(file.path(root, "engine-modules.txt"), encoding = "UTF-8", warn = FALSE)
 check("the disable file is not an engine module", !any(grepl("_disable_autoload", manifest, fixed = TRUE)))
 check("the engine still loads fpa_run after bootstrap", exists("fpa_run", mode = "function"))
+r_files <- list.files(file.path(root, "R"), pattern = "\\.[Rr]$")
+r_files <- setdiff(r_files, "_disable_autoload.R")
+manifest_files <- manifest[nzchar(manifest) & !grepl("^#", manifest)]
+check("every top-level R file except the autoload disable is listed in engine-modules.txt", setequal(r_files, manifest_files))
+check("every engine-modules.txt name exists as a top-level R file", all(manifest_files %in% r_files))
 
 if (requireNamespace("shiny", quietly = TRUE)) {
   loadSupport <- get("loadSupport", envir = asNamespace("shiny"))
